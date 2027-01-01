@@ -18,7 +18,7 @@ export function HeroSection() {
       {/* Background Photography */}
       <div className="absolute inset-0">
         <Image
-          src="/images/hero-coxs-bazar.png"
+          src="/images/hero-coxs-bazar.jpg"
           alt={
             locale === "bn"
               ? "কক্সবাজার সমুদ্রসৈকতে সোনালি গোধূলির সূর্যাস্ত"

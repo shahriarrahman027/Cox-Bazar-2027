@@ -56,9 +56,12 @@ export function useCountdown(targetIsoDate: string): CountdownState {
       setState(computeCountdown(targetTimestamp));
     };
 
-    update();
-    const timer = window.setInterval(update, 1000);
-    return () => window.clearInterval(timer);
+    const initialTimer = window.setTimeout(update, 0);
+    const interval = window.setInterval(update, 1000);
+    return () => {
+      window.clearTimeout(initialTimer);
+      window.clearInterval(interval);
+    };
   }, [targetIsoDate]);
 
   return state;

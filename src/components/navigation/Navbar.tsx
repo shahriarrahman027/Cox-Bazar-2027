@@ -1,26 +1,35 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useState, useSyncExternalStore } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Compass, Menu, Monitor, Moon, Sun, X } from "lucide-react";
 import { useTheme } from "next-themes";
 import { useLocale } from "@/hooks/useLocale";
 import { cn } from "@/lib/utils";
 
+const emptySubscribe = () => () => {};
+
+function subscribeScroll(callback: () => void): () => void {
+  window.addEventListener("scroll", callback, { passive: true });
+  return () => window.removeEventListener("scroll", callback);
+}
+
 export function Navbar() {
   const { locale, messages, setLocale } = useLocale();
   const { theme, setTheme } = useTheme();
-  const [mounted, setMounted] = useState(false);
-  const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
 
-  useEffect(() => {
-    setMounted(true);
-    const onScroll = () => setScrolled(window.scrollY > 36);
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
+  const mounted = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  );
+
+  const scrolled = useSyncExternalStore(
+    subscribeScroll,
+    () => window.scrollY > 36,
+    () => false
+  );
 
   const navLinks = [
     { href: "#overview", label: messages.nav.overview },
@@ -50,7 +59,7 @@ export function Navbar() {
         {/* Brand */}
         <a
           href="#top"
-          className="group flex items-center gap-2.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0D9488] rounded-lg"
+          className="group flex items-center gap-2.5 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0D9488]"
         >
           <span
             className={cn(
@@ -66,16 +75,14 @@ export function Navbar() {
             <span
               className={cn(
                 "text-base font-bold tracking-tight transition-colors",
-                scrolled
-                  ? "text-[#081B2E] dark:text-white"
-                  : "text-white"
+                scrolled ? "text-[#081B2E] dark:text-white" : "text-white"
               )}
             >
               {messages.brand.name}
             </span>
             <span
               className={cn(
-                "hidden text-[11px] font-medium sm:block transition-colors",
+                "hidden text-[11px] font-medium transition-colors sm:block",
                 scrolled
                   ? "text-[#43566B] dark:text-[#9BB0C5]"
                   : "text-white/80"
@@ -125,7 +132,7 @@ export function Navbar() {
               onClick={() => setLocale("bn")}
               aria-pressed={locale === "bn"}
               className={cn(
-                "rounded-full px-2.5 py-1 transition-all cursor-pointer",
+                "cursor-pointer rounded-full px-2.5 py-1 transition-all",
                 locale === "bn"
                   ? "bg-[#0B3C5D] text-white shadow-xs dark:bg-[#0D9488]"
                   : scrolled
@@ -140,7 +147,7 @@ export function Navbar() {
               onClick={() => setLocale("en")}
               aria-pressed={locale === "en"}
               className={cn(
-                "rounded-full px-2.5 py-1 transition-all cursor-pointer",
+                "cursor-pointer rounded-full px-2.5 py-1 transition-all",
                 locale === "en"
                   ? "bg-[#0B3C5D] text-white shadow-xs dark:bg-[#0D9488]"
                   : scrolled
@@ -157,7 +164,7 @@ export function Navbar() {
             role="group"
             aria-label={messages.theme.label}
             className={cn(
-              "hidden sm:inline-flex items-center rounded-full p-0.5 transition-colors",
+              "hidden items-center rounded-full p-0.5 transition-colors sm:inline-flex",
               scrolled
                 ? "border border-[#0B3C5D]/12 bg-white/80 dark:border-white/12 dark:bg-[#0D1F31]"
                 : "border border-white/25 bg-[#081B2E]/45 backdrop-blur-sm"
@@ -174,7 +181,7 @@ export function Navbar() {
                   aria-pressed={active}
                   title={label}
                   className={cn(
-                    "flex h-7 w-7 items-center justify-center rounded-full transition-all cursor-pointer",
+                    "flex h-7 w-7 cursor-pointer items-center justify-center rounded-full transition-all",
                     active
                       ? "bg-[#E06D3B] text-white shadow-xs dark:bg-[#F28C52] dark:text-[#07131F]"
                       : scrolled
@@ -197,7 +204,7 @@ export function Navbar() {
               mobileOpen ? messages.nav.closeMenuLabel : messages.nav.menuLabel
             }
             className={cn(
-              "flex h-9 w-9 items-center justify-center rounded-xl transition-colors lg:hidden cursor-pointer",
+              "flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl transition-colors lg:hidden",
               scrolled
                 ? "border border-[#0B3C5D]/12 bg-white text-[#081B2E] dark:border-white/15 dark:bg-[#0D1F31] dark:text-white"
                 : "border border-white/25 bg-[#081B2E]/45 text-white backdrop-blur-sm"
@@ -245,7 +252,7 @@ export function Navbar() {
                       onClick={() => setTheme(key)}
                       aria-label={label}
                       className={cn(
-                        "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium cursor-pointer",
+                        "inline-flex cursor-pointer items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium",
                         active
                           ? "bg-[#E06D3B] text-white dark:bg-[#F28C52] dark:text-[#07131F]"
                           : "text-[#43566B] dark:text-[#A6B8CA]"

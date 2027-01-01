@@ -64,7 +64,7 @@ export const FEATURED_DESTINATIONS: DestinationHighlight[] = [
       bn: "শহর থেকে প্রায় ২৮ কিমি দক্ষিণে",
       en: "~28 km south of town",
     },
-    image: "/images/dest-inani.png",
+    image: "/images/dest-inani.jpg",
     imageAlt: {
       bn: "ইনানী সমুদ্রসৈকতের প্রবাল পাথর ও স্বচ্ছ নীল জল",
       en: "Coral boulders and clear turquoise water at Inani Beach",
@@ -94,7 +94,7 @@ export const FEATURED_DESTINATIONS: DestinationHighlight[] = [
       bn: "কলাতলী থেকে টেকনাফগামী রুট",
       en: "Kolatoli toward Teknaf route",
     },
-    image: "/images/dest-marine-drive.png",
+    image: "/images/dest-marine-drive.jpg",
     imageAlt: {
       bn: "পাহাড় ও সমুদ্রের মাঝখান দিয়ে বয়ে যাওয়া কক্সবাজার মেরিন ড্রাইভ",
       en: "Cox's Bazar Marine Drive curving between green hills and the ocean",
@@ -124,7 +124,7 @@ export const FEATURED_DESTINATIONS: DestinationHighlight[] = [
       bn: "শহর থেকে প্রায় ১২ কিমি দক্ষিণে",
       en: "~12 km south of town",
     },
-    image: "/images/dest-himchari.png",
+    image: "/images/dest-himchari.jpg",
     imageAlt: {
       bn: "হিমছড়ি পাহাড় থেকে বঙ্গোপসাগরের বিস্তৃত দৃশ্য",
       en: "View of the Bay of Bengal from Himchari green cliffs",
@@ -154,7 +154,7 @@ export const FEATURED_DESTINATIONS: DestinationHighlight[] = [
       bn: "প্রস্তাবিত হোটেল জোনের সন্নিকটে",
       en: "Near proposed hotel zone",
     },
-    image: "/images/dest-laboni-beach.png",
+    image: "/images/dest-laboni-beach.jpg",
     imageAlt: {
       bn: "গোধূলি আলোয় লাবণী সৈকতে ঐতিহ্যবাহী সাম্পান নৌকা",
       en: "Traditional wooden sampan boats at Laboni Beach during dusk",
@@ -316,7 +316,7 @@ export const GALLERY_PREVIEW: GalleryPreviewItem[] = [
     title: { bn: "সোনালি গোধূলির দিগন্ত", en: "Golden Hour Horizon" },
     category: { bn: "সূর্যাস্ত", en: "Sunset" },
     location: { bn: "কক্সবাজার মূল সৈকত", en: "Cox's Bazar Main Beach" },
-    image: "/images/hero-coxs-bazar.png",
+    image: "/images/hero-coxs-bazar.jpg",
     imageAlt: {
       bn: "কক্সবাজার সৈকতে সূর্যাস্তের সোনালি আলো",
       en: "Golden hour sunset over Cox's Bazar beach",
@@ -328,7 +328,7 @@ export const GALLERY_PREVIEW: GalleryPreviewItem[] = [
     title: { bn: "প্রবাল পাথরের সকাল", en: "Coral Morning" },
     category: { bn: "প্রকৃতি", en: "Nature" },
     location: { bn: "ইনানী সৈকত", en: "Inani Beach" },
-    image: "/images/dest-inani.png",
+    image: "/images/dest-inani.jpg",
     imageAlt: {
       bn: "ইনানী সৈকতের প্রবাল পাথর",
       en: "Coral rocks along Inani shoreline",
@@ -340,7 +340,7 @@ export const GALLERY_PREVIEW: GalleryPreviewItem[] = [
     title: { bn: "সাতজনের সমুদ্র সন্ধ্যা", en: "Seven Souls Evening" },
     category: { bn: "পরিবার", en: "Family" },
     location: { bn: "শান্ত উপকূল", en: "Quiet Shoreline" },
-    image: "/images/gallery-family-evening.png",
+    image: "/images/gallery-family-evening.jpg",
     imageAlt: {
       bn: "সন্ধ্যায় সমুদ্রতটে সাতটি চেয়ার ও লণ্ঠনের আলো",
       en: "Seven beach chairs lit by warm lanterns at dusk",
@@ -352,7 +352,7 @@ export const GALLERY_PREVIEW: GalleryPreviewItem[] = [
     title: { bn: "পাহাড় ও সাগরের পথ", en: "Hills Meet the Sea" },
     category: { bn: "যাত্রা", en: "Journey" },
     location: { bn: "মেরিন ড্রাইভ", en: "Marine Drive" },
-    image: "/images/dest-marine-drive.png",
+    image: "/images/dest-marine-drive.jpg",
     imageAlt: {
       bn: "মেরিন ড্রাইভ উপকূলীয় সড়ক",
       en: "Scenic Marine Drive coastal road",
@@ -364,7 +364,7 @@ export const GALLERY_PREVIEW: GalleryPreviewItem[] = [
     title: { bn: "গোধূলির সাম্পান", en: "Sampans at Dusk" },
     category: { bn: "ঐতিহ্য", en: "Heritage" },
     location: { bn: "লাবণী সৈকত", en: "Laboni Beach" },
-    image: "/images/dest-laboni-beach.png",
+    image: "/images/dest-laboni-beach.jpg",
     imageAlt: {
       bn: "লাবণী সৈকতে কাঠের সাম্পান নৌকা",
       en: "Wooden sampan boats on Laboni shore",

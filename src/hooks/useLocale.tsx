@@ -1,10 +1,17 @@
 "use client";
 
-import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useSyncExternalStore,
+} from "react";
 import { getMessages, type Messages } from "@/lib/i18n";
 import type { Locale } from "@/types/trip";
 
 const STORAGE_KEY = "coxs-bazar-2027-locale";
+const LOCALE_EVENT = "coxs-bazar-locale-change";
 
 interface LocaleContextValue {
   locale: Locale;
@@ -15,32 +22,47 @@ interface LocaleContextValue {
 
 const LocaleContext = createContext<LocaleContextValue | undefined>(undefined);
 
+function subscribeLocale(callback: () => void): () => void {
+  window.addEventListener("storage", callback);
+  window.addEventListener(LOCALE_EVENT, callback);
+  return () => {
+    window.removeEventListener("storage", callback);
+    window.removeEventListener(LOCALE_EVENT, callback);
+  };
+}
+
+function getClientLocale(): Locale {
+  try {
+    const saved = window.localStorage.getItem(STORAGE_KEY);
+    return saved === "en" ? "en" : "bn";
+  } catch {
+    return "bn";
+  }
+}
+
+function getServerLocale(): Locale {
+  return "bn";
+}
+
 export function LocaleProvider({ children }: { children: React.ReactNode }) {
-  // Always start with "bn" on both server and initial client hydration to avoid mismatches.
-  const [locale, setLocaleState] = useState<Locale>("bn");
+  const locale = useSyncExternalStore(
+    subscribeLocale,
+    getClientLocale,
+    getServerLocale
+  );
 
   useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem(STORAGE_KEY);
-      if (saved === "en" || saved === "bn") {
-        setLocaleState(saved);
-        document.documentElement.lang = saved;
-      } else {
-        document.documentElement.lang = "bn";
-      }
-    } catch {
-      document.documentElement.lang = "bn";
-    }
-  }, []);
+    document.documentElement.lang = locale;
+  }, [locale]);
 
   const setLocale = useCallback((next: Locale) => {
-    setLocaleState(next);
-    document.documentElement.lang = next;
     try {
       window.localStorage.setItem(STORAGE_KEY, next);
     } catch {
       // Ignore storage errors in restricted browsing contexts.
     }
+    document.documentElement.lang = next;
+    window.dispatchEvent(new Event(LOCALE_EVENT));
   }, []);
 
   const toggleLocale = useCallback(() => {
