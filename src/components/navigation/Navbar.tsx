@@ -34,6 +34,7 @@ function subscribeScroll(callback: () => void): () => void {
 export function Navbar() {
   const pathname = usePathname();
   const isHome = pathname === "/";
+  const isPlanner = pathname === "/plan";
   const { locale, messages, setLocale } = useLocale();
   const { activeTrip } = useTrips();
   const { theme, setTheme } = useTheme();
@@ -100,7 +101,7 @@ export function Navbar() {
     { key: "system", label: messages.theme.system, Icon: Monitor },
   ] as const;
 
-  if (isHome) {
+  if (isHome || isPlanner) {
     return null;
   }
 

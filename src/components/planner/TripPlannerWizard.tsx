@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useCallback, useRef, useState } from "react";
+import React, { useCallback, useRef, useState, useSyncExternalStore } from "react";
+import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   ArrowLeft,
@@ -15,9 +16,12 @@ import {
   Lock,
   MapPin,
   Minus,
+  Monitor,
+  Moon,
   Plane,
   Plus,
   Sparkles,
+  Sun,
   Train,
   User,
   Users,
@@ -25,6 +29,7 @@ import {
   Wallet,
   Waves,
 } from "lucide-react";
+import { useTheme } from "next-themes";
 import { OceanDepthBackdrop } from "@/components/planner/OceanDepthBackdrop";
 import { useLocale } from "@/hooks/useLocale";
 import {
@@ -75,6 +80,7 @@ const INITIAL_PLANNER_STATE: PlannerFormState = {
 };
 
 const DEPTH_KEYS = ["surface", "shallow", "deep", "abyss"] as const;
+const emptySubscribe = () => () => {};
 
 function validatePlannerStep(
   data: PlannerFormState,
@@ -142,8 +148,14 @@ function validatePlannerStep(
 }
 
 export function TripPlannerWizard() {
-  const { locale, messages } = useLocale();
+  const { locale, messages, setLocale } = useLocale();
+  const { theme, setTheme } = useTheme();
   const prefersReducedMotion = Boolean(useReducedMotion());
+  const mounted = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  );
   const p = messages.planner;
 
   const [stepIndex, setStepIndex] = useState<number>(0);
@@ -368,13 +380,96 @@ export function TripPlannerWizard() {
     { key: "premium", Icon: Crown },
   ];
 
+  const themeOptions = [
+    { key: "light", label: messages.theme.light, Icon: Sun },
+    { key: "dark", label: messages.theme.dark, Icon: Moon },
+    { key: "system", label: messages.theme.system, Icon: Monitor },
+  ] as const;
+
   return (
     <section
       aria-label={p.pageTitle}
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
-      className="relative flex h-dvh w-full flex-col justify-center overflow-hidden pt-20 pb-4 sm:pt-24 sm:pb-6"
+      className="relative flex h-dvh w-full flex-col justify-center overflow-hidden pt-16 pb-4 sm:pt-20 sm:pb-6"
     >
+      {/* Minimal Floating Top Bar (Brand + Language + Theme only) */}
+      <header className="pointer-events-none absolute inset-x-0 top-0 z-20 mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-3 sm:px-6 sm:py-4 lg:px-8">
+        <Link
+          href="/"
+          aria-label={messages.brand.name}
+          className="pointer-events-auto inline-flex items-center gap-2 rounded-full border border-white/25 bg-[#061524]/42 px-3 py-1.5 text-xs font-bold tracking-tight text-white backdrop-blur-md transition-colors hover:bg-[#061524]/58 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/60 sm:gap-2.5 sm:px-3.5 sm:text-sm"
+        >
+          <Compass className="h-4 w-4 shrink-0 text-[#9BD2E0]" />
+          <span className="truncate">{messages.brand.name}</span>
+        </Link>
+
+        <div className="pointer-events-auto flex items-center gap-1.5 sm:gap-2">
+          {/* Language Selector */}
+          <div
+            role="group"
+            aria-label={messages.language.label}
+            className="inline-flex items-center rounded-full border border-white/25 bg-[#061524]/42 p-0.5 text-[11px] font-semibold backdrop-blur-md sm:text-xs"
+          >
+            <button
+              type="button"
+              onClick={() => setLocale("bn")}
+              aria-pressed={locale === "bn"}
+              className={cn(
+                "cursor-pointer rounded-full px-2 py-0.5 transition-all sm:px-2.5 sm:py-1",
+                locale === "bn"
+                  ? "bg-[#0B3C5D] text-white shadow-xs dark:bg-[#0D9488]"
+                  : "text-white/80 hover:text-white"
+              )}
+            >
+              {messages.language.bn}
+            </button>
+            <button
+              type="button"
+              onClick={() => setLocale("en")}
+              aria-pressed={locale === "en"}
+              className={cn(
+                "cursor-pointer rounded-full px-2 py-0.5 transition-all sm:px-2.5 sm:py-1",
+                locale === "en"
+                  ? "bg-[#0B3C5D] text-white shadow-xs dark:bg-[#0D9488]"
+                  : "text-white/80 hover:text-white"
+              )}
+            >
+              {messages.language.en}
+            </button>
+          </div>
+
+          {/* Theme Mode Controls */}
+          <div
+            role="group"
+            aria-label={messages.theme.label}
+            className="inline-flex items-center rounded-full border border-white/25 bg-[#061524]/42 p-0.5 backdrop-blur-md"
+          >
+            {themeOptions.map(({ key, label, Icon }) => {
+              const active = mounted && theme === key;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setTheme(key)}
+                  aria-label={`${messages.theme.label}: ${label}`}
+                  aria-pressed={active}
+                  title={label}
+                  className={cn(
+                    "flex h-6 w-6 cursor-pointer items-center justify-center rounded-full transition-all sm:h-7 sm:w-7",
+                    active
+                      ? "bg-[#E06D3B] text-white shadow-xs dark:bg-[#F28C52] dark:text-[#07131F]"
+                      : "text-white/80 hover:text-white"
+                  )}
+                >
+                  <Icon className="h-3.5 w-3.5" />
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </header>
+
       {/* Continuous 4-zone Ocean Depth Camera + Scuba Diver */}
       <OceanDepthBackdrop
         stepIndex={stepIndex}
