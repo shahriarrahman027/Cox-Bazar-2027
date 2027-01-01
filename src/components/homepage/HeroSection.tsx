@@ -13,11 +13,9 @@ import {
   Wallet,
 } from "lucide-react";
 import { useLocale } from "@/hooks/useLocale";
-import { useTrips, withTripQuery } from "@/hooks/useTrips";
 
 export function HeroSection() {
   const { locale, messages } = useLocale();
-  const { activeTrip } = useTrips();
 
   const quickOptions = [
     {
@@ -85,8 +83,8 @@ export function HeroSection() {
             {messages.hero.description}
           </p>
 
-          {/* Primary & Secondary Actions */}
-          <div className="mt-9 flex flex-wrap items-center justify-center gap-3.5">
+          {/* Single Prominent CTA */}
+          <div className="mt-9 flex justify-center">
             <Link
               href="/plan"
               className="inline-flex items-center gap-2.5 rounded-full bg-[#E06D3B] px-8 py-4 text-sm font-bold text-white shadow-xl transition-all hover:scale-[1.02] hover:bg-[#cc5d2d] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F9AD7F]"
@@ -94,28 +92,20 @@ export function HeroSection() {
               <span>{messages.hero.primaryCta}</span>
               <ArrowRight className="h-4 w-4" />
             </Link>
-
-            <Link
-              href={withTripQuery("/dashboard", activeTrip.id)}
-              className="inline-flex items-center gap-2 rounded-full border border-white/30 bg-white/10 px-6 py-4 text-sm font-semibold text-white backdrop-blur-sm transition-all hover:bg-white/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
-            >
-              <span>{messages.hero.secondaryCta}</span>
-            </Link>
           </div>
 
-          {/* Minimal Visual Options Strip */}
+          {/* Static Visual Options Strip */}
           <div className="mx-auto mt-14 grid max-w-3xl grid-cols-2 gap-3 sm:grid-cols-4">
             {quickOptions.map((opt) => {
               const Icon = opt.icon;
               return (
-                <Link
+                <div
                   key={opt.label}
-                  href="/plan"
-                  className="group flex flex-col items-center gap-2 rounded-2xl border border-white/15 bg-white/8 px-3 py-4 text-white/90 backdrop-blur-sm transition-all hover:-translate-y-0.5 hover:border-[#5EEAD4]/50 hover:bg-white/14"
+                  className="flex flex-col items-center gap-2 rounded-2xl border border-white/15 bg-white/8 px-3 py-4 text-white/90 backdrop-blur-sm"
                 >
-                  <Icon className="h-4 w-4 text-[#5EEAD4] transition-transform group-hover:scale-110" />
+                  <Icon className="h-4 w-4 text-[#5EEAD4]" />
                   <span className="text-xs font-medium">{opt.label}</span>
-                </Link>
+                </div>
               );
             })}
           </div>

@@ -2,6 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { Calendar, Compass, MapPin, Users, Wallet } from "lucide-react";
 import { getDestinationConfig } from "@/data/destinations";
 import { useLocale } from "@/hooks/useLocale";
@@ -14,9 +15,35 @@ import {
 import { formatBdt, formatTripDate, pickText, toLocaleDigits } from "@/lib/utils";
 
 export function Footer() {
+  const pathname = usePathname();
+  const isHome = pathname === "/";
   const { locale, messages } = useLocale();
   const { activeTrip } = useTrips();
   const dest = getDestinationConfig(activeTrip.destinationId);
+
+  if (isHome) {
+    return (
+      <footer className="border-t border-[#0B3C5D]/10 bg-[#081B2E] text-[#E6EEF6] dark:border-white/10 dark:bg-[#040C14]">
+        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 py-10 text-center sm:flex-row sm:px-6 sm:text-left lg:px-8">
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#0D9488]/20 text-[#2DD4BF] ring-1 ring-[#2DD4BF]/30">
+              <Compass className="h-4 w-4" />
+            </span>
+            <div>
+              <p className="text-base font-bold text-white">
+                {messages.brand.name}
+              </p>
+              <p className="text-xs text-[#9BB0C5]">{messages.brand.tagline}</p>
+            </div>
+          </div>
+          <p className="text-xs text-[#8297ad]">
+            © 2027 {messages.brand.name} •{" "}
+            {locale === "bn" ? "কক্সবাজার, বাংলাদেশ" : "Cox's Bazar, Bangladesh"}
+          </p>
+        </div>
+      </footer>
+    );
+  }
 
   const planningLinks = [...PLATFORM_NAV_ROUTES, ...PLANNING_NAV_ROUTES.slice(0, 4)];
   const coordinationLinks = [

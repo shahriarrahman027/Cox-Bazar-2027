@@ -2,8 +2,7 @@
 
 import React from "react";
 import Image from "next/image";
-import Link from "next/link";
-import { ArrowRight, MapPin } from "lucide-react";
+import { MapPin } from "lucide-react";
 import { Reveal } from "@/components/ui/MotionPrimitives";
 import { COXS_BAZAR_CONFIG } from "@/data/destinations";
 import { useLocale } from "@/hooks/useLocale";
@@ -14,37 +13,27 @@ export function DestinationShowcase() {
   const spots = COXS_BAZAR_CONFIG.attractions.slice(0, 4);
 
   return (
-    <section className="bg-[#FAF8F4] py-16 dark:bg-[#07131F] sm:py-20">
+    <section
+      id="destinations"
+      className="bg-[#FAF8F4] py-16 dark:bg-[#07131F] sm:py-20"
+    >
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <Reveal>
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-[#0D9488] dark:text-[#2DD4BF]">
-                <span className="h-1.5 w-1.5 rounded-full bg-[#E06D3B]" />
-                {messages.destinations.eyebrow}
-              </p>
-              <h2 className="mt-2 text-2xl font-bold tracking-tight text-[#081B2E] dark:text-white sm:text-3xl">
-                {messages.destinations.heading}
-              </h2>
-            </div>
-
-            <Link
-              href="/plan"
-              className="inline-flex items-center gap-1.5 text-sm font-bold text-[#E06D3B] transition-colors hover:text-[#c85a2a] dark:text-[#F28C52]"
-            >
-              <span>{messages.hero.primaryCta}</span>
-              <ArrowRight className="h-4 w-4" />
-            </Link>
+          <div>
+            <p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-[#0D9488] dark:text-[#2DD4BF]">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#E06D3B]" />
+              {messages.destinations.eyebrow}
+            </p>
+            <h2 className="mt-2 text-2xl font-bold tracking-tight text-[#081B2E] dark:text-white sm:text-3xl">
+              {messages.destinations.heading}
+            </h2>
           </div>
         </Reveal>
 
         <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
           {spots.map((spot, idx) => (
             <Reveal key={spot.id} delay={idx * 0.05}>
-              <Link
-                href="/plan"
-                className="group relative block aspect-[4/5] overflow-hidden rounded-2xl bg-[#081B2E] shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-xl"
-              >
+              <article className="group relative aspect-[4/5] overflow-hidden rounded-2xl bg-[#081B2E] shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-xl">
                 <Image
                   src={spot.image}
                   alt={pickText(spot.imageAlt, locale)}
@@ -62,7 +51,7 @@ export function DestinationShowcase() {
                     {pickText(spot.name, locale)}
                   </h3>
                 </div>
-              </Link>
+              </article>
             </Reveal>
           ))}
         </div>

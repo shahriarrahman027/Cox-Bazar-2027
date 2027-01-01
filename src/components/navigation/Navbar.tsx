@@ -154,132 +154,163 @@ export function Navbar() {
           aria-label="Primary navigation"
           className="hidden items-center gap-1 lg:flex"
         >
-          {topLevelLinks.map((item) => {
-            const active = pathname === item.href;
-            return (
-              <Link
-                key={item.href}
-                href={withTripQuery(item.href, activeTrip.id)}
-                aria-current={active ? "page" : undefined}
+          {isHome ? (
+            <>
+              <a
+                href="#top"
                 className={cn(
-                  "rounded-lg px-3 py-1.5 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0D9488]",
-                  active
-                    ? solidNav
-                      ? "bg-[#0B3C5D]/10 font-semibold text-[#0B3C5D] dark:bg-[#2DD4BF]/15 dark:text-[#5EEAD4]"
-                      : "bg-white/20 font-semibold text-white"
-                    : solidNav
-                      ? "text-[#33485E] hover:bg-[#0B3C5D]/6 hover:text-[#081B2E] dark:text-[#C4D3E2] dark:hover:bg-white/8 dark:hover:text-white"
-                      : "text-white/90 hover:bg-white/12 hover:text-white"
+                  "rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors",
+                  solidNav
+                    ? "text-[#0B3C5D] hover:bg-[#0B3C5D]/6 dark:text-[#5EEAD4]"
+                    : "text-white hover:bg-white/12"
                 )}
               >
-                {messages.nav[item.key]}
-              </Link>
-            );
-          })}
-
-          {/* Workspace Modules Dropdown */}
-          <div ref={dropdownRef} className="relative">
-            <button
-              type="button"
-              onClick={() => setMoreOpen((prev) => !prev)}
-              aria-expanded={moreOpen}
-              className={cn(
-                "inline-flex cursor-pointer items-center gap-1 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0D9488]",
-                moreActive || moreOpen
-                  ? solidNav
-                    ? "bg-[#0B3C5D]/10 font-semibold text-[#0B3C5D] dark:bg-[#2DD4BF]/15 dark:text-[#5EEAD4]"
-                    : "bg-white/20 font-semibold text-white"
-                  : solidNav
+                {messages.nav.home}
+              </a>
+              <a
+                href="#destinations"
+                className={cn(
+                  "rounded-lg px-3 py-1.5 text-sm font-medium transition-colors",
+                  solidNav
                     ? "text-[#33485E] hover:bg-[#0B3C5D]/6 hover:text-[#081B2E] dark:text-[#C4D3E2] dark:hover:bg-white/8 dark:hover:text-white"
                     : "text-white/90 hover:bg-white/12 hover:text-white"
-              )}
-            >
-              <span>{messages.nav.moreHub}</span>
-              <ChevronDown
-                className={cn(
-                  "h-4 w-4 transition-transform duration-200",
-                  moreOpen && "rotate-180"
                 )}
-              />
-            </button>
+              >
+                {messages.destinations.eyebrow}
+              </a>
+            </>
+          ) : (
+            <>
+              {topLevelLinks.map((item) => {
+                const active = pathname === item.href;
+                return (
+                  <Link
+                    key={item.href}
+                    href={withTripQuery(item.href, activeTrip.id)}
+                    aria-current={active ? "page" : undefined}
+                    className={cn(
+                      "rounded-lg px-3 py-1.5 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0D9488]",
+                      active
+                        ? solidNav
+                          ? "bg-[#0B3C5D]/10 font-semibold text-[#0B3C5D] dark:bg-[#2DD4BF]/15 dark:text-[#5EEAD4]"
+                          : "bg-white/20 font-semibold text-white"
+                        : solidNav
+                          ? "text-[#33485E] hover:bg-[#0B3C5D]/6 hover:text-[#081B2E] dark:text-[#C4D3E2] dark:hover:bg-white/8 dark:hover:text-white"
+                          : "text-white/90 hover:bg-white/12 hover:text-white"
+                    )}
+                  >
+                    {messages.nav[item.key]}
+                  </Link>
+                );
+              })}
 
-            <AnimatePresence>
-              {moreOpen && (
-                <motion.div
-                  initial={{ opacity: 0, y: 8, scale: 0.98 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, y: 6, scale: 0.98 }}
-                  transition={{ duration: 0.16 }}
-                  className="absolute right-0 mt-2.5 w-[400px] rounded-2xl border border-[#0B3C5D]/12 bg-[#FAF8F4] p-4 shadow-xl dark:border-white/12 dark:bg-[#0D1F31]"
+              {/* Workspace Modules Dropdown */}
+              <div ref={dropdownRef} className="relative">
+                <button
+                  type="button"
+                  onClick={() => setMoreOpen((prev) => !prev)}
+                  aria-expanded={moreOpen}
+                  className={cn(
+                    "inline-flex cursor-pointer items-center gap-1 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0D9488]",
+                    moreActive || moreOpen
+                      ? solidNav
+                        ? "bg-[#0B3C5D]/10 font-semibold text-[#0B3C5D] dark:bg-[#2DD4BF]/15 dark:text-[#5EEAD4]"
+                        : "bg-white/20 font-semibold text-white"
+                      : solidNav
+                        ? "text-[#33485E] hover:bg-[#0B3C5D]/6 hover:text-[#081B2E] dark:text-[#C4D3E2] dark:hover:bg-white/8 dark:hover:text-white"
+                        : "text-white/90 hover:bg-white/12 hover:text-white"
+                  )}
                 >
-                  <div className="grid grid-cols-2 gap-4">
-                    <div>
-                      <p className="px-2.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#0D9488] dark:text-[#2DD4BF]">
-                        {messages.nav.groups.planning}
-                      </p>
-                      <div className="mt-2 space-y-1">
-                        {PLANNING_NAV_ROUTES.map((item) => {
-                          const active = pathname === item.href;
-                          return (
-                            <Link
-                              key={item.href}
-                              href={withTripQuery(item.href, activeTrip.id)}
-                              onClick={() => setMoreOpen(false)}
-                              className={cn(
-                                "block rounded-xl px-2.5 py-2 text-sm font-medium transition-colors",
-                                active
-                                  ? "bg-[#0B3C5D] text-white dark:bg-[#0D9488]"
-                                  : "text-[#081B2E] hover:bg-[#0B3C5D]/8 dark:text-[#E2E8F0] dark:hover:bg-white/8"
-                              )}
-                            >
-                              {messages.nav[item.key]}
-                            </Link>
-                          );
-                        })}
-                      </div>
-                    </div>
+                  <span>{messages.nav.moreHub}</span>
+                  <ChevronDown
+                    className={cn(
+                      "h-4 w-4 transition-transform duration-200",
+                      moreOpen && "rotate-180"
+                    )}
+                  />
+                </button>
 
-                    <div>
-                      <p className="px-2.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#E06D3B] dark:text-[#F28C52]">
-                        {messages.nav.groups.coordination}
-                      </p>
-                      <div className="mt-2 space-y-1">
-                        {COORDINATION_NAV_ROUTES.map((item) => {
-                          const active = pathname === item.href;
-                          return (
-                            <Link
-                              key={item.href}
-                              href={withTripQuery(item.href, activeTrip.id)}
-                              onClick={() => setMoreOpen(false)}
-                              className={cn(
-                                "block rounded-xl px-2.5 py-2 text-sm font-medium transition-colors",
-                                active
-                                  ? "bg-[#0B3C5D] text-white dark:bg-[#0D9488]"
-                                  : "text-[#081B2E] hover:bg-[#0B3C5D]/8 dark:text-[#E2E8F0] dark:hover:bg-white/8"
-                              )}
-                            >
-                              {messages.nav[item.key]}
-                            </Link>
-                          );
-                        })}
+                <AnimatePresence>
+                  {moreOpen && (
+                    <motion.div
+                      initial={{ opacity: 0, y: 8, scale: 0.98 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: 6, scale: 0.98 }}
+                      transition={{ duration: 0.16 }}
+                      className="absolute right-0 mt-2.5 w-[400px] rounded-2xl border border-[#0B3C5D]/12 bg-[#FAF8F4] p-4 shadow-xl dark:border-white/12 dark:bg-[#0D1F31]"
+                    >
+                      <div className="grid grid-cols-2 gap-4">
+                        <div>
+                          <p className="px-2.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#0D9488] dark:text-[#2DD4BF]">
+                            {messages.nav.groups.planning}
+                          </p>
+                          <div className="mt-2 space-y-1">
+                            {PLANNING_NAV_ROUTES.map((item) => {
+                              const active = pathname === item.href;
+                              return (
+                                <Link
+                                  key={item.href}
+                                  href={withTripQuery(item.href, activeTrip.id)}
+                                  onClick={() => setMoreOpen(false)}
+                                  className={cn(
+                                    "block rounded-xl px-2.5 py-2 text-sm font-medium transition-colors",
+                                    active
+                                      ? "bg-[#0B3C5D] text-white dark:bg-[#0D9488]"
+                                      : "text-[#081B2E] hover:bg-[#0B3C5D]/8 dark:text-[#E2E8F0] dark:hover:bg-white/8"
+                                  )}
+                                >
+                                  {messages.nav[item.key]}
+                                </Link>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        <div>
+                          <p className="px-2.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#E06D3B] dark:text-[#F28C52]">
+                            {messages.nav.groups.coordination}
+                          </p>
+                          <div className="mt-2 space-y-1">
+                            {COORDINATION_NAV_ROUTES.map((item) => {
+                              const active = pathname === item.href;
+                              return (
+                                <Link
+                                  key={item.href}
+                                  href={withTripQuery(item.href, activeTrip.id)}
+                                  onClick={() => setMoreOpen(false)}
+                                  className={cn(
+                                    "block rounded-xl px-2.5 py-2 text-sm font-medium transition-colors",
+                                    active
+                                      ? "bg-[#0B3C5D] text-white dark:bg-[#0D9488]"
+                                      : "text-[#081B2E] hover:bg-[#0B3C5D]/8 dark:text-[#E2E8F0] dark:hover:bg-white/8"
+                                  )}
+                                >
+                                  {messages.nav[item.key]}
+                                </Link>
+                              );
+                            })}
+                          </div>
+                        </div>
                       </div>
-                    </div>
-                  </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+            </>
+          )}
         </nav>
 
         {/* Controls */}
         <div className="flex items-center gap-2">
-          <Link
-            href="/plan"
-            className="hidden items-center gap-1 rounded-full bg-[#E06D3B] px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#cc5d2d] sm:inline-flex"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            <span>{messages.nav.plan}</span>
-          </Link>
+          {!isHome && (
+            <Link
+              href="/plan"
+              className="hidden items-center gap-1 rounded-full bg-[#E06D3B] px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#cc5d2d] sm:inline-flex"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>{messages.nav.plan}</span>
+            </Link>
+          )}
 
           {/* Language Switcher */}
           <div
@@ -391,37 +422,56 @@ export function Navbar() {
             className="max-h-[82vh] overflow-y-auto border-b border-[#0B3C5D]/10 bg-[#FAF8F4] px-4 pb-6 pt-3 shadow-lg dark:border-white/10 dark:bg-[#07131F] lg:hidden"
           >
             <nav aria-label="Mobile navigation" className="space-y-4">
-              {[
-                { title: messages.nav.groups.platform, items: PLATFORM_NAV_ROUTES },
-                { title: messages.nav.groups.planning, items: PLANNING_NAV_ROUTES },
-                { title: messages.nav.groups.coordination, items: COORDINATION_NAV_ROUTES },
-              ].map((group) => (
-                <div key={group.title}>
-                  <p className="px-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#0D9488] dark:text-[#2DD4BF]">
-                    {group.title}
-                  </p>
-                  <div className="mt-1.5 grid grid-cols-1 gap-1 sm:grid-cols-2">
-                    {group.items.map((item) => {
-                      const active = pathname === item.href;
-                      return (
-                        <Link
-                          key={item.href}
-                          href={withTripQuery(item.href, activeTrip.id)}
-                          onClick={() => setMobileOpen(false)}
-                          className={cn(
-                            "rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors",
-                            active
-                              ? "bg-[#0B3C5D] text-white dark:bg-[#0D9488]"
-                              : "text-[#081B2E] hover:bg-[#0B3C5D]/8 dark:text-[#F3F7FB] dark:hover:bg-white/8"
-                          )}
-                        >
-                          {messages.nav[item.key]}
-                        </Link>
-                      );
-                    })}
-                  </div>
+              {isHome ? (
+                <div className="grid grid-cols-1 gap-1">
+                  <a
+                    href="#top"
+                    onClick={() => setMobileOpen(false)}
+                    className="rounded-xl px-3.5 py-2.5 text-sm font-medium text-[#081B2E] transition-colors hover:bg-[#0B3C5D]/8 dark:text-[#F3F7FB] dark:hover:bg-white/8"
+                  >
+                    {messages.nav.home}
+                  </a>
+                  <a
+                    href="#destinations"
+                    onClick={() => setMobileOpen(false)}
+                    className="rounded-xl px-3.5 py-2.5 text-sm font-medium text-[#081B2E] transition-colors hover:bg-[#0B3C5D]/8 dark:text-[#F3F7FB] dark:hover:bg-white/8"
+                  >
+                    {messages.destinations.eyebrow}
+                  </a>
                 </div>
-              ))}
+              ) : (
+                [
+                  { title: messages.nav.groups.platform, items: PLATFORM_NAV_ROUTES },
+                  { title: messages.nav.groups.planning, items: PLANNING_NAV_ROUTES },
+                  { title: messages.nav.groups.coordination, items: COORDINATION_NAV_ROUTES },
+                ].map((group) => (
+                  <div key={group.title}>
+                    <p className="px-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#0D9488] dark:text-[#2DD4BF]">
+                      {group.title}
+                    </p>
+                    <div className="mt-1.5 grid grid-cols-1 gap-1 sm:grid-cols-2">
+                      {group.items.map((item) => {
+                        const active = pathname === item.href;
+                        return (
+                          <Link
+                            key={item.href}
+                            href={withTripQuery(item.href, activeTrip.id)}
+                            onClick={() => setMobileOpen(false)}
+                            className={cn(
+                              "rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors",
+                              active
+                                ? "bg-[#0B3C5D] text-white dark:bg-[#0D9488]"
+                                : "text-[#081B2E] hover:bg-[#0B3C5D]/8 dark:text-[#F3F7FB] dark:hover:bg-white/8"
+                            )}
+                          >
+                            {messages.nav[item.key]}
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))
+              )}
             </nav>
 
             <div className="mt-5 flex items-center justify-between border-t border-[#0B3C5D]/10 pt-4 dark:border-white/10 sm:hidden">
