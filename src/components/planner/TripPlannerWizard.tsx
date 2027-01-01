@@ -255,12 +255,12 @@ export function TripPlannerWizard() {
     .replace("{total}", toLocaleDigits(4, locale));
 
   const cardSurfaceClass = isSurface
-    ? "border-white/55 bg-white/54 text-[#071928] shadow-[0_18px_48px_rgba(9,42,64,0.16)]"
+    ? "border-white/55 bg-white/62 text-[#071928] shadow-[0_18px_48px_rgba(9,42,64,0.18)]"
     : stepIndex === 1
-      ? "border-white/22 bg-[#092C3D]/44 text-white shadow-[0_20px_54px_rgba(3,18,28,0.34)]"
+      ? "border-white/25 bg-[#052030]/54 text-white shadow-[0_20px_54px_rgba(3,18,28,0.38)]"
       : stepIndex === 2
-        ? "border-white/18 bg-[#061D30]/48 text-white shadow-[0_20px_58px_rgba(2,12,22,0.44)]"
-        : "border-white/14 bg-[#030E1A]/54 text-white shadow-[0_22px_62px_rgba(0,0,0,0.55)]";
+        ? "border-white/20 bg-[#04182B]/48 text-white shadow-[0_20px_58px_rgba(2,12,22,0.46)]"
+        : "border-white/16 bg-[#020B16]/52 text-white shadow-[0_22px_62px_rgba(0,0,0,0.58)]";
 
   const labelTextClass = isSurface ? "text-[#071928]" : "text-white";
   const mutedTextClass = isSurface ? "text-[#294356]" : "text-[#C4D7E5]";
@@ -324,14 +324,14 @@ export function TripPlannerWizard() {
         {/* Depth & Step HUD */}
         <div
           className={cn(
-            "mb-5 rounded-2xl border px-4 py-3.5 backdrop-blur-md transition-colors duration-500 sm:px-5",
+            "mb-5 rounded-2xl border px-4 py-3.5 backdrop-blur-lg transition-colors duration-500 sm:px-5",
             isSurface
-              ? "border-white/50 bg-white/46 text-[#071928] shadow-sm"
+              ? "border-white/55 bg-white/56 text-[#071928] shadow-sm"
               : stepIndex === 1
-                ? "border-white/18 bg-[#092C3D]/36 text-white shadow-md"
+                ? "border-white/20 bg-[#052030]/46 text-white shadow-md"
                 : stepIndex === 2
-                  ? "border-white/15 bg-[#061D30]/38 text-white shadow-md"
-                  : "border-white/12 bg-[#030E1A]/42 text-white shadow-md"
+                  ? "border-white/16 bg-[#04182B]/40 text-white shadow-md"
+                  : "border-white/14 bg-[#020B16]/44 text-white shadow-md"
           )}
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
