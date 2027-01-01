@@ -1,11 +1,13 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { Check, RotateCcw } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
-import { CHECKLIST_ITEMS } from "@/data/mockOperationsData";
+import { WorkspaceTripBar } from "@/components/layout/WorkspaceTripBar";
 import { useChecklist } from "@/hooks/useChecklist";
 import { useLocale } from "@/hooks/useLocale";
+import { useTrips } from "@/hooks/useTrips";
+import { generateTripChecklist } from "@/lib/tripGenerator";
 import { cn, pickText, toLocaleDigits } from "@/lib/utils";
 import type { ChecklistCategoryKey } from "@/types/trip";
 
@@ -22,37 +24,45 @@ const CATEGORY_LABELS: Record<
 
 export default function ChecklistPage() {
   const { locale, messages } = useLocale();
+  const { activeTrip } = useTrips();
   const [statusFilter, setStatusFilter] = useState<"all" | "pending" | "done">(
     "all"
   );
 
-  const { checkedIds, toggleItem, resetChecklist } = useChecklist();
+  const items = useMemo(() => generateTripChecklist(activeTrip), [activeTrip]);
+  const { checkedIds, toggleItem, resetChecklist } = useChecklist(
+    activeTrip.id,
+    items
+  );
 
-  const totalCount = CHECKLIST_ITEMS.length;
-  const completedCount = checkedIds.length;
-  const percent = Math.round((completedCount / totalCount) * 100);
+  const totalCount = items.length;
+  const completedCount = checkedIds.filter((id) =>
+    items.some((item) => item.id === id)
+  ).length;
+  const percent = Math.round((completedCount / Math.max(1, totalCount)) * 100);
 
   const categories = Object.keys(CATEGORY_LABELS) as ChecklistCategoryKey[];
 
   return (
     <>
       <PageHeader
-        eyebrow={locale === "bn" ? "প্যাকিং ও প্রস্তুতি" : "Packing & Prep"}
+        eyebrow={locale === "bn" ? "ট্রিপ প্যাকিং ও প্রস্তুতি" : "Packing & Prep"}
         title={messages.nav.checklist}
         description={
           locale === "bn"
-            ? "নথিপত্র, শীতের পোশাক, ইলেকট্রনিক্স ও প্রয়োজনীয় সামগ্রী টিক দিয়ে রাখুন। আপনার নির্বাচন এই ব্রাউজারে সংরক্ষিত থাকবে।"
-            : "Check off documents, clothing, electronics, essentials, and prep tasks. Progress is saved locally in your browser."
+            ? `${activeTrip.title} এর জন্য স্বয়ংক্রিয়ভাবে সাজানো চেকলিস্ট। প্রতিটি ট্রিপের টিক আলাদাভাবে ব্রাউজারে সংরক্ষিত থাকে।`
+            : `Tailored packing & preparation list for ${activeTrip.title}. Saved independently per trip in your browser.`
         }
         breadcrumbLabel={messages.nav.checklist}
         badgeLabel={
-          locale === "bn" ? "লোকাল ব্রাউজার সংরক্ষণ" : "Local Persistence"
+          locale === "bn" ? "ট্রিপ-ভিত্তিক সংরক্ষণ" : "Per-Trip Persistence"
         }
         badgeVariant="target"
       />
 
+      <WorkspaceTripBar />
+
       <div className="mx-auto max-w-5xl px-4 py-12 sm:px-6 lg:px-8">
-        {/* Progress Summary */}
         <section className="rounded-3xl border border-[#0B3C5D]/10 bg-white p-6 shadow-xs dark:border-white/10 dark:bg-[#0D1F31] sm:p-7">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
@@ -85,7 +95,6 @@ export default function ChecklistPage() {
             />
           </div>
 
-          {/* Filter Pills */}
           <div className="mt-5 flex flex-wrap gap-2">
             {(
               [
@@ -111,10 +120,9 @@ export default function ChecklistPage() {
           </div>
         </section>
 
-        {/* Categorized Items */}
         <div className="mt-8 space-y-6">
           {categories.map((cat) => {
-            const catItems = CHECKLIST_ITEMS.filter((item) => {
+            const catItems = items.filter((item) => {
               if (item.category !== cat) return false;
               const isChecked = checkedIds.includes(item.id);
               if (statusFilter === "pending") return !isChecked;
@@ -137,9 +145,9 @@ export default function ChecklistPage() {
                   {catItems.map((item) => {
                     const checked = checkedIds.includes(item.id);
                     return (
-                      <label
+                      <div
                         key={item.id}
-                        className="flex cursor-pointer items-start gap-3.5 py-3.5 first:pt-1 last:pb-1"
+                        className="flex items-start gap-3.5 py-3.5 first:pt-1 last:pb-1"
                       >
                         <button
                           type="button"
@@ -155,7 +163,10 @@ export default function ChecklistPage() {
                         >
                           {checked && <Check className="h-3.5 w-3.5 stroke-[3]" />}
                         </button>
-                        <div className="flex-1" onClick={() => toggleItem(item.id)}>
+                        <div
+                          className="flex-1 cursor-pointer"
+                          onClick={() => toggleItem(item.id)}
+                        >
                           <p
                             className={cn(
                               "text-sm font-semibold transition-colors",
@@ -170,7 +181,7 @@ export default function ChecklistPage() {
                             {pickText(item.note, locale)}
                           </p>
                         </div>
-                      </label>
+                      </div>
                     );
                   })}
                 </div>

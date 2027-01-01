@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useMemo } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -9,6 +9,9 @@ import {
   Calendar,
   CheckCircle2,
   CheckSquare,
+  Compass,
+  ImageIcon,
+  MapPin,
   Navigation,
   Train,
   Users,
@@ -16,83 +19,126 @@ import {
 } from "lucide-react";
 import { CountdownTimer } from "@/components/homepage/CountdownTimer";
 import { PageHeader } from "@/components/layout/PageHeader";
+import { WorkspaceTripBar } from "@/components/layout/WorkspaceTripBar";
 import { StatusBadge } from "@/components/ui/StatusBadge";
-import { CHECKLIST_ITEMS, MOCK_NOTIFICATIONS } from "@/data/mockOperationsData";
-import { ITINERARY_PREVIEW, TRIP_METADATA } from "@/data/mockTripData";
+import { getDestinationConfig } from "@/data/destinations";
 import { useChecklist } from "@/hooks/useChecklist";
 import { useLocale } from "@/hooks/useLocale";
-import { formatBdt, pickText, toLocaleDigits } from "@/lib/utils";
+import { useTrips } from "@/hooks/useTrips";
+import {
+  generateTripChecklist,
+  generateTripItinerary,
+  generateTripNotifications,
+} from "@/lib/tripGenerator";
+import {
+  formatBdt,
+  formatTripDate,
+  pickText,
+  toBdtIsoTimestamp,
+  toLocaleDigits,
+} from "@/lib/utils";
 
 export default function DashboardPage() {
   const { locale, messages } = useLocale();
-  const { checkedIds } = useChecklist();
+  const { activeTrip } = useTrips();
+  const dest = getDestinationConfig(activeTrip.destinationId);
+
+  const itinerary = useMemo(
+    () => generateTripItinerary(activeTrip, dest),
+    [activeTrip, dest]
+  );
+  const checklistItems = useMemo(
+    () => generateTripChecklist(activeTrip),
+    [activeTrip]
+  );
+  const { notifications } = useMemo(
+    () => generateTripNotifications(activeTrip),
+    [activeTrip]
+  );
+  const { checkedIds } = useChecklist(activeTrip.id, checklistItems);
 
   const completedCount = checkedIds.length;
-  const totalChecklist = CHECKLIST_ITEMS.length;
-  const progressPercent = Math.round((completedCount / totalChecklist) * 100);
+  const totalChecklist = checklistItems.length;
+  const progressPercent = Math.round(
+    (completedCount / Math.max(1, totalChecklist)) * 100
+  );
 
   const quickLinks = [
     { href: "/itinerary", label: messages.nav.itinerary, icon: Calendar },
     { href: "/budget", label: messages.nav.budget, icon: Wallet },
+    { href: "/destinations", label: messages.nav.destinations, icon: Compass },
     { href: "/hotel", label: messages.nav.hotel, icon: Building2 },
     { href: "/transportation", label: messages.nav.transportation, icon: Train },
+    { href: "/gallery", label: messages.nav.gallery, icon: ImageIcon },
     { href: "/checklist", label: messages.nav.checklist, icon: CheckSquare },
     { href: "/members", label: messages.nav.members, icon: Users },
-    { href: "/gps", label: messages.nav.gps, icon: Navigation },
+    { href: "/map", label: messages.nav.map, icon: Navigation },
     { href: "/notifications", label: messages.nav.notifications, icon: Bell },
   ];
 
   return (
     <>
       <PageHeader
-        eyebrow={locale === "bn" ? "সমন্বিত সারসংক্ষেপ" : "Trip Overview Hub"}
-        title={messages.nav.dashboard}
+        eyebrow={locale === "bn" ? "ট্রিপ ওয়ার্কস্পেস" : "Trip Workspace"}
+        title={activeTrip.title}
         description={
           locale === "bn"
-            ? "সাত সদস্যের কক্সবাজার ২০২৭ সফরের কাউন্টডাউন, বাজেট, প্রস্তুতি অগ্রগতি এবং গুরুত্বপূর্ণ আপডেট এক জায়গায়।"
-            : "Central overview of countdown, target budget, preparation progress, upcoming activities, and family announcements."
+            ? `${activeTrip.departureCity} থেকে ${dest.name.bn} • ${formatTripDate(activeTrip.startDate, "bn")} – ${formatTripDate(activeTrip.endDate, "bn")}`
+            : `${activeTrip.departureCity} to ${dest.name.en} • ${formatTripDate(activeTrip.startDate, "en")} – ${formatTripDate(activeTrip.endDate, "en")}`
         }
         breadcrumbLabel={messages.nav.dashboard}
-        badgeLabel={locale === "bn" ? "ফ্রন্টএন্ড প্রোটোটাইপ (মক ডেটা)" : "Frontend Prototype (Mock Data)"}
-        badgeVariant="ocean"
+        badgeLabel={
+          activeTrip.isSample
+            ? locale === "bn"
+              ? "নমুনা ট্রিপ"
+              : "Sample Trip"
+            : locale === "bn"
+              ? "ব্যক্তিগত ট্রিপ"
+              : "Custom Trip"
+        }
+        badgeVariant={activeTrip.isSample ? "tentative" : "target"}
       />
 
+      <WorkspaceTripBar />
+
       <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-        {/* Top Row: KPIs + Live Countdown */}
+        {/* Top Row: KPIs + Dynamic Countdown */}
         <div className="grid gap-6 lg:grid-cols-12">
           <div className="grid gap-4 sm:grid-cols-2 lg:col-span-7">
             <div className="rounded-2xl border border-[#0B3C5D]/10 bg-white p-5 shadow-xs dark:border-white/10 dark:bg-[#0D1F31]">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold uppercase tracking-wider text-[#43566B] dark:text-[#9BB0C5]">
-                  {locale === "bn" ? "যাত্রার তারিখ" : "Departure Date"}
+                  {locale === "bn" ? "ভ্রমণের তারিখ" : "Travel Dates"}
                 </span>
                 <Calendar className="h-4 w-4 text-[#0D9488] dark:text-[#2DD4BF]" />
               </div>
-              <p className="mt-3 text-xl font-bold text-[#081B2E] dark:text-white">
-                {pickText(TRIP_METADATA.displayDate, locale)}
+              <p className="mt-3 text-lg font-bold text-[#081B2E] dark:text-white">
+                {formatTripDate(activeTrip.startDate, locale)} –{" "}
+                {formatTripDate(activeTrip.endDate, locale)}
               </p>
               <p className="mt-1 text-xs text-[#43566B] dark:text-[#9BB0C5]">
-                {pickText(TRIP_METADATA.departureCity, locale)} →{" "}
-                {pickText(TRIP_METADATA.destination, locale)}
+                {toLocaleDigits(activeTrip.durationDays, locale)}{" "}
+                {locale === "bn" ? "দিন" : "Days"} • {activeTrip.departureCity} →{" "}
+                {pickText(dest.name, locale)}
               </p>
             </div>
 
             <div className="rounded-2xl border border-[#0B3C5D]/10 bg-white p-5 shadow-xs dark:border-white/10 dark:bg-[#0D1F31]">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold uppercase tracking-wider text-[#43566B] dark:text-[#9BB0C5]">
-                  {locale === "bn" ? "সদস্য সংখ্যা" : "Family Travelers"}
+                  {locale === "bn" ? "ভ্রমণসঙ্গী" : "Travelers"}
                 </span>
                 <Users className="h-4 w-4 text-[#E06D3B] dark:text-[#F28C52]" />
               </div>
               <p className="mt-3 text-xl font-bold text-[#081B2E] dark:text-white">
-                {toLocaleDigits(TRIP_METADATA.memberCount, locale)}{" "}
-                {locale === "bn" ? "জন সদস্য" : "Members"}
+                {toLocaleDigits(activeTrip.travelerCount, locale)}{" "}
+                {locale === "bn" ? "জন যাত্রী" : "Travelers"}
               </p>
               <Link
                 href="/members"
                 className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-[#0D9488] hover:underline dark:text-[#2DD4BF]"
               >
-                <span>{locale === "bn" ? "প্রোফাইল দেখুন" : "View profiles"}</span>
+                <span>{locale === "bn" ? "যাত্রী তালিকা পরিচালনা" : "Manage travelers"}</span>
                 <ArrowRight className="h-3 w-3" />
               </Link>
             </div>
@@ -105,18 +151,18 @@ export default function DashboardPage() {
                 <Wallet className="h-4 w-4 text-[#0B3C5D] dark:text-[#38BDF8]" />
               </div>
               <p className="font-mono-tabular mt-3 text-xl font-bold text-[#081B2E] dark:text-white">
-                {formatBdt(TRIP_METADATA.totalTargetBudgetBdt, locale)}
+                {formatBdt(activeTrip.totalBudgetBdt, locale)}
               </p>
               <p className="mt-1 text-xs text-[#43566B] dark:text-[#9BB0C5]">
-                {formatBdt(TRIP_METADATA.targetPerPersonBdt, locale)}{" "}
-                {locale === "bn" ? "/ জনপ্রতি (প্রাক্কলিত)" : "/ person (estimated)"}
+                {formatBdt(activeTrip.perPersonBudgetBdt, locale)}{" "}
+                {locale === "bn" ? "/ জনপ্রতি" : "/ person"}
               </p>
             </div>
 
             <div className="rounded-2xl border border-[#0B3C5D]/10 bg-white p-5 shadow-xs dark:border-white/10 dark:bg-[#0D1F31]">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold uppercase tracking-wider text-[#43566B] dark:text-[#9BB0C5]">
-                  {locale === "bn" ? "প্রস্তুতি অগ্রগতি" : "Prep Progress"}
+                  {locale === "bn" ? "প্রস্তুতি অগ্রগতি" : "Checklist Progress"}
                 </span>
                 <CheckSquare className="h-4 w-4 text-[#0D9488] dark:text-[#2DD4BF]" />
               </div>
@@ -136,16 +182,19 @@ export default function DashboardPage() {
           </div>
 
           <div className="lg:col-span-5">
-            <CountdownTimer />
+            <CountdownTimer
+              targetIsoDate={toBdtIsoTimestamp(activeTrip.startDate)}
+              subheading={formatTripDate(activeTrip.startDate, locale)}
+            />
           </div>
         </div>
 
-        {/* Middle Row: Upcoming Activities + Announcements */}
+        {/* Middle Row: Generated Itinerary + Notifications */}
         <div className="mt-10 grid gap-6 lg:grid-cols-12">
           <section className="rounded-2xl border border-[#0B3C5D]/10 bg-white p-6 shadow-xs dark:border-white/10 dark:bg-[#0D1F31] lg:col-span-7">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#0B3C5D]/10 pb-4 dark:border-white/10">
               <h2 className="text-lg font-bold text-[#081B2E] dark:text-white">
-                {locale === "bn" ? "সম্ভাব্য ভ্রমণ ধাপসমূহ" : "Upcoming Tentative Milestones"}
+                {locale === "bn" ? "তৈরি করা ভ্রমণসূচি" : "Generated Itinerary"}
               </h2>
               <Link
                 href="/itinerary"
@@ -157,7 +206,7 @@ export default function DashboardPage() {
             </div>
 
             <div className="mt-4 space-y-3.5">
-              {ITINERARY_PREVIEW.map((day) => (
+              {itinerary.slice(0, 4).map((day) => (
                 <div
                   key={day.dayNumber}
                   className="flex flex-col justify-between gap-2 rounded-xl border border-[#0B3C5D]/8 bg-[#FAF8F4] p-4 dark:border-white/8 dark:bg-[#07131F] sm:flex-row sm:items-center"
@@ -187,7 +236,7 @@ export default function DashboardPage() {
           <section className="rounded-2xl border border-[#0B3C5D]/10 bg-white p-6 shadow-xs dark:border-white/10 dark:bg-[#0D1F31] lg:col-span-5">
             <div className="flex items-center justify-between border-b border-[#0B3C5D]/10 pb-4 dark:border-white/10">
               <h2 className="text-lg font-bold text-[#081B2E] dark:text-white">
-                {locale === "bn" ? "গুরুত্বপূর্ণ ঘোষণা ও অ্যালার্ট" : "Key Announcements & Alerts"}
+                {locale === "bn" ? "ট্রিপ আপডেট ও সতর্কতা" : "Trip Alerts & Updates"}
               </h2>
               <Link
                 href="/notifications"
@@ -199,17 +248,15 @@ export default function DashboardPage() {
             </div>
 
             <div className="mt-4 space-y-3.5">
-              {MOCK_NOTIFICATIONS.slice(0, 3).map((item) => (
+              {notifications.map((item) => (
                 <div
                   key={item.id}
                   className="rounded-xl border border-[#0B3C5D]/8 bg-[#FAF8F4] p-4 dark:border-white/8 dark:bg-[#07131F]"
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#E06D3B] dark:text-[#F28C52]">
-                      <CheckCircle2 className="h-3.5 w-3.5" />
-                      {pickText(item.timestamp, locale)}
-                    </span>
-                  </div>
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#E06D3B] dark:text-[#F28C52]">
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    {pickText(item.timestamp, locale)}
+                  </span>
                   <p className="mt-1.5 text-sm font-semibold text-[#081B2E] dark:text-white">
                     {pickText(item.title, locale)}
                   </p>
@@ -222,12 +269,13 @@ export default function DashboardPage() {
           </section>
         </div>
 
-        {/* Quick Navigation */}
+        {/* Workspace Modules Grid */}
         <section className="mt-10">
-          <h2 className="text-lg font-bold text-[#081B2E] dark:text-white">
-            {locale === "bn" ? "দ্রুত নেভিগেশন" : "Quick Navigation"}
+          <h2 className="inline-flex items-center gap-2 text-lg font-bold text-[#081B2E] dark:text-white">
+            <MapPin className="h-4 w-4 text-[#0D9488]" />
+            {locale === "bn" ? "ওয়ার্কস্পেস মডিউলসমূহ" : "Workspace Modules"}
           </h2>
-          <div className="mt-4 grid gap-3 sm:grid-cols-2 md:grid-cols-4">
+          <div className="mt-4 grid gap-3 sm:grid-cols-2 md:grid-cols-5">
             {quickLinks.map((item) => {
               const Icon = item.icon;
               return (

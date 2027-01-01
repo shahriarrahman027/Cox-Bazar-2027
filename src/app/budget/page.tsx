@@ -1,12 +1,14 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import { Info, Users, Wallet } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
+import { WorkspaceTripBar } from "@/components/layout/WorkspaceTripBar";
 import { StatusBadge } from "@/components/ui/StatusBadge";
-import { BUDGET_CATEGORIES, TRIP_METADATA } from "@/data/mockTripData";
 import { useLocale } from "@/hooks/useLocale";
+import { useTrips } from "@/hooks/useTrips";
+import { generateTripBudget } from "@/lib/tripGenerator";
 import { cn, formatBdt, pickText, toLocaleDigits } from "@/lib/utils";
 
 const BAR_COLORS = {
@@ -20,9 +22,16 @@ const BAR_COLORS = {
 
 export default function BudgetPage() {
   const { locale, messages } = useLocale();
+  const { activeTrip } = useTrips();
   const [viewMode, setViewMode] = useState<"group" | "perPerson">("group");
 
-  const divisor = viewMode === "group" ? 1 : TRIP_METADATA.memberCount;
+  const categories = useMemo(
+    () => generateTripBudget(activeTrip),
+    [activeTrip]
+  );
+
+  const divisor =
+    viewMode === "group" ? 1 : Math.max(1, activeTrip.travelerCount);
 
   return (
     <>
@@ -35,8 +44,9 @@ export default function BudgetPage() {
         badgeVariant="target"
       />
 
+      <WorkspaceTripBar />
+
       <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-        {/* Top Summary Cards + View Switcher */}
         <div className="grid gap-6 lg:grid-cols-12">
           <div className="rounded-3xl bg-[#081B2E] p-7 text-white shadow-lg dark:border dark:border-white/10 dark:bg-[#0D1F31] lg:col-span-5">
             <StatusBadge
@@ -51,17 +61,17 @@ export default function BudgetPage() {
                   {messages.budget.totalLabel}
                 </p>
                 <p className="font-mono-tabular mt-1 text-4xl font-bold text-white sm:text-5xl">
-                  {formatBdt(TRIP_METADATA.totalTargetBudgetBdt, locale)}
+                  {formatBdt(activeTrip.totalBudgetBdt, locale)}
                 </p>
               </div>
               <div>
                 <p className="text-xs font-medium uppercase tracking-wider text-[#9BB0C5]">
                   {messages.budget.perPersonLabel} (
-                  {toLocaleDigits(TRIP_METADATA.memberCount, locale)}{" "}
-                  {locale === "bn" ? "জন" : "Members"})
+                  {toLocaleDigits(activeTrip.travelerCount, locale)}{" "}
+                  {locale === "bn" ? "জন" : "Travelers"})
                 </p>
                 <p className="font-mono-tabular mt-1 text-2xl font-bold text-[#F9AD7F]">
-                  {formatBdt(TRIP_METADATA.targetPerPersonBdt, locale)}
+                  {formatBdt(activeTrip.perPersonBudgetBdt, locale)}
                 </p>
               </div>
             </div>
@@ -72,7 +82,6 @@ export default function BudgetPage() {
             </div>
           </div>
 
-          {/* Visual Category Bars */}
           <div className="rounded-3xl border border-[#0B3C5D]/10 bg-white p-6 shadow-xs dark:border-white/10 dark:bg-[#0D1F31] sm:p-8 lg:col-span-7">
             <div className="mb-6 flex flex-wrap items-center justify-between gap-3 border-b border-[#0B3C5D]/10 pb-4 dark:border-white/10">
               <h2 className="text-lg font-bold text-[#081B2E] dark:text-white">
@@ -91,7 +100,11 @@ export default function BudgetPage() {
                   )}
                 >
                   <Wallet className="h-3.5 w-3.5" />
-                  <span>{locale === "bn" ? "মোট (৭ জন)" : "Total (7)"}</span>
+                  <span>
+                    {locale === "bn"
+                      ? `মোট (${toLocaleDigits(activeTrip.travelerCount, "bn")} জন)`
+                      : `Total (${activeTrip.travelerCount})`}
+                  </span>
                 </button>
                 <button
                   type="button"
@@ -110,7 +123,7 @@ export default function BudgetPage() {
             </div>
 
             <div className="space-y-5">
-              {BUDGET_CATEGORIES.map((cat, idx) => {
+              {categories.map((cat, idx) => {
                 const shownAmount = Math.round(cat.estimatedAmountBdt / divisor);
                 return (
                   <div key={cat.id}>
@@ -148,7 +161,6 @@ export default function BudgetPage() {
           </div>
         </div>
 
-        {/* Comparison Table */}
         <section className="mt-10 overflow-hidden rounded-3xl border border-[#0B3C5D]/10 bg-white shadow-xs dark:border-white/10 dark:bg-[#0D1F31]">
           <div className="border-b border-[#0B3C5D]/10 px-6 py-4 dark:border-white/10">
             <h2 className="text-base font-bold text-[#081B2E] dark:text-white">
@@ -169,7 +181,7 @@ export default function BudgetPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#0B3C5D]/8 dark:divide-white/8">
-                {BUDGET_CATEGORIES.map((cat) => (
+                {categories.map((cat) => (
                   <tr key={cat.id} className="hover:bg-[#FAF8F4]/60 dark:hover:bg-white/3">
                     <td className="px-6 py-4 font-semibold text-[#081B2E] dark:text-white">
                       {pickText(cat.label, locale)}
@@ -182,7 +194,10 @@ export default function BudgetPage() {
                     </td>
                     <td className="font-mono-tabular px-6 py-4 text-right text-[#081B2E] dark:text-white">
                       {formatBdt(
-                        Math.round(cat.estimatedAmountBdt / TRIP_METADATA.memberCount),
+                        Math.round(
+                          cat.estimatedAmountBdt /
+                            Math.max(1, activeTrip.travelerCount)
+                        ),
                         locale
                       )}
                     </td>

@@ -3,7 +3,7 @@
 import React from "react";
 import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Controller, useForm } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 import {
   ArrowRight,
@@ -106,7 +106,6 @@ export default function PlanTripPage() {
     register,
     control,
     handleSubmit,
-    watch,
     setValue,
     formState: { errors, isSubmitting },
   } = useForm<TripSetupValues>({
@@ -130,15 +129,15 @@ export default function PlanTripPage() {
     },
   });
 
-  const watchedMode = watch("transportMode");
-  const watchedTravelers = watch("travelerCount");
-  const watchedBudgetType = watch("budgetType");
-  const watchedBudgetAmount = watch("budgetAmount") || 0;
-  const watchedStart = watch("startDate");
-  const watchedEnd = watch("endDate");
-  const watchedInterests = watch("interests");
-  const watchedTier = watch("accommodationTier");
-  const watchedRooms = watch("roomsNeeded");
+  const watchedMode = useWatch({ control, name: "transportMode" });
+  const watchedTravelers = useWatch({ control, name: "travelerCount" });
+  const watchedBudgetType = useWatch({ control, name: "budgetType" });
+  const watchedBudgetAmount = useWatch({ control, name: "budgetAmount" }) || 0;
+  const watchedStart = useWatch({ control, name: "startDate" });
+  const watchedEnd = useWatch({ control, name: "endDate" });
+  const watchedInterests = useWatch({ control, name: "interests" });
+  const watchedTier = useWatch({ control, name: "accommodationTier" });
+  const watchedRooms = useWatch({ control, name: "roomsNeeded" });
 
   const durationDays = calculateDurationDays(watchedStart, watchedEnd);
   const computedTotal =

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import {
   BedDouble,
   Calendar,
@@ -11,14 +11,17 @@ import {
   Train,
 } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
+import { WorkspaceTripBar } from "@/components/layout/WorkspaceTripBar";
 import { StatusBadge } from "@/components/ui/StatusBadge";
-import { ITINERARY_PREVIEW } from "@/data/mockTripData";
+import { getDestinationConfig } from "@/data/destinations";
 import { useLocale } from "@/hooks/useLocale";
+import { useTrips } from "@/hooks/useTrips";
+import { generateTripItinerary } from "@/lib/tripGenerator";
 import { cn, pickText } from "@/lib/utils";
-import type { ItineraryActivitySlot } from "@/types/trip";
+import type { GeneratedItinerarySlot } from "@/types/trip";
 
 const SLOT_ICONS: Record<
-  ItineraryActivitySlot["type"],
+  GeneratedItinerarySlot["type"],
   React.ComponentType<{ className?: string }>
 > = {
   transit: Train,
@@ -29,24 +32,31 @@ const SLOT_ICONS: Record<
 };
 
 const SLOT_LABELS: Record<
-  ItineraryActivitySlot["type"],
+  GeneratedItinerarySlot["type"],
   { bn: string; en: string }
 > = {
   transit: { bn: "যাত্রা", en: "Transit" },
   sightseeing: { bn: "ভ্রমণ", en: "Sightseeing" },
   meal: { bn: "খাবার বিরতি", en: "Meal Break" },
   rest: { bn: "বিশ্রাম", en: "Rest Period" },
-  stay: { bn: "অবস্থান / চেক-আউট", en: "Stay / Check-out" },
+  stay: { bn: "অবস্থান / চেক-ইন", en: "Stay / Check-in" },
 };
 
 export default function ItineraryPage() {
   const { locale, messages } = useLocale();
-  const [selectedDay, setSelectedDay] = useState<number | "all">("all");
+  const { activeTrip } = useTrips();
+  const dest = getDestinationConfig(activeTrip.destinationId);
 
+  const days = useMemo(
+    () => generateTripItinerary(activeTrip, dest),
+    [activeTrip, dest]
+  );
+
+  const [selectedDay, setSelectedDay] = useState<number | "all">("all");
   const visibleDays =
     selectedDay === "all"
-      ? ITINERARY_PREVIEW
-      : ITINERARY_PREVIEW.filter((d) => d.dayNumber === selectedDay);
+      ? days
+      : days.filter((d) => d.dayNumber === selectedDay);
 
   return (
     <>
@@ -59,8 +69,9 @@ export default function ItineraryPage() {
         badgeVariant="tentative"
       />
 
+      <WorkspaceTripBar />
+
       <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-        {/* Day Filter Pills */}
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#0B3C5D]/10 pb-6 dark:border-white/10">
           <div className="flex flex-wrap gap-2">
             <button
@@ -75,7 +86,7 @@ export default function ItineraryPage() {
             >
               {locale === "bn" ? "সকল দিন" : "All Days"}
             </button>
-            {ITINERARY_PREVIEW.map((day) => (
+            {days.map((day) => (
               <button
                 key={day.dayNumber}
                 type="button"
@@ -97,7 +108,6 @@ export default function ItineraryPage() {
           </p>
         </div>
 
-        {/* Day-wise Timeline */}
         <div className="mt-10 space-y-10">
           {visibleDays.map((day) => (
             <section
@@ -129,7 +139,6 @@ export default function ItineraryPage() {
                 />
               </div>
 
-              {/* Detailed Slots */}
               <div className="relative mt-6 space-y-5 before:absolute before:bottom-4 before:left-4 before:top-4 before:w-px before:bg-[#0B3C5D]/15 dark:before:bg-white/15">
                 {day.slots.map((slot) => {
                   const Icon = SLOT_ICONS[slot.type];

@@ -4,15 +4,20 @@ import React, { useEffect, useState } from "react";
 import Image from "next/image";
 import { Camera, ChevronLeft, ChevronRight, X } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
-import { GALLERY_PREVIEW } from "@/data/mockTripData";
+import { WorkspaceTripBar } from "@/components/layout/WorkspaceTripBar";
+import { getDestinationConfig } from "@/data/destinations";
 import { useLocale } from "@/hooks/useLocale";
+import { useTrips } from "@/hooks/useTrips";
 import { cn, pickText } from "@/lib/utils";
-import type { GalleryPreviewItem } from "@/types/trip";
+import type { DestinationGalleryItem } from "@/types/trip";
 
-type CategoryFilter = "all" | GalleryPreviewItem["categoryKey"];
+type CategoryFilter = "all" | DestinationGalleryItem["categoryKey"];
 
 export default function GalleryPage() {
   const { locale, messages } = useLocale();
+  const { activeTrip } = useTrips();
+  const dest = getDestinationConfig(activeTrip.destinationId);
+
   const [filter, setFilter] = useState<CategoryFilter>("all");
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
 
@@ -20,15 +25,15 @@ export default function GalleryPage() {
     { key: "all", label: { bn: "সকল ছবি", en: "All Photos" } },
     { key: "sunset", label: { bn: "সূর্যাস্ত", en: "Sunset" } },
     { key: "nature", label: { bn: "প্রকৃতি", en: "Nature" } },
-    { key: "family", label: { bn: "পরিবার", en: "Family" } },
+    { key: "coastal", label: { bn: "উপকূল", en: "Coastal" } },
     { key: "journey", label: { bn: "যাত্রা", en: "Journey" } },
     { key: "heritage", label: { bn: "ঐতিহ্য", en: "Heritage" } },
   ];
 
   const items =
     filter === "all"
-      ? GALLERY_PREVIEW
-      : GALLERY_PREVIEW.filter((item) => item.categoryKey === filter);
+      ? dest.gallery
+      : dest.gallery.filter((item) => item.categoryKey === filter);
 
   useEffect(() => {
     if (lightboxIndex === null) return;
@@ -55,13 +60,15 @@ export default function GalleryPage() {
   return (
     <>
       <PageHeader
-        eyebrow={messages.gallery.eyebrow}
+        eyebrow={pickText(dest.name, locale)}
         title={messages.gallery.heading}
         description={messages.gallery.subheading}
         breadcrumbLabel={messages.nav.gallery}
         badgeLabel={locale === "bn" ? "নমুনা গ্যালারি" : "Placeholder Visuals"}
         badgeVariant="ocean"
       />
+
+      <WorkspaceTripBar />
 
       <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
         <div className="flex flex-wrap items-center justify-between gap-4">
@@ -92,7 +99,6 @@ export default function GalleryPage() {
           </p>
         </div>
 
-        {/* Responsive Grid */}
         <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {items.map((item, idx) => (
             <button
@@ -125,7 +131,6 @@ export default function GalleryPage() {
         </div>
       </div>
 
-      {/* Lightbox Modal */}
       {activeItem && (
         <div
           role="dialog"

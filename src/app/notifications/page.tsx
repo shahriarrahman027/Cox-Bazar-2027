@@ -1,25 +1,21 @@
 "use client";
 
-import React, { useCallback, useState, useSyncExternalStore } from "react";
+import React, { useCallback, useMemo, useState, useSyncExternalStore } from "react";
 import { Bell, CheckCheck, Clock, Megaphone, Train, Users } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
+import { WorkspaceTripBar } from "@/components/layout/WorkspaceTripBar";
 import { StatusBadge } from "@/components/ui/StatusBadge";
-import {
-  MOCK_NOTIFICATIONS,
-  PLANNED_TICKET_ALERT_RULES,
-} from "@/data/mockOperationsData";
 import { useLocale } from "@/hooks/useLocale";
+import { useTrips } from "@/hooks/useTrips";
+import { generateTripNotifications } from "@/lib/tripGenerator";
 import { cn, pickText, toLocaleDigits } from "@/lib/utils";
 import type { NotificationCategory } from "@/types/trip";
 
-const STORAGE_KEY = "coxs-bazar-2027-read-notifications";
-const NOTIF_EVENT = "coxs-bazar-notif-change";
-const DEFAULT_READ_IDS = MOCK_NOTIFICATIONS.filter((n) => n.defaultRead).map(
-  (n) => n.id
-);
-
-let cachedRaw: string | null = null;
-let cachedReadIds: string[] = DEFAULT_READ_IDS;
+const NOTIF_EVENT = "tripcraft-notif-change";
+const readCache = new Map<
+  string,
+  { raw: string | null; parsed: string[]; defaults: string[] }
+>();
 
 function subscribeNotifs(callback: () => void): () => void {
   window.addEventListener("storage", callback);
@@ -30,27 +26,24 @@ function subscribeNotifs(callback: () => void): () => void {
   };
 }
 
-function getReadSnapshot(): string[] {
+function readNotifSnapshot(tripId: string, defaults: string[]): string[] {
+  const key = `tripcraft-notif-${tripId}`;
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const raw = window.localStorage.getItem(key);
+    const existing = readCache.get(key);
     if (raw === null) {
-      cachedRaw = null;
-      cachedReadIds = DEFAULT_READ_IDS;
-      return DEFAULT_READ_IDS;
+      if (existing && existing.raw === null) return existing.defaults;
+      readCache.set(key, { raw: null, parsed: defaults, defaults });
+      return defaults;
     }
-    if (raw !== cachedRaw) {
-      cachedRaw = raw;
-      const parsed = JSON.parse(raw);
-      cachedReadIds = Array.isArray(parsed) ? parsed : DEFAULT_READ_IDS;
-    }
-    return cachedReadIds;
+    if (existing && existing.raw === raw) return existing.parsed;
+    const parsed = JSON.parse(raw);
+    const result = Array.isArray(parsed) ? parsed : defaults;
+    readCache.set(key, { raw, parsed: result, defaults });
+    return result;
   } catch {
-    return DEFAULT_READ_IDS;
+    return defaults;
   }
-}
-
-function getReadServerSnapshot(): string[] {
-  return DEFAULT_READ_IDS;
 }
 
 const CAT_ICONS: Record<
@@ -59,49 +52,74 @@ const CAT_ICONS: Record<
 > = {
   ticket: Train,
   announcement: Megaphone,
-  family: Users,
+  traveler: Users,
 };
 
 export default function NotificationsPage() {
   const { locale, messages } = useLocale();
+  const { activeTrip } = useTrips();
   const [filter, setFilter] = useState<"all" | NotificationCategory>("all");
+
+  const { notifications, alertRules } = useMemo(
+    () => generateTripNotifications(activeTrip),
+    [activeTrip]
+  );
+
+  const defaultReadIds = useMemo(
+    () => notifications.filter((n) => n.defaultRead).map((n) => n.id),
+    [notifications]
+  );
+
+  const getClientSnapshot = useCallback(
+    () => readNotifSnapshot(activeTrip.id, defaultReadIds),
+    [activeTrip.id, defaultReadIds]
+  );
+  const getServerSnapshot = useCallback(() => defaultReadIds, [defaultReadIds]);
 
   const readIds = useSyncExternalStore(
     subscribeNotifs,
-    getReadSnapshot,
-    getReadServerSnapshot
+    getClientSnapshot,
+    getServerSnapshot
   );
 
-  const saveReadIds = useCallback((next: string[]) => {
-    try {
-      const serialized = JSON.stringify(next);
-      window.localStorage.setItem(STORAGE_KEY, serialized);
-      cachedRaw = serialized;
-      cachedReadIds = next;
-    } catch {
-      // Ignore storage failures
-    }
-    window.dispatchEvent(new Event(NOTIF_EVENT));
-  }, []);
+  const saveReadIds = useCallback(
+    (next: string[]) => {
+      const key = `tripcraft-notif-${activeTrip.id}`;
+      try {
+        const serialized = JSON.stringify(next);
+        window.localStorage.setItem(key, serialized);
+        readCache.set(key, {
+          raw: serialized,
+          parsed: next,
+          defaults: defaultReadIds,
+        });
+      } catch {
+        // Ignore storage failures
+      }
+      window.dispatchEvent(new Event(NOTIF_EVENT));
+    },
+    [activeTrip.id, defaultReadIds]
+  );
 
   const toggleRead = (id: string) => {
-    const exists = readIds.includes(id);
-    const next = exists ? readIds.filter((r) => r !== id) : [...readIds, id];
+    const current = readNotifSnapshot(activeTrip.id, defaultReadIds);
+    const exists = current.includes(id);
+    const next = exists ? current.filter((r) => r !== id) : [...current, id];
     saveReadIds(next);
   };
 
   const markAllRead = () => {
-    saveReadIds(MOCK_NOTIFICATIONS.map((n) => n.id));
+    saveReadIds(notifications.map((n) => n.id));
   };
 
-  const unreadCount = MOCK_NOTIFICATIONS.filter(
+  const unreadCount = notifications.filter(
     (n) => !readIds.includes(n.id)
   ).length;
 
   const filtered =
     filter === "all"
-      ? MOCK_NOTIFICATIONS
-      : MOCK_NOTIFICATIONS.filter((n) => n.category === filter);
+      ? notifications
+      : notifications.filter((n) => n.category === filter);
 
   return (
     <>
@@ -110,8 +128,8 @@ export default function NotificationsPage() {
         title={messages.nav.notifications}
         description={
           locale === "bn"
-            ? "ট্রেনের টিকিট খোলার আসন্ন সতর্কতা সময়সূচি এবং পরিবারের জন্য সকল ঘোষণা।"
-            : "Notification center for planned train ticket opening alerts, trip announcements, and family coordination updates."
+            ? `${activeTrip.title} ট্রিপের বুকিং সতর্কতা ও আপডেট কেন্দ্র।`
+            : `Notification center and planned booking alert milestones for ${activeTrip.title}.`
         }
         breadcrumbLabel={messages.nav.notifications}
         badgeLabel={
@@ -122,18 +140,19 @@ export default function NotificationsPage() {
         badgeVariant={unreadCount > 0 ? "tentative" : "target"}
       />
 
+      <WorkspaceTripBar />
+
       <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
         <div className="grid gap-8 lg:grid-cols-12">
-          {/* Notification Feed */}
           <section className="lg:col-span-7">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap gap-2">
                 {(
                   [
                     { key: "all", bn: "সকল", en: "All" },
-                    { key: "ticket", bn: "ট্রেন টিকিট", en: "Ticket Alerts" },
+                    { key: "ticket", bn: "টিকিট ও যাত্রা", en: "Transit Alerts" },
                     { key: "announcement", bn: "ঘোষণা", en: "Announcements" },
-                    { key: "family", bn: "পরিবার", en: "Family Updates" },
+                    { key: "traveler", bn: "সদস্য আপডেট", en: "Traveler Updates" },
                   ] as const
                 ).map((tab) => (
                   <button
@@ -159,7 +178,7 @@ export default function NotificationsPage() {
               >
                 <CheckCheck className="h-4 w-4" />
                 <span>
-                  {locale === "bn" ? "সব পঠিত হিসেবে চিহ্নিত করুন" : "Mark all read"}
+                  {locale === "bn" ? "সব পঠিত চিহ্নিত করুন" : "Mark all read"}
                 </span>
               </button>
             </div>
@@ -228,7 +247,6 @@ export default function NotificationsPage() {
             </div>
           </section>
 
-          {/* Planned Train Ticket Alert Schedule */}
           <section className="lg:col-span-5">
             <div className="rounded-3xl border border-[#0B3C5D]/10 bg-white p-6 shadow-xs dark:border-white/10 dark:bg-[#0D1F31]">
               <div className="flex items-center justify-between gap-2 border-b border-[#0B3C5D]/10 pb-4 dark:border-white/10">
@@ -236,8 +254,8 @@ export default function NotificationsPage() {
                   <Bell className="h-5 w-5 text-[#E06D3B] dark:text-[#F28C52]" />
                   <h2 className="text-base font-bold text-[#081B2E] dark:text-white">
                     {locale === "bn"
-                      ? "পরিকল্পিত ট্রেন টিকিট অ্যালার্ট"
-                      : "Planned Train Ticket Alerts"}
+                      ? "পরিকল্পিত বুকিং অ্যালার্ট"
+                      : "Planned Booking Alerts"}
                   </h2>
                 </div>
                 <StatusBadge
@@ -246,14 +264,8 @@ export default function NotificationsPage() {
                 />
               </div>
 
-              <p className="mt-4 text-xs leading-relaxed text-[#43566B] dark:text-[#B1C2D4]">
-                {locale === "bn"
-                  ? "এটি ভবিষ্যতে টিকিট ছাড়ার আগে ৪ ধাপে অ্যালার্ট পাঠানোর ডিজাইন রূপরেখা (এখনো লাইভ শিডিউল চালু নয়)।"
-                  : "Planned 4-stage notification milestones ahead of train ticket opening (visual blueprint only; real push scheduling connects in Phase 5)."}
-              </p>
-
               <div className="mt-5 space-y-3.5">
-                {PLANNED_TICKET_ALERT_RULES.map((rule) => (
+                {alertRules.map((rule) => (
                   <div
                     key={rule.id}
                     className="rounded-2xl border border-[#0B3C5D]/8 bg-[#FAF8F4] p-4 dark:border-white/8 dark:bg-[#07131F]"

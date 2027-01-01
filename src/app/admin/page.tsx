@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import {
   Bell,
   ImageIcon,
@@ -10,20 +10,25 @@ import {
   Users,
 } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
+import { WorkspaceTripBar } from "@/components/layout/WorkspaceTripBar";
 import { StatusBadge } from "@/components/ui/StatusBadge";
-import {
-  ADMIN_ANNOUNCEMENTS_MOCK,
-  FAMILY_MEMBERS_PLACEHOLDER,
-  PLANNED_TICKET_ALERT_RULES,
-} from "@/data/mockOperationsData";
-import { GALLERY_PREVIEW } from "@/data/mockTripData";
+import { getDestinationConfig } from "@/data/destinations";
 import { useLocale } from "@/hooks/useLocale";
-import { cn, pickText, toLocaleDigits } from "@/lib/utils";
+import { useTrips } from "@/hooks/useTrips";
+import { generateTripNotifications } from "@/lib/tripGenerator";
+import { cn, formatBdt, pickText, toLocaleDigits } from "@/lib/utils";
 
 type AdminTab = "overview" | "members" | "announcements" | "tickets" | "gallery";
 
 export default function AdminPage() {
   const { locale, messages } = useLocale();
+  const { activeTrip } = useTrips();
+  const dest = getDestinationConfig(activeTrip.destinationId);
+  const { alertRules } = useMemo(
+    () => generateTripNotifications(activeTrip),
+    [activeTrip]
+  );
+
   const [tab, setTab] = useState<AdminTab>("overview");
   const [draftTitle, setDraftTitle] = useState("");
   const [draftSubmitted, setDraftSubmitted] = useState(false);
@@ -34,9 +39,9 @@ export default function AdminPage() {
     icon: React.ComponentType<{ className?: string }>;
   }[] = [
     { key: "overview", label: { bn: "ওভারভিউ", en: "Overview" }, icon: ShieldAlert },
-    { key: "members", label: { bn: "সদস্য ব্যবস্থাপনা", en: "Members" }, icon: Users },
+    { key: "members", label: { bn: "ভ্রমণসঙ্গী", en: "Travelers" }, icon: Users },
     { key: "announcements", label: { bn: "ঘোষণা", en: "Announcements" }, icon: Megaphone },
-    { key: "tickets", label: { bn: "টিকিট ও অ্যালার্ট", en: "Tickets & Alerts" }, icon: Train },
+    { key: "tickets", label: { bn: "বুকিং অ্যালার্ট", en: "Booking Alerts" }, icon: Train },
     { key: "gallery", label: { bn: "গ্যালারি", en: "Gallery" }, icon: ImageIcon },
   ];
 
@@ -50,30 +55,30 @@ export default function AdminPage() {
   return (
     <>
       <PageHeader
-        eyebrow={locale === "bn" ? "সমন্বয়কারী কন্ট্রোল (প্রোটোটাইপ)" : "Coordinator Console (Prototype)"}
+        eyebrow={locale === "bn" ? "ট্রিপ সমন্বয়কারী প্যানেল" : "Trip Coordinator Console"}
         title={messages.nav.admin}
         description={
           locale === "bn"
-            ? "একজন ভ্রমণ সমন্বয়কারীর জন্য সদস্য, ঘোষণা, টিকিট মনিটরিং, নোটিফিকেশন ও গ্যালারি ব্যবস্থাপনার ফ্রন্টএন্ড ভিজ্যুয়াল প্রোটোটাইপ।"
-            : "Visual frontend prototype for one trip coordinator to manage trip details, members, announcements, ticket monitoring, and gallery items."
+            ? `${activeTrip.title} পরিচালনার জন্য সমন্বয়কারীর ভিজ্যুয়াল প্রোটোটাইপ (ফ্রন্টএন্ড মক ইন্টারফেস)।`
+            : `Visual coordinator prototype for managing ${activeTrip.title} travelers, alerts, and trip visuals.`
         }
         breadcrumbLabel={messages.nav.admin}
         badgeLabel={locale === "bn" ? "ভিজ্যুয়াল প্রোটোটাইপ" : "Visual Prototype"}
         badgeVariant="tentative"
       />
 
+      <WorkspaceTripBar />
+
       <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-        {/* Security Boundary Notice */}
         <div className="flex items-start gap-3 rounded-2xl border border-[#E06D3B]/35 bg-[#E06D3B]/10 p-4 text-sm text-[#081B2E] dark:border-[#F28C52]/35 dark:bg-[#F28C52]/12 dark:text-[#F3F7FB]">
           <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-[#E06D3B] dark:text-[#F28C52]" />
           <p className="text-xs leading-relaxed sm:text-sm">
             {locale === "bn"
-              ? "নিরাপত্তা নোট: এটি কেবল ফ্রন্টএন্ড UI প্রোটোটাইপ। ক্লায়েন্ট-সাইড বাটনে প্রকৃত অ্যাডমিন অনুমতি নির্ধারিত হয় না—সুপাবেস Auth ও Row Level Security যুক্ত হওয়ার পর প্রকৃত অ্যাডমিন সুরক্ষা কার্যকর হবে।"
-              : "Security Notice: This is a mock frontend prototype. Client-side routes or role labels never grant real authorization; true admin access control will be enforced server-side via Supabase Auth & RLS."}
+              ? "নিরাপত্তা নোট: এটি কেবল ফ্রন্টএন্ড UI প্রোটোটাইপ। সুপাবেস Auth ও Row Level Security যুক্ত হওয়ার পর প্রকৃত সমন্বয়কারী অনুমতি কার্যকর হবে।"
+              : "Security Notice: Frontend UI prototype only. Server-side permissions via Supabase Auth & RLS will enforce real coordinator access in Phase 5."}
           </p>
         </div>
 
-        {/* Admin Tabs */}
         <div className="mt-8 flex flex-wrap gap-2 border-b border-[#0B3C5D]/10 pb-4 dark:border-white/10">
           {tabs.map((item) => {
             const Icon = item.icon;
@@ -96,30 +101,29 @@ export default function AdminPage() {
           })}
         </div>
 
-        {/* Tab Panels */}
         <div className="mt-8">
           {tab === "overview" && (
             <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
               {[
                 {
-                  label: { bn: "সদস্য প্রোফাইল", en: "Member Profiles" },
-                  value: toLocaleDigits(FAMILY_MEMBERS_PLACEHOLDER.length, locale),
-                  note: { bn: "নমুনা প্রোফাইল প্রস্তুত", en: "Placeholder profiles staged" },
+                  label: { bn: "সক্রিয় যাত্রী", en: "Travelers" },
+                  value: toLocaleDigits(activeTrip.travelers.length, locale),
+                  note: { bn: "ট্রিপ সেটআপ অনুযায়ী", en: "Matched to trip config" },
                 },
                 {
-                  label: { bn: "হোটেল ও ট্রেন অবস্থা", en: "Booking Status" },
-                  value: locale === "bn" ? "সম্ভাব্য" : "Pending",
-                  note: { bn: "এখনো চূড়ান্ত হয়নি", en: "Awaiting ticket & room lock" },
+                  label: { bn: "মোট লক্ষ্য বাজেট", en: "Target Budget" },
+                  value: formatBdt(activeTrip.totalBudgetBdt, locale),
+                  note: { bn: "প্রাক্কলিত লক্ষ্য", en: "Estimated target" },
                 },
                 {
-                  label: { bn: "পরিকল্পিত টিকিট অ্যালার্ট", en: "Ticket Alert Rules" },
-                  value: toLocaleDigits(PLANNED_TICKET_ALERT_RULES.length, locale),
+                  label: { bn: "পরিকল্পিত অ্যালার্ট", en: "Alert Rules" },
+                  value: toLocaleDigits(alertRules.length, locale),
                   note: { bn: "১ দিন, ৩০ মি, ৫ মি, ওপেনিং", en: "1d, 30m, 5m, opening" },
                 },
                 {
-                  label: { bn: "গ্যালারি ছবি", en: "Gallery Visuals" },
-                  value: toLocaleDigits(GALLERY_PREVIEW.length, locale),
-                  note: { bn: "প্রদর্শনী ছবি সক্রিয়", en: "Placeholder frames active" },
+                  label: { bn: "গ্যালারি ছবি", en: "Gallery Items" },
+                  value: toLocaleDigits(dest.gallery.length, locale),
+                  note: dest.name,
                 },
               ].map((stat, idx) => (
                 <div
@@ -146,29 +150,28 @@ export default function AdminPage() {
                 <table className="w-full text-left text-sm">
                   <thead className="bg-[#FAF8F4] text-xs uppercase text-[#43566B] dark:bg-[#07131F] dark:text-[#9BB0C5]">
                     <tr>
-                      <th className="px-6 py-3.5">{locale === "bn" ? "সদস্য" : "Member"}</th>
+                      <th className="px-6 py-3.5">{locale === "bn" ? "যাত্রী" : "Traveler"}</th>
                       <th className="px-6 py-3.5">{locale === "bn" ? "ভূমিকা" : "Role"}</th>
-                      <th className="px-6 py-3.5">{locale === "bn" ? "রুম গ্রুপ" : "Room Group"}</th>
-                      <th className="px-6 py-3.5">{locale === "bn" ? "অবস্থা" : "Status"}</th>
+                      <th className="px-6 py-3.5">{locale === "bn" ? "রুম" : "Room"}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#0B3C5D]/8 dark:divide-white/8">
-                    {FAMILY_MEMBERS_PLACEHOLDER.map((m) => (
-                      <tr key={m.id}>
+                    {activeTrip.travelers.map((t) => (
+                      <tr key={t.id}>
                         <td className="px-6 py-4 font-semibold text-[#081B2E] dark:text-white">
-                          {pickText(m.displayName, locale)}
+                          {t.name}
                         </td>
                         <td className="px-6 py-4 text-xs text-[#43566B] dark:text-[#B1C2D4]">
-                          {pickText(m.role, locale)}
+                          {t.role === "coordinator"
+                            ? locale === "bn"
+                              ? "সমন্বয়কারী"
+                              : "Coordinator"
+                            : locale === "bn"
+                              ? "সদস্য"
+                              : "Member"}
                         </td>
                         <td className="px-6 py-4 text-xs text-[#43566B] dark:text-[#B1C2D4]">
-                          {pickText(m.roomGroup, locale)}
-                        </td>
-                        <td className="px-6 py-4">
-                          <StatusBadge
-                            label={locale === "bn" ? "নমুনা প্রোফাইল" : "Sample"}
-                            variant="ocean"
-                          />
+                          {t.roomGroup}
                         </td>
                       </tr>
                     ))}
@@ -179,89 +182,49 @@ export default function AdminPage() {
           )}
 
           {tab === "announcements" && (
-            <div className="grid gap-6 lg:grid-cols-12">
-              <form
-                onSubmit={handleDraftSubmit}
-                className="rounded-2xl border border-[#0B3C5D]/10 bg-white p-6 shadow-xs dark:border-white/10 dark:bg-[#0D1F31] lg:col-span-5"
+            <form
+              onSubmit={handleDraftSubmit}
+              className="max-w-xl rounded-2xl border border-[#0B3C5D]/10 bg-white p-6 shadow-xs dark:border-white/10 dark:bg-[#0D1F31]"
+            >
+              <h2 className="text-base font-bold text-[#081B2E] dark:text-white">
+                {locale === "bn"
+                  ? "নতুন ঘোষণা খসড়া (ডেমো ফর্ম)"
+                  : "Draft Announcement (Demo Form)"}
+              </h2>
+              <input
+                type="text"
+                value={draftTitle}
+                onChange={(e) => {
+                  setDraftTitle(e.target.value);
+                  setDraftSubmitted(false);
+                }}
+                placeholder={
+                  locale === "bn"
+                    ? "ট্রিপের সকল যাত্রীর জন্য ঘোষণা লিখুন..."
+                    : "Write an update for travelers on this trip..."
+                }
+                className="mt-4 w-full rounded-xl border border-[#0B3C5D]/15 bg-[#FAF8F4] px-3.5 py-2.5 text-sm text-[#081B2E] focus:border-[#0D9488] focus:outline-none dark:border-white/15 dark:bg-[#07131F] dark:text-white"
+              />
+              <button
+                type="submit"
+                className="mt-4 inline-flex cursor-pointer items-center gap-2 rounded-full bg-[#0B3C5D] px-5 py-2 text-xs font-semibold text-white hover:bg-[#0d4d78] dark:bg-[#0D9488]"
               >
-                <h2 className="text-base font-bold text-[#081B2E] dark:text-white">
+                <Megaphone className="h-3.5 w-3.5" />
+                <span>{locale === "bn" ? "ডেমো যাচাই" : "Preview Draft"}</span>
+              </button>
+              {draftSubmitted && (
+                <p className="mt-3 text-xs font-medium text-[#0D9488] dark:text-[#2DD4BF]">
                   {locale === "bn"
-                    ? "নতুন ঘোষণা খসড়া (ডেমো ফর্ম)"
-                    : "Draft Announcement (Demo Form)"}
-                </h2>
-                <p className="mt-1 text-xs text-[#43566B] dark:text-[#9BB0C5]">
-                  {locale === "bn"
-                    ? "এটি ব্যাকএন্ডে সেভ হয় না—কেবল UI প্রদর্শনের জন্য।"
-                    : "UI preview only; does not persist to a backend database yet."}
+                    ? "ডেমো প্রিভিউ সম্পন্ন (ব্যাকএন্ডে সংরক্ষিত হয়নি)।"
+                    : "Demo preview acknowledged (no backend database connected)."}
                 </p>
-
-                <label className="mt-4 block text-xs font-semibold text-[#081B2E] dark:text-white">
-                  {locale === "bn" ? "ঘোষণার শিরোনাম" : "Announcement Title"}
-                </label>
-                <input
-                  type="text"
-                  value={draftTitle}
-                  onChange={(e) => {
-                    setDraftTitle(e.target.value);
-                    setDraftSubmitted(false);
-                  }}
-                  placeholder={
-                    locale === "bn"
-                      ? "যেমন: রাত ৯টার মধ্যে ব্যাগ গোছানো..."
-                      : "e.g., Confirm train seat preferences..."
-                  }
-                  className="mt-2 w-full rounded-xl border border-[#0B3C5D]/15 bg-[#FAF8F4] px-3.5 py-2.5 text-sm text-[#081B2E] focus:border-[#0D9488] focus:outline-none dark:border-white/15 dark:bg-[#07131F] dark:text-white"
-                />
-
-                <button
-                  type="submit"
-                  className="mt-4 inline-flex cursor-pointer items-center gap-2 rounded-full bg-[#0B3C5D] px-5 py-2 text-xs font-semibold text-white hover:bg-[#0d4d78] dark:bg-[#0D9488]"
-                >
-                  <Megaphone className="h-3.5 w-3.5" />
-                  <span>
-                    {locale === "bn" ? "ডেমো খসড়া যাচাই" : "Preview Draft"}
-                  </span>
-                </button>
-
-                {draftSubmitted && (
-                  <p className="mt-3 text-xs font-medium text-[#0D9488] dark:text-[#2DD4BF]">
-                    {locale === "bn"
-                      ? "ডেমো প্রিভিউ সম্পন্ন হয়েছে (কোনো ডেটাবেজে সংরক্ষিত হয়নি)।"
-                      : "Demo preview acknowledged (no backend database connected)."}
-                  </p>
-                )}
-              </form>
-
-              <div className="space-y-3 rounded-2xl border border-[#0B3C5D]/10 bg-white p-6 shadow-xs dark:border-white/10 dark:bg-[#0D1F31] lg:col-span-7">
-                <h2 className="text-base font-bold text-[#081B2E] dark:text-white">
-                  {locale === "bn" ? "বিদ্যমান নমুনা ঘোষণা" : "Staged Announcements"}
-                </h2>
-                {ADMIN_ANNOUNCEMENTS_MOCK.map((a) => (
-                  <div
-                    key={a.id}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#0B3C5D]/8 bg-[#FAF8F4] p-4 dark:border-white/8 dark:bg-[#07131F]"
-                  >
-                    <div>
-                      <p className="text-sm font-bold text-[#081B2E] dark:text-white">
-                        {pickText(a.title, locale)}
-                      </p>
-                      <p className="mt-1 text-xs text-[#43566B] dark:text-[#9BB0C5]">
-                        {pickText(a.audience, locale)} • {pickText(a.dateLabel, locale)}
-                      </p>
-                    </div>
-                    <StatusBadge
-                      label={pickText(a.status, locale)}
-                      variant="tentative"
-                    />
-                  </div>
-                ))}
-              </div>
-            </div>
+              )}
+            </form>
           )}
 
           {tab === "tickets" && (
             <div className="grid gap-4 md:grid-cols-2">
-              {PLANNED_TICKET_ALERT_RULES.map((rule) => (
+              {alertRules.map((rule) => (
                 <div
                   key={rule.id}
                   className="rounded-2xl border border-[#0B3C5D]/10 bg-white p-5 shadow-xs dark:border-white/10 dark:bg-[#0D1F31]"
@@ -272,7 +235,7 @@ export default function AdminPage() {
                       {pickText(rule.timingLabel, locale)}
                     </span>
                     <StatusBadge
-                      label={locale === "bn" ? "পরিকল্পিত নিয়ম" : "Planned Rule"}
+                      label={locale === "bn" ? "পরিকল্পিত" : "Planned"}
                       variant="target"
                     />
                   </div>
@@ -286,7 +249,7 @@ export default function AdminPage() {
 
           {tab === "gallery" && (
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {GALLERY_PREVIEW.map((item) => (
+              {dest.gallery.map((item) => (
                 <div
                   key={item.id}
                   className="flex items-center justify-between gap-3 rounded-2xl border border-[#0B3C5D]/10 bg-white p-4 shadow-xs dark:border-white/10 dark:bg-[#0D1F31]"
