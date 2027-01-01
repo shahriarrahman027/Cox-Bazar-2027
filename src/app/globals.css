@@ -135,22 +135,73 @@ body {
 @keyframes ocean-biolum-pulse {
   0%,
   100% {
-    transform: scale(0.88);
-    opacity: 0.2;
+    transform: scale(0.9);
+    opacity: 0.14;
   }
   50% {
-    transform: scale(1.18);
-    opacity: 0.78;
+    transform: scale(1.12);
+    opacity: 0.52;
+  }
+}
+
+@keyframes ocean-swim-right {
+  0% {
+    transform: translate3d(-16vw, 0px, 0);
+  }
+  25% {
+    transform: translate3d(16vw, -7px, 0);
+  }
+  50% {
+    transform: translate3d(48vw, 4px, 0);
+  }
+  75% {
+    transform: translate3d(80vw, -5px, 0);
+  }
+  100% {
+    transform: translate3d(114vw, 2px, 0);
+  }
+}
+
+@keyframes ocean-swim-left {
+  0% {
+    transform: translate3d(114vw, 0px, 0);
+  }
+  25% {
+    transform: translate3d(80vw, 6px, 0);
+  }
+  50% {
+    transform: translate3d(48vw, -5px, 0);
+  }
+  75% {
+    transform: translate3d(16vw, 5px, 0);
+  }
+  100% {
+    transform: translate3d(-16vw, -2px, 0);
+  }
+}
+
+@keyframes ocean-fish-flex {
+  0%,
+  100% {
+    transform: scaleX(1) skewY(0deg);
+  }
+  50% {
+    transform: scaleX(0.94) skewY(1.8deg);
   }
 }
 
 .ocean-wave-slow {
-  animation: ocean-wave-drift 18s linear infinite;
+  animation: ocean-wave-drift 24s linear infinite;
   will-change: transform;
 }
 
 .ocean-wave-fast {
-  animation: ocean-wave-drift-reverse 12s linear infinite;
+  animation: ocean-wave-drift-reverse 16s linear infinite;
+  will-change: transform;
+}
+
+.ocean-wave-mid {
+  animation: ocean-wave-drift 19s linear infinite;
   will-change: transform;
 }
 
@@ -159,7 +210,7 @@ body {
 }
 
 .ocean-caustic-ray {
-  animation: ocean-caustic-sway 9s ease-in-out infinite;
+  animation: ocean-caustic-sway 11s ease-in-out infinite;
 }
 
 .ocean-bubble {
@@ -177,14 +228,35 @@ body {
   animation-delay: var(--biolum-delay, 0s);
 }
 
+.ocean-swim-right {
+  animation: ocean-swim-right var(--swim-duration, 28s) linear infinite;
+  animation-delay: var(--swim-delay, 0s);
+  will-change: transform;
+}
+
+.ocean-swim-left {
+  animation: ocean-swim-left var(--swim-duration, 32s) linear infinite;
+  animation-delay: var(--swim-delay, 0s);
+  will-change: transform;
+}
+
+.ocean-fish-body {
+  animation: ocean-fish-flex var(--flex-duration, 0.95s) ease-in-out infinite;
+  transform-origin: center;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ocean-wave-slow,
+  .ocean-wave-mid,
   .ocean-wave-fast,
   .ocean-sun-glint,
   .ocean-caustic-ray,
   .ocean-bubble,
   .ocean-particle,
-  .ocean-biolum {
+  .ocean-biolum,
+  .ocean-swim-right,
+  .ocean-swim-left,
+  .ocean-fish-body {
     animation: none !important;
   }
 }
