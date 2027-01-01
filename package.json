@@ -1,0 +1,33 @@
+{
+  "name": "cox-bazar-2027",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Cox's Bazar 2027 — Seven Souls. One Destination. A dedicated family travel platform for our Dhaka to Cox's Bazar journey.",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "clsx": "^2.1.1",
+    "framer-motion": "^15.1.0",
+    "lucide-react": "^1.98.0",
+    "next": "^16.5.3",
+    "next-themes": "^0.4.6",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tailwind-merge": "^3.7.3"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "eslint": "^9.0.0",
+    "eslint-config-next": "^16.5.3",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^5.8.3"
+  }
+}
