@@ -469,83 +469,82 @@ export function TripPlannerWizard() {
       />
 
       {/* Foreground Content Integrated Right of Diver Space */}
-      <div className="relative z-10 mx-auto flex max-h-full w-full max-w-lg flex-col px-4 sm:px-6 md:ml-auto md:mr-[6%] md:max-w-xl lg:mr-[9%]">
-        {/* Minimal Floating Depth Progress Rail (no heavy dashboard box) */}
-        <div className="mb-4 shrink-0 px-1 text-white drop-shadow-[0_1px_8px_rgba(1,8,16,0.6)] sm:mb-5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/22 bg-[#041524]/45 px-2.5 py-0.5 text-xs font-semibold text-[#D9EEF4] backdrop-blur-md">
-                <Waves className="h-3.5 w-3.5" />
-                <span className="font-mono-tabular">{depthInfo.depth}</span>
-              </span>
-              <span className="text-xs font-semibold text-white/95 sm:text-sm">
-                {depthInfo.label}
-              </span>
-            </div>
-
-            <div className="flex items-center gap-2 text-xs font-semibold">
-              <span className="text-[#D4E6F1]">{stepOfText}</span>
-              <span className="rounded-full bg-white/14 px-2 py-0.5 font-mono-tabular text-[#D9EEF4] backdrop-blur-sm">
-                {toLocaleDigits(progressPercent, locale)}%
-              </span>
-            </div>
-          </div>
-
-          {/* Sleek 4-Step Hairline Depth Track */}
-          <div className="mt-3 grid grid-cols-4 gap-2.5">
-            {DEPTH_KEYS.map((key, idx) => {
-              const isCompleted = idx < stepIndex || showReview;
-              const isActive = idx === stepIndex && !showReview;
-              const canClick = idx < stepIndex || showReview;
-              return (
-                <button
-                  key={key}
-                  type="button"
-                  disabled={!canClick}
-                  onClick={() => handleJumpToStep(idx)}
-                  aria-label={`${p.depthZones[key].stepTitle} (${p.depthZones[key].depth})`}
-                  aria-current={isActive ? "step" : undefined}
-                  className={cn(
-                    "group flex flex-col gap-1.5 text-left transition-opacity focus:outline-none focus-visible:ring-2 focus-visible:ring-white/60",
-                    canClick ? "cursor-pointer" : "cursor-default"
-                  )}
-                >
-                  <div className="h-[3px] w-full overflow-hidden rounded-full bg-white/20">
-                    <div
-                      className={cn(
-                        "h-full rounded-full transition-all duration-500",
-                        isActive || isCompleted ? "w-full bg-[#9BD2E0]" : "w-0"
-                      )}
-                    />
-                  </div>
-                  <div className="hidden items-center gap-1 text-[11px] font-medium sm:flex">
-                    {isCompleted ? (
-                      <Check className="h-3 w-3 shrink-0 text-[#B8DFE8]" />
-                    ) : null}
-                    <span
-                      className={cn(
-                        "truncate transition-colors",
-                        isActive
-                          ? "font-semibold text-white"
-                          : isCompleted
-                            ? "text-[#D4E8F2]"
-                            : "text-white/55"
-                      )}
-                    >
-                      {p.depthZones[key].stepTitle}
-                    </span>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Open Underwater Form Container (fluid translucent veil, no heavy dashboard box) */}
+      <div className="relative z-10 mx-auto flex max-h-[calc(100dvh-5.5rem)] w-full max-w-lg flex-col px-4 sm:px-6 md:ml-auto md:mr-[6%] md:max-w-xl lg:mr-[9%]">
         <div
           ref={cardScrollRef}
-          className="max-h-[calc(100dvh-11.5rem)] overflow-y-auto rounded-2xl bg-[#031320]/32 p-5 text-white shadow-[0_12px_40px_rgba(1,8,16,0.28)] backdrop-blur-[6px] sm:p-6"
+          className="overflow-y-auto rounded-3xl bg-[#041826]/44 p-5 text-white shadow-[0_16px_48px_rgba(1,8,16,0.34)] backdrop-blur-md sm:p-7"
         >
+          {/* Minimal Integrated Depth Progress Rail */}
+          <div className="mb-5 border-b border-white/14 pb-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/14 px-2.5 py-0.5 text-xs font-semibold text-[#D9EEF4]">
+                  <Waves className="h-3.5 w-3.5" />
+                  <span className="font-mono-tabular">{depthInfo.depth}</span>
+                </span>
+                <span className="text-xs font-semibold text-white/95 sm:text-sm">
+                  {depthInfo.label}
+                </span>
+              </div>
+
+              <div className="flex items-center gap-2 text-xs font-semibold">
+                <span className="text-[#D4E6F1]">{stepOfText}</span>
+                <span className="rounded-full bg-white/14 px-2 py-0.5 font-mono-tabular text-[#D9EEF4]">
+                  {toLocaleDigits(progressPercent, locale)}%
+                </span>
+              </div>
+            </div>
+
+            {/* Sleek 4-Step Hairline Depth Track */}
+            <div className="mt-3 grid grid-cols-4 gap-2.5">
+              {DEPTH_KEYS.map((key, idx) => {
+                const isCompleted = idx < stepIndex || showReview;
+                const isActive = idx === stepIndex && !showReview;
+                const canClick = idx < stepIndex || showReview;
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    disabled={!canClick}
+                    onClick={() => handleJumpToStep(idx)}
+                    aria-label={`${p.depthZones[key].stepTitle} (${p.depthZones[key].depth})`}
+                    aria-current={isActive ? "step" : undefined}
+                    className={cn(
+                      "group flex flex-col gap-1.5 text-left transition-opacity focus:outline-none focus-visible:ring-2 focus-visible:ring-white/60",
+                      canClick ? "cursor-pointer" : "cursor-default"
+                    )}
+                  >
+                    <div className="h-[3px] w-full overflow-hidden rounded-full bg-white/20">
+                      <div
+                        className={cn(
+                          "h-full rounded-full transition-all duration-500",
+                          isActive || isCompleted ? "w-full bg-[#9BD2E0]" : "w-0"
+                        )}
+                      />
+                    </div>
+                    <div className="hidden items-center gap-1 text-[11px] font-medium sm:flex">
+                      {isCompleted ? (
+                        <Check className="h-3 w-3 shrink-0 text-[#B8DFE8]" />
+                      ) : null}
+                      <span
+                        className={cn(
+                          "truncate transition-colors",
+                          isActive
+                            ? "font-semibold text-white"
+                            : isCompleted
+                              ? "text-[#D4E8F2]"
+                              : "text-white/55"
+                        )}
+                      >
+                        {p.depthZones[key].stepTitle}
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           <AnimatePresence mode="wait" custom={direction}>
             {!showReview ? (
               <motion.form

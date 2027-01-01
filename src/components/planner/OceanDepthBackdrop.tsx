@@ -53,11 +53,11 @@ interface SurfaceWavePulse {
 }
 
 const TOTAL_WORLD_DEPTH = 2150;
-// Step 0 (56): waist 56px below waterline -> waterline crosses chest/collarbone naturally!
+// Step 0 (48): waist 48px below waterline -> waterline crosses chest/collarbone naturally!
 // Step 1 (580): shallow dive just beneath surface
 // Step 2 (1280): active underwater swimming
 // Step 3 (2000): deep pelagic descent
-const STEP_DEPTH_WORLD_Y = [56, 580, 1280, 2000] as const;
+const STEP_DEPTH_WORLD_Y = [48, 580, 1280, 2000] as const;
 
 function lerp(a: number, b: number, t: number): number {
   return a + (b - a) * t;
