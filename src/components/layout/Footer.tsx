@@ -17,9 +17,14 @@ import { formatBdt, formatTripDate, pickText, toLocaleDigits } from "@/lib/utils
 export function Footer() {
   const pathname = usePathname();
   const isHome = pathname === "/";
+  const isPlanner = pathname === "/plan";
   const { locale, messages } = useLocale();
   const { activeTrip } = useTrips();
   const dest = getDestinationConfig(activeTrip.destinationId);
+
+  if (isPlanner) {
+    return null;
+  }
 
   if (isHome) {
     return (
