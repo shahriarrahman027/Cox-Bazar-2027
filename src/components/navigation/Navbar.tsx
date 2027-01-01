@@ -1,10 +1,25 @@
 "use client";
 
-import React, { useState, useSyncExternalStore } from "react";
+import React, { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
-import { Compass, Menu, Monitor, Moon, Sun, X } from "lucide-react";
+import {
+  ChevronDown,
+  Compass,
+  Menu,
+  Monitor,
+  Moon,
+  Sun,
+  X,
+} from "lucide-react";
 import { useTheme } from "next-themes";
 import { useLocale } from "@/hooks/useLocale";
+import {
+  FAMILY_NAV_ROUTES,
+  LOGISTICS_NAV_ROUTES,
+  PRIMARY_NAV_ROUTES,
+} from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 
 const emptySubscribe = () => () => {};
@@ -15,9 +30,13 @@ function subscribeScroll(callback: () => void): () => void {
 }
 
 export function Navbar() {
+  const pathname = usePathname();
+  const isHome = pathname === "/";
   const { locale, messages, setLocale } = useLocale();
   const { theme, setTheme } = useTheme();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const dropdownRef = useRef<HTMLDivElement>(null);
 
   const mounted = useSyncExternalStore(
     emptySubscribe,
@@ -31,14 +50,34 @@ export function Navbar() {
     () => false
   );
 
-  const navLinks = [
-    { href: "#overview", label: messages.nav.overview },
-    { href: "#destinations", label: messages.nav.destinations },
-    { href: "#itinerary", label: messages.nav.itinerary },
-    { href: "#budget", label: messages.nav.budget },
-    { href: "#gallery", label: messages.nav.gallery },
-    { href: "#highlights", label: messages.nav.highlights },
-  ];
+  const solidNav = !isHome || scrolled;
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (
+        dropdownRef.current &&
+        !dropdownRef.current.contains(event.target as Node)
+      ) {
+        setMoreOpen(false);
+      }
+    };
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setMoreOpen(false);
+        setMobileOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleEscape);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, []);
+
+  const moreActive = [...LOGISTICS_NAV_ROUTES, ...FAMILY_NAV_ROUTES].some(
+    (item) => pathname === item.href
+  );
 
   const themeOptions = [
     { key: "light", label: messages.theme.light, Icon: Sun },
@@ -50,21 +89,25 @@ export function Navbar() {
     <header
       className={cn(
         "fixed inset-x-0 top-0 z-50 transition-all duration-300",
-        scrolled
-          ? "border-b border-[#0B3C5D]/10 bg-[#FAF8F4]/90 py-3 shadow-sm backdrop-blur-md dark:border-white/10 dark:bg-[#07131F]/90"
-          : "bg-gradient-to-b from-[#081B2E]/75 via-[#081B2E]/35 to-transparent py-4"
+        solidNav
+          ? "border-b border-[#0B3C5D]/10 bg-[#FAF8F4]/92 py-3 shadow-sm backdrop-blur-md dark:border-white/10 dark:bg-[#07131F]/92"
+          : "bg-gradient-to-b from-[#081B2E]/78 via-[#081B2E]/38 to-transparent py-4"
       )}
     >
       <div className="mx-auto flex max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
         {/* Brand */}
-        <a
-          href="#top"
+        <Link
+          href="/"
+          onClick={() => {
+            setMoreOpen(false);
+            setMobileOpen(false);
+          }}
           className="group flex items-center gap-2.5 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0D9488]"
         >
           <span
             className={cn(
               "flex h-9 w-9 items-center justify-center rounded-xl transition-colors",
-              scrolled
+              solidNav
                 ? "bg-[#0B3C5D] text-white dark:bg-[#163654] dark:text-[#2DD4BF]"
                 : "bg-white/15 text-white ring-1 ring-white/25 backdrop-blur-sm"
             )}
@@ -75,7 +118,7 @@ export function Navbar() {
             <span
               className={cn(
                 "text-base font-bold tracking-tight transition-colors",
-                scrolled ? "text-[#081B2E] dark:text-white" : "text-white"
+                solidNav ? "text-[#081B2E] dark:text-white" : "text-white"
               )}
             >
               {messages.brand.name}
@@ -83,35 +126,134 @@ export function Navbar() {
             <span
               className={cn(
                 "hidden text-[11px] font-medium transition-colors sm:block",
-                scrolled
-                  ? "text-[#43566B] dark:text-[#9BB0C5]"
-                  : "text-white/80"
+                solidNav ? "text-[#43566B] dark:text-[#9BB0C5]" : "text-white/80"
               )}
             >
               {messages.brand.tagline}
             </span>
           </div>
-        </a>
+        </Link>
 
         {/* Desktop Nav */}
         <nav
           aria-label="Primary navigation"
           className="hidden items-center gap-1 lg:flex"
         >
-          {navLinks.map((item) => (
-            <a
-              key={item.href}
-              href={item.href}
+          {PRIMARY_NAV_ROUTES.map((item) => {
+            const active = pathname === item.href;
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                aria-current={active ? "page" : undefined}
+                className={cn(
+                  "rounded-lg px-3 py-1.5 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0D9488]",
+                  active
+                    ? solidNav
+                      ? "bg-[#0B3C5D]/10 text-[#0B3C5D] font-semibold dark:bg-[#2DD4BF]/15 dark:text-[#5EEAD4]"
+                      : "bg-white/20 text-white font-semibold"
+                    : solidNav
+                      ? "text-[#33485E] hover:bg-[#0B3C5D]/6 hover:text-[#081B2E] dark:text-[#C4D3E2] dark:hover:bg-white/8 dark:hover:text-white"
+                      : "text-white/90 hover:bg-white/12 hover:text-white"
+                )}
+              >
+                {messages.nav[item.key]}
+              </Link>
+            );
+          })}
+
+          {/* More Hub Dropdown */}
+          <div ref={dropdownRef} className="relative">
+            <button
+              type="button"
+              onClick={() => setMoreOpen((prev) => !prev)}
+              aria-expanded={moreOpen}
               className={cn(
-                "rounded-lg px-3 py-1.5 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0D9488]",
-                scrolled
-                  ? "text-[#33485E] hover:bg-[#0B3C5D]/6 hover:text-[#081B2E] dark:text-[#C4D3E2] dark:hover:bg-white/8 dark:hover:text-white"
-                  : "text-white/90 hover:bg-white/12 hover:text-white"
+                "inline-flex cursor-pointer items-center gap-1 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0D9488]",
+                moreActive || moreOpen
+                  ? solidNav
+                    ? "bg-[#0B3C5D]/10 text-[#0B3C5D] font-semibold dark:bg-[#2DD4BF]/15 dark:text-[#5EEAD4]"
+                    : "bg-white/20 text-white font-semibold"
+                  : solidNav
+                    ? "text-[#33485E] hover:bg-[#0B3C5D]/6 hover:text-[#081B2E] dark:text-[#C4D3E2] dark:hover:bg-white/8 dark:hover:text-white"
+                    : "text-white/90 hover:bg-white/12 hover:text-white"
               )}
             >
-              {item.label}
-            </a>
-          ))}
+              <span>{messages.nav.moreHub}</span>
+              <ChevronDown
+                className={cn(
+                  "h-4 w-4 transition-transform duration-200",
+                  moreOpen && "rotate-180"
+                )}
+              />
+            </button>
+
+            <AnimatePresence>
+              {moreOpen && (
+                <motion.div
+                  initial={{ opacity: 0, y: 8, scale: 0.98 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: 6, scale: 0.98 }}
+                  transition={{ duration: 0.16 }}
+                  className="absolute right-0 mt-2.5 w-[380px] rounded-2xl border border-[#0B3C5D]/12 bg-[#FAF8F4] p-4 shadow-xl dark:border-white/12 dark:bg-[#0D1F31]"
+                >
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <p className="px-2.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#0D9488] dark:text-[#2DD4BF]">
+                        {messages.nav.groups.logistics}
+                      </p>
+                      <div className="mt-2 space-y-1">
+                        {LOGISTICS_NAV_ROUTES.map((item) => {
+                          const active = pathname === item.href;
+                          return (
+                            <Link
+                              key={item.href}
+                              href={item.href}
+                              onClick={() => setMoreOpen(false)}
+                              className={cn(
+                                "block rounded-xl px-2.5 py-2 text-sm font-medium transition-colors",
+                                active
+                                  ? "bg-[#0B3C5D] text-white dark:bg-[#0D9488]"
+                                  : "text-[#081B2E] hover:bg-[#0B3C5D]/8 dark:text-[#E2E8F0] dark:hover:bg-white/8"
+                              )}
+                            >
+                              {messages.nav[item.key]}
+                            </Link>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div>
+                      <p className="px-2.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#E06D3B] dark:text-[#F28C52]">
+                        {messages.nav.groups.family}
+                      </p>
+                      <div className="mt-2 space-y-1">
+                        {FAMILY_NAV_ROUTES.map((item) => {
+                          const active = pathname === item.href;
+                          return (
+                            <Link
+                              key={item.href}
+                              href={item.href}
+                              onClick={() => setMoreOpen(false)}
+                              className={cn(
+                                "block rounded-xl px-2.5 py-2 text-sm font-medium transition-colors",
+                                active
+                                  ? "bg-[#0B3C5D] text-white dark:bg-[#0D9488]"
+                                  : "text-[#081B2E] hover:bg-[#0B3C5D]/8 dark:text-[#E2E8F0] dark:hover:bg-white/8"
+                              )}
+                            >
+                              {messages.nav[item.key]}
+                            </Link>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
         </nav>
 
         {/* Controls */}
@@ -122,7 +264,7 @@ export function Navbar() {
             aria-label={messages.language.label}
             className={cn(
               "inline-flex items-center rounded-full p-0.5 text-xs font-semibold transition-colors",
-              scrolled
+              solidNav
                 ? "border border-[#0B3C5D]/12 bg-white/80 dark:border-white/12 dark:bg-[#0D1F31]"
                 : "border border-white/25 bg-[#081B2E]/45 backdrop-blur-sm"
             )}
@@ -135,7 +277,7 @@ export function Navbar() {
                 "cursor-pointer rounded-full px-2.5 py-1 transition-all",
                 locale === "bn"
                   ? "bg-[#0B3C5D] text-white shadow-xs dark:bg-[#0D9488]"
-                  : scrolled
+                  : solidNav
                     ? "text-[#43566B] hover:text-[#081B2E] dark:text-[#A6B8CA] dark:hover:text-white"
                     : "text-white/80 hover:text-white"
               )}
@@ -150,7 +292,7 @@ export function Navbar() {
                 "cursor-pointer rounded-full px-2.5 py-1 transition-all",
                 locale === "en"
                   ? "bg-[#0B3C5D] text-white shadow-xs dark:bg-[#0D9488]"
-                  : scrolled
+                  : solidNav
                     ? "text-[#43566B] hover:text-[#081B2E] dark:text-[#A6B8CA] dark:hover:text-white"
                     : "text-white/80 hover:text-white"
               )}
@@ -165,7 +307,7 @@ export function Navbar() {
             aria-label={messages.theme.label}
             className={cn(
               "hidden items-center rounded-full p-0.5 transition-colors sm:inline-flex",
-              scrolled
+              solidNav
                 ? "border border-[#0B3C5D]/12 bg-white/80 dark:border-white/12 dark:bg-[#0D1F31]"
                 : "border border-white/25 bg-[#081B2E]/45 backdrop-blur-sm"
             )}
@@ -184,7 +326,7 @@ export function Navbar() {
                     "flex h-7 w-7 cursor-pointer items-center justify-center rounded-full transition-all",
                     active
                       ? "bg-[#E06D3B] text-white shadow-xs dark:bg-[#F28C52] dark:text-[#07131F]"
-                      : scrolled
+                      : solidNav
                         ? "text-[#43566B] hover:text-[#081B2E] dark:text-[#A6B8CA] dark:hover:text-white"
                         : "text-white/80 hover:text-white"
                   )}
@@ -205,7 +347,7 @@ export function Navbar() {
             }
             className={cn(
               "flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl transition-colors lg:hidden",
-              scrolled
+              solidNav
                 ? "border border-[#0B3C5D]/12 bg-white text-[#081B2E] dark:border-white/15 dark:bg-[#0D1F31] dark:text-white"
                 : "border border-white/25 bg-[#081B2E]/45 text-white backdrop-blur-sm"
             )}
@@ -223,22 +365,43 @@ export function Navbar() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -12 }}
             transition={{ duration: 0.22 }}
-            className="border-b border-[#0B3C5D]/10 bg-[#FAF8F4] px-4 pb-5 pt-3 shadow-lg dark:border-white/10 dark:bg-[#07131F] lg:hidden"
+            className="max-h-[82vh] overflow-y-auto border-b border-[#0B3C5D]/10 bg-[#FAF8F4] px-4 pb-6 pt-3 shadow-lg dark:border-white/10 dark:bg-[#07131F] lg:hidden"
           >
-            <nav aria-label="Mobile navigation" className="flex flex-col gap-1">
-              {navLinks.map((item) => (
-                <a
-                  key={item.href}
-                  href={item.href}
-                  onClick={() => setMobileOpen(false)}
-                  className="rounded-xl px-3.5 py-2.5 text-sm font-medium text-[#081B2E] transition-colors hover:bg-[#0B3C5D]/8 dark:text-[#F3F7FB] dark:hover:bg-white/8"
-                >
-                  {item.label}
-                </a>
+            <nav aria-label="Mobile navigation" className="space-y-4">
+              {[
+                { title: messages.nav.groups.primary, items: PRIMARY_NAV_ROUTES },
+                { title: messages.nav.groups.logistics, items: LOGISTICS_NAV_ROUTES },
+                { title: messages.nav.groups.family, items: FAMILY_NAV_ROUTES },
+              ].map((group) => (
+                <div key={group.title}>
+                  <p className="px-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#0D9488] dark:text-[#2DD4BF]">
+                    {group.title}
+                  </p>
+                  <div className="mt-1.5 grid grid-cols-1 gap-1 sm:grid-cols-2">
+                    {group.items.map((item) => {
+                      const active = pathname === item.href;
+                      return (
+                        <Link
+                          key={item.href}
+                          href={item.href}
+                          onClick={() => setMobileOpen(false)}
+                          className={cn(
+                            "rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors",
+                            active
+                              ? "bg-[#0B3C5D] text-white dark:bg-[#0D9488]"
+                              : "text-[#081B2E] hover:bg-[#0B3C5D]/8 dark:text-[#F3F7FB] dark:hover:bg-white/8"
+                          )}
+                        >
+                          {messages.nav[item.key]}
+                        </Link>
+                      );
+                    })}
+                  </div>
+                </div>
               ))}
             </nav>
 
-            <div className="mt-4 flex items-center justify-between border-t border-[#0B3C5D]/10 pt-4 dark:border-white/10 sm:hidden">
+            <div className="mt-5 flex items-center justify-between border-t border-[#0B3C5D]/10 pt-4 dark:border-white/10 sm:hidden">
               <span className="text-xs font-medium text-[#43566B] dark:text-[#A6B8CA]">
                 {messages.theme.label}
               </span>

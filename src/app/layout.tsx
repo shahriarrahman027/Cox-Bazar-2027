@@ -5,7 +5,9 @@ import {
   Playfair_Display,
   Plus_Jakarta_Sans,
 } from "next/font/google";
+import { Footer } from "@/components/layout/Footer";
 import { Providers } from "@/components/layout/Providers";
+import { Navbar } from "@/components/navigation/Navbar";
 import "./globals.css";
 
 const hindSiliguri = Hind_Siliguri({
@@ -60,7 +62,13 @@ export default function RootLayout({
       className={`${hindSiliguri.variable} ${plusJakartaSans.variable} ${playfairDisplay.variable} ${jetbrainsMono.variable}`}
     >
       <body className="min-h-screen antialiased">
-        <Providers>{children}</Providers>
+        <Providers>
+          <div className="flex min-h-screen flex-col">
+            <Navbar />
+            <main className="flex-1">{children}</main>
+            <Footer />
+          </div>
+        </Providers>
       </body>
     </html>
   );

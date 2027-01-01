@@ -2,6 +2,7 @@
 
 import React from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { motion } from "framer-motion";
 import { ArrowDown, ArrowRight, Calendar, MapPin, Users } from "lucide-react";
 import { CountdownTimer } from "@/components/homepage/CountdownTimer";
@@ -105,19 +106,19 @@ export function HeroSection() {
 
             {/* CTAs */}
             <div className="mt-8 flex flex-wrap items-center gap-3.5">
-              <a
-                href="#itinerary"
+              <Link
+                href="/itinerary"
                 className="inline-flex items-center gap-2 rounded-full bg-[#E06D3B] px-6 py-3 text-sm font-semibold text-white shadow-lg transition-all hover:bg-[#cc5d2d] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F9AD7F]"
               >
                 <span>{messages.hero.primaryCta}</span>
                 <ArrowRight className="h-4 w-4" />
-              </a>
-              <a
-                href="#budget"
+              </Link>
+              <Link
+                href="/dashboard"
                 className="inline-flex items-center gap-2 rounded-full border border-white/30 bg-white/10 px-6 py-3 text-sm font-semibold text-white backdrop-blur-sm transition-all hover:bg-white/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
               >
                 <span>{messages.hero.secondaryCta}</span>
-              </a>
+              </Link>
             </div>
           </motion.div>
 

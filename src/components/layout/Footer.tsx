@@ -1,30 +1,26 @@
 "use client";
 
 import React from "react";
-import { Compass, MapPin, Calendar, Users, Wallet } from "lucide-react";
+import Link from "next/link";
+import { Calendar, Compass, MapPin, Users, Wallet } from "lucide-react";
 import { TRIP_METADATA } from "@/data/mockTripData";
 import { useLocale } from "@/hooks/useLocale";
+import { ALL_ROUTES } from "@/lib/navigation";
 import { formatBdt, pickText, toLocaleDigits } from "@/lib/utils";
 
 export function Footer() {
   const { locale, messages } = useLocale();
 
-  const navItems = [
-    { href: "#overview", label: messages.nav.overview },
-    { href: "#destinations", label: messages.nav.destinations },
-    { href: "#itinerary", label: messages.nav.itinerary },
-    { href: "#budget", label: messages.nav.budget },
-    { href: "#gallery", label: messages.nav.gallery },
-    { href: "#highlights", label: messages.nav.highlights },
-  ];
+  const planningLinks = ALL_ROUTES.slice(0, 7);
+  const coordinationLinks = ALL_ROUTES.slice(7);
 
   return (
     <footer className="border-t border-[#0B3C5D]/10 bg-[#081B2E] text-[#E6EEF6] dark:border-white/10 dark:bg-[#040C14]">
       <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
         <div className="grid gap-10 md:grid-cols-2 lg:grid-cols-12">
           {/* Brand */}
-          <div className="lg:col-span-4">
-            <div className="flex items-center gap-2.5">
+          <div className="lg:col-span-3">
+            <Link href="/" className="inline-flex items-center gap-2.5">
               <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#0D9488]/20 text-[#2DD4BF] ring-1 ring-[#2DD4BF]/30">
                 <Compass className="h-5 w-5" />
               </span>
@@ -34,33 +30,52 @@ export function Footer() {
                 </p>
                 <p className="text-xs text-[#9BB0C5]">{messages.brand.tagline}</p>
               </div>
-            </div>
+            </Link>
             <p className="mt-4 max-w-sm text-sm leading-relaxed text-[#A6B8CA]">
               {messages.footer.about}
             </p>
           </div>
 
-          {/* Navigation */}
+          {/* Planning Links */}
           <div className="lg:col-span-2">
             <h3 className="text-xs font-semibold uppercase tracking-[0.16em] text-[#5EEAD4]">
               {messages.footer.navigationTitle}
             </h3>
-            <ul className="mt-4 space-y-2.5 text-sm">
-              {navItems.map((item) => (
+            <ul className="mt-4 space-y-2 text-sm">
+              {planningLinks.map((item) => (
                 <li key={item.href}>
-                  <a
+                  <Link
                     href={item.href}
                     className="text-[#C4D3E2] transition-colors hover:text-white"
                   >
-                    {item.label}
-                  </a>
+                    {messages.nav[item.key]}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {/* Coordination Links */}
+          <div className="lg:col-span-2">
+            <h3 className="text-xs font-semibold uppercase tracking-[0.16em] text-[#5EEAD4]">
+              {messages.footer.coordinationTitle}
+            </h3>
+            <ul className="mt-4 space-y-2 text-sm">
+              {coordinationLinks.map((item) => (
+                <li key={item.href}>
+                  <Link
+                    href={item.href}
+                    className="text-[#C4D3E2] transition-colors hover:text-white"
+                  >
+                    {messages.nav[item.key]}
+                  </Link>
                 </li>
               ))}
             </ul>
           </div>
 
           {/* Trip Snapshot */}
-          <div className="lg:col-span-3">
+          <div className="lg:col-span-2">
             <h3 className="text-xs font-semibold uppercase tracking-[0.16em] text-[#5EEAD4]">
               {messages.footer.tripSummaryTitle}
             </h3>
@@ -111,7 +126,7 @@ export function Footer() {
 
         <div className="mt-12 border-t border-white/10 pt-6 text-center text-xs text-[#8297ad] sm:flex sm:items-center sm:justify-between sm:text-left">
           <p>{messages.footer.copyright}</p>
-          <p className="mt-2 sm:mt-0 font-mono-tabular">
+          <p className="font-mono-tabular mt-2 sm:mt-0">
             {locale === "bn"
               ? "ঢাকা → কক্সবাজার • ২৭.০১.২০২৭"
               : "DHAKA → COX'S BAZAR • 27.01.2027"}

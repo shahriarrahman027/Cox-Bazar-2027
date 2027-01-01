@@ -5,12 +5,25 @@
     "shortName": "Cox's '27"
   },
   "nav": {
-    "overview": "Overview",
-    "destinations": "Destinations",
+    "home": "Home",
+    "dashboard": "Dashboard",
     "itinerary": "Itinerary",
     "budget": "Budget",
+    "destinations": "Destinations",
+    "hotel": "Hotel & Stay",
+    "transportation": "Transportation",
     "gallery": "Gallery",
-    "highlights": "Highlights",
+    "checklist": "Travel Checklist",
+    "members": "Family Members",
+    "gps": "GPS Sharing",
+    "notifications": "Notifications",
+    "admin": "Admin Panel",
+    "moreHub": "More Pages",
+    "groups": {
+      "primary": "Core Plan",
+      "logistics": "Travel & Prep",
+      "family": "Family Hub"
+    },
     "menuLabel": "Open navigation menu",
     "closeMenuLabel": "Close navigation menu"
   },
@@ -36,8 +49,8 @@
     "departureValue": "Dhaka, Bangladesh",
     "membersLabel": "Travelers",
     "membersValue": "7 Family Members",
-    "primaryCta": "Preview Itinerary",
-    "secondaryCta": "Budget Target",
+    "primaryCta": "View Itinerary",
+    "secondaryCta": "Trip Dashboard",
     "scrollHint": "Scroll to explore"
   },
   "countdown": {
@@ -54,7 +67,7 @@
   "overview": {
     "eyebrow": "Trip Foundation",
     "heading": "The Journey at a Glance",
-    "subheading": "Key pillars of our planned winter coastal trip. As tickets, rooms, and schedules are confirmed, every detail will update here.",
+    "subheading": "Key pillars of our planned winter coastal trip. Explore the dedicated pages below for detailed itineraries, budgets, stays, and family tools.",
     "cards": {
       "membersTitle": "7 Family Members",
       "membersDesc": "Traveling and coordinating together as one group from Dhaka",
@@ -66,20 +79,26 @@
       "durationDesc": "Overnight transit plus Himchari, Inani, and Marine Drive"
     }
   },
+  "homeDirectory": {
+    "eyebrow": "Explore the Platform",
+    "heading": "Dedicated Pages for Every Part of the Trip",
+    "subheading": "Keeping the homepage focused while giving itinerary, budget, transport, stay, and family coordination their own dedicated spaces.",
+    "openPage": "Open page"
+  },
   "destinations": {
     "eyebrow": "Featured Coastline",
     "heading": "Places Waiting for Us",
     "subheading": "From volcanic coral shorelines to lush coastal hills—the curated stops on our tentative Cox's Bazar route.",
     "statusTentative": "Tentative Stop",
     "bestTimeLabel": "Best Time",
-    "phaseNote": "Interactive OpenStreetMap & full guides arrive in Phase 2"
+    "phaseNote": "Interactive OpenStreetMap via MapLibre GL JS will be integrated in the map phase."
   },
   "itinerary": {
-    "eyebrow": "Upcoming Itinerary Preview",
-    "heading": "A Calm, Unhurried Rhythm",
+    "eyebrow": "Detailed Schedule",
+    "heading": "Day-by-Day Tentative Plan",
     "subheading": "Designed so everyone—elders and younger travelers alike—has time to rest and enjoy. All timings remain tentative until bookings are confirmed.",
     "statusBadge": "Tentative Draft",
-    "phaseNote": "Detailed timings, meal stops, and rest blocks will expand in the dedicated Itinerary page."
+    "phaseNote": "Timings, train schedules, and hotel check-in details will update once bookings are confirmed."
   },
   "budget": {
     "eyebrow": "Financial Blueprint",
@@ -103,11 +122,12 @@
   },
   "footer": {
     "about": "A dedicated digital travel platform built for our seven-member family journey from Dhaka to Cox's Bazar in January 2027.",
-    "navigationTitle": "Homepage Sections",
+    "navigationTitle": "Trip Planning",
+    "coordinationTitle": "Family & Hub",
     "tripSummaryTitle": "Trip Snapshot",
-    "statusTitle": "Build Status",
-    "statusPhase": "Phase 1: Foundation & Public Homepage",
-    "statusNotice": "All itinerary, accommodation, and budget entries currently use clearly marked tentative sample data.",
+    "statusTitle": "Frontend Status",
+    "statusPhase": "Multi-Page Frontend (Mock Data)",
+    "statusNotice": "All itinerary, accommodation, budget, and location entries currently display clearly labeled frontend mock/demo data.",
     "copyright": "© 2027 Cox's Bazar 2027 • Built with care for our family journey"
   }
 }
