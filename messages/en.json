@@ -1,0 +1,113 @@
+{
+  "brand": {
+    "name": "Cox's Bazar 2027",
+    "tagline": "Seven Souls. One Destination.",
+    "shortName": "Cox's '27"
+  },
+  "nav": {
+    "overview": "Overview",
+    "destinations": "Destinations",
+    "itinerary": "Itinerary",
+    "budget": "Budget",
+    "gallery": "Gallery",
+    "highlights": "Highlights",
+    "menuLabel": "Open navigation menu",
+    "closeMenuLabel": "Close navigation menu"
+  },
+  "theme": {
+    "label": "Switch theme",
+    "light": "Light",
+    "dark": "Dark",
+    "system": "System"
+  },
+  "language": {
+    "label": "Switch language",
+    "bn": "বাংলা",
+    "en": "EN"
+  },
+  "hero": {
+    "eyebrow": "Family Coastal Journey • Dhaka to Cox's Bazar",
+    "title": "Cox's Bazar 2027",
+    "tagline": "Seven Souls. One Destination.",
+    "description": "Our family's seven-member coastal gathering along the world's longest natural sea beach. Departing 27 January 2027 for unhurried mornings, ocean horizons, and shared memories.",
+    "dateLabel": "Trip Date",
+    "dateValue": "27 January 2027",
+    "departureLabel": "Departure",
+    "departureValue": "Dhaka, Bangladesh",
+    "membersLabel": "Travelers",
+    "membersValue": "7 Family Members",
+    "primaryCta": "Preview Itinerary",
+    "secondaryCta": "Budget Target",
+    "scrollHint": "Scroll to explore"
+  },
+  "countdown": {
+    "heading": "Time Until Departure",
+    "subheading": "27 January 2027 (Bangladesh Time)",
+    "days": "Days",
+    "hours": "Hours",
+    "minutes": "Minutes",
+    "seconds": "Seconds",
+    "departedTitle": "Departure Day Has Arrived!",
+    "departedSubtitle": "Our seven-member journey to Cox's Bazar is underway.",
+    "syncing": "Calculating countdown..."
+  },
+  "overview": {
+    "eyebrow": "Trip Foundation",
+    "heading": "The Journey at a Glance",
+    "subheading": "Key pillars of our planned winter coastal trip. As tickets, rooms, and schedules are confirmed, every detail will update here.",
+    "cards": {
+      "membersTitle": "7 Family Members",
+      "membersDesc": "Traveling and coordinating together as one group from Dhaka",
+      "dateTitle": "27 January 2027",
+      "dateDesc": "Target departure date for our coastal winter retreat",
+      "budgetTitle": "৳70,000 Target Budget",
+      "budgetDesc": "Estimated at ৳10,000 per person (target plan, not paid)",
+      "durationTitle": "4-Day Tentative Plan",
+      "durationDesc": "Overnight transit plus Himchari, Inani, and Marine Drive"
+    }
+  },
+  "destinations": {
+    "eyebrow": "Featured Coastline",
+    "heading": "Places Waiting for Us",
+    "subheading": "From volcanic coral shorelines to lush coastal hills—the curated stops on our tentative Cox's Bazar route.",
+    "statusTentative": "Tentative Stop",
+    "bestTimeLabel": "Best Time",
+    "phaseNote": "Interactive OpenStreetMap & full guides arrive in Phase 2"
+  },
+  "itinerary": {
+    "eyebrow": "Upcoming Itinerary Preview",
+    "heading": "A Calm, Unhurried Rhythm",
+    "subheading": "Designed so everyone—elders and younger travelers alike—has time to rest and enjoy. All timings remain tentative until bookings are confirmed.",
+    "statusBadge": "Tentative Draft",
+    "phaseNote": "Detailed timings, meal stops, and rest blocks will expand in the dedicated Itinerary page."
+  },
+  "budget": {
+    "eyebrow": "Financial Blueprint",
+    "heading": "Target Budget Breakdown",
+    "subheading": "Our shared goal is ৳70,000 total (৳10,000 per person) across seven travelers. All category splits below are estimated targets, not actual expenses.",
+    "totalLabel": "Total Target Budget",
+    "perPersonLabel": "Per Person Target",
+    "disclaimer": "Note: Figures represent estimated mock planning data. No actual payments or bookings are recorded yet.",
+    "estimatedTag": "Estimated"
+  },
+  "gallery": {
+    "eyebrow": "Coastal Atmosphere",
+    "heading": "Frames of What Awaits",
+    "subheading": "Curated placeholder photography capturing the warmth and quiet beauty of Cox's Bazar. After our trip, this space becomes our shared family album.",
+    "placeholderNotice": "Curated placeholder visuals • Family uploads arrive in later phases"
+  },
+  "highlights": {
+    "eyebrow": "Why This Trip Matters",
+    "heading": "Crafted for Seven Souls",
+    "subheading": "More than a checklist—a thoughtful, unified travel companion designed specifically for our family's comfort and joy."
+  },
+  "footer": {
+    "about": "A dedicated digital travel platform built for our seven-member family journey from Dhaka to Cox's Bazar in January 2027.",
+    "navigationTitle": "Homepage Sections",
+    "tripSummaryTitle": "Trip Snapshot",
+    "statusTitle": "Build Status",
+    "statusPhase": "Phase 1: Foundation & Public Homepage",
+    "statusNotice": "All itinerary, accommodation, and budget entries currently use clearly marked tentative sample data.",
+    "copyright": "© 2027 Cox's Bazar 2027 • Built with care for our family journey"
+  }
+}

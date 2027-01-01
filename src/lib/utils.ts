@@ -1,0 +1,26 @@
+import { clsx, type ClassValue } from "clsx";
+import { twMerge } from "tailwind-merge";
+import type { Locale, LocalizedText } from "@/types/trip";
+
+export function cn(...inputs: ClassValue[]) {
+  return twMerge(clsx(inputs));
+}
+
+const BENGALI_DIGITS = ["০", "১", "২", "৩", "৪", "৫", "৬", "৭", "৮", "৯"];
+
+export function toLocaleDigits(value: number | string, locale: Locale): string {
+  const str = String(value);
+  if (locale === "en") return str;
+  return str.replace(/\d/g, (digit) => BENGALI_DIGITS[Number(digit)] ?? digit);
+}
+
+export function formatBdt(amount: number, locale: Locale): string {
+  const formatted = new Intl.NumberFormat(locale === "bn" ? "bn-BD" : "en-US", {
+    maximumFractionDigits: 0,
+  }).format(amount);
+  return `৳${formatted}`;
+}
+
+export function pickText(text: LocalizedText, locale: Locale): string {
+  return text[locale];
+}
