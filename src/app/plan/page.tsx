@@ -1,7 +1,7 @@
 "use client";
 
-import React from "react";
-import { useRouter } from "next/navigation";
+import React, { Suspense } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
@@ -39,34 +39,49 @@ import type {
   HotelCategory,
   TransportMode,
   TravelInterest,
+  Trip,
 } from "@/types/trip";
 
 const tripSetupSchema = z.object({
   title: z.string().max(80),
-  departureCity: z.string().trim().min(2, "Departure city is required"),
-  startDate: z.string().min(1, "Travel date is required"),
+  departureCity: z.string().trim().min(2, "Please enter a departure city"),
+  startDate: z.string().min(1, "Please select a travel date"),
   durationDays: z
-    .number()
+    .number({ message: "Please enter tour duration (1–14 days)" })
     .int()
     .min(1, "Minimum duration is 1 day")
     .max(14, "Maximum tour duration is 14 days"),
-  travelerCount: z.number().int().min(1).max(30),
-  budgetType: z.enum(["per_person", "total"]),
+  travelerCount: z
+    .number({ message: "Please enter number of travelers (1–30)" })
+    .int()
+    .min(1, "Minimum 1 traveler")
+    .max(30, "Maximum 30 travelers"),
+  budgetType: z.enum(["per_person", "total"], {
+    message: "Please select per person or total budget",
+  }),
   budgetAmount: z
-    .number()
+    .number({ message: "Please enter a budget amount" })
     .min(1000, "Minimum budget is ৳1,000")
     .max(10000000),
-  transportMode: z.enum(["train", "bus", "flight"]),
-  transportSubOption: z.string().min(1),
+  transportMode: z.enum(["train", "bus", "flight"], {
+    message: "Please choose Train, Bus, or Plane",
+  }),
+  transportSubOption: z.string().min(1, "Please choose a class/option"),
   needsReturnBooking: z.boolean(),
-  hotelCategory: z.enum(["budget", "standard", "deluxe", "luxury"]),
-  roomsNeeded: z.number().int().min(1).max(15),
+  hotelCategory: z.enum(["budget", "standard", "deluxe", "luxury"], {
+    message: "Please select a hotel category",
+  }),
+  roomsNeeded: z
+    .number({ message: "Please enter number of rooms" })
+    .int()
+    .min(1, "Minimum 1 room")
+    .max(15, "Maximum 15 rooms"),
   nearBeach: z.boolean(),
   interests: z
     .array(
       z.enum(["beach", "scenic", "hills", "food", "heritage", "relaxation"])
     )
-    .min(1, "Select at least one interest"),
+    .min(1, "Please select at least one trip interest"),
 });
 
 type TripSetupValues = z.infer<typeof tripSetupSchema>;
@@ -98,10 +113,49 @@ const INTEREST_OPTIONS: {
 
 const DEPARTURE_PRESETS = ["Dhaka", "Chattogram", "Sylhet", "Rajshahi", "Khulna"];
 
-export default function PlanTripPage() {
+const EMPTY_FORM_DEFAULTS: Partial<TripSetupValues> = {
+  title: "",
+  departureCity: "",
+  startDate: "",
+  durationDays: undefined,
+  travelerCount: undefined,
+  budgetType: undefined,
+  budgetAmount: undefined,
+  transportMode: undefined,
+  transportSubOption: "",
+  needsReturnBooking: false,
+  hotelCategory: undefined,
+  roomsNeeded: undefined,
+  nearBeach: false,
+  interests: [],
+};
+
+function getInitialValues(tripToEdit?: Trip): Partial<TripSetupValues> {
+  if (!tripToEdit) return EMPTY_FORM_DEFAULTS;
+  return {
+    title: tripToEdit.title,
+    departureCity: tripToEdit.departureCity,
+    startDate: tripToEdit.startDate,
+    durationDays: tripToEdit.durationDays,
+    travelerCount: tripToEdit.travelerCount,
+    budgetType: tripToEdit.budgetType,
+    budgetAmount: tripToEdit.budgetAmount,
+    transportMode: tripToEdit.transportPreference.mode,
+    transportSubOption: tripToEdit.transportPreference.subOption,
+    needsReturnBooking: tripToEdit.transportPreference.needsReturnBooking,
+    hotelCategory: tripToEdit.accommodationPreference.category,
+    roomsNeeded: tripToEdit.accommodationPreference.roomsNeeded,
+    nearBeach: tripToEdit.accommodationPreference.nearBeach,
+    interests: tripToEdit.interests,
+  };
+}
+
+function PlanTripForm({ tripToEdit }: { tripToEdit?: Trip }) {
   const router = useRouter();
   const { locale, messages } = useLocale();
-  const { createTrip } = useTrips();
+  const { createTrip, updateTrip } = useTrips();
+
+  const isEditMode = Boolean(tripToEdit);
 
   const {
     register,
@@ -111,46 +165,55 @@ export default function PlanTripPage() {
     formState: { errors, isSubmitting },
   } = useForm<TripSetupValues>({
     resolver: zodResolver(tripSetupSchema),
-    defaultValues: {
-      title: "",
-      departureCity: "Dhaka",
-      startDate: "2027-02-10",
-      durationDays: 4,
-      travelerCount: 2,
-      budgetType: "per_person",
-      budgetAmount: 10000,
-      transportMode: "train",
-      transportSubOption: "Snigdha (AC Chair)",
-      needsReturnBooking: true,
-      hotelCategory: "standard",
-      roomsNeeded: 1,
-      nearBeach: true,
-      interests: ["beach", "scenic", "food"],
-    },
+    defaultValues: getInitialValues(tripToEdit),
   });
 
   const watchedMode = useWatch({ control, name: "transportMode" });
   const watchedTravelers = useWatch({ control, name: "travelerCount" });
   const watchedBudgetType = useWatch({ control, name: "budgetType" });
-  const watchedBudgetAmount = useWatch({ control, name: "budgetAmount" }) || 0;
+  const watchedBudgetAmount = useWatch({ control, name: "budgetAmount" });
   const watchedStart = useWatch({ control, name: "startDate" });
-  const watchedDuration = useWatch({ control, name: "durationDays" }) || 1;
-  const watchedInterests = useWatch({ control, name: "interests" });
+  const watchedDuration = useWatch({ control, name: "durationDays" });
+  const watchedInterests = useWatch({ control, name: "interests" }) ?? [];
   const watchedCategory = useWatch({ control, name: "hotelCategory" });
   const watchedRooms = useWatch({ control, name: "roomsNeeded" });
 
-  const computedEndDate = addDaysIso(
-    watchedStart,
-    Math.max(0, watchedDuration - 1)
-  );
+  const hasValidSchedule =
+    Boolean(watchedStart) &&
+    typeof watchedDuration === "number" &&
+    !Number.isNaN(watchedDuration) &&
+    watchedDuration >= 1;
+
+  const computedEndDate = hasValidSchedule
+    ? addDaysIso(watchedStart, watchedDuration - 1)
+    : null;
+
+  const hasBudget =
+    Boolean(watchedBudgetType) &&
+    typeof watchedBudgetAmount === "number" &&
+    !Number.isNaN(watchedBudgetAmount) &&
+    watchedBudgetAmount > 0;
+
+  const safeTravelers =
+    typeof watchedTravelers === "number" &&
+    !Number.isNaN(watchedTravelers) &&
+    watchedTravelers >= 1
+      ? watchedTravelers
+      : null;
+
   const computedTotal =
-    watchedBudgetType === "total"
+    hasBudget && watchedBudgetType === "total"
       ? watchedBudgetAmount
-      : watchedBudgetAmount * Math.max(1, watchedTravelers);
+      : hasBudget && watchedBudgetType === "per_person" && safeTravelers
+        ? watchedBudgetAmount * safeTravelers
+        : null;
+
   const computedPerPerson =
-    watchedBudgetType === "per_person"
+    hasBudget && watchedBudgetType === "per_person"
       ? watchedBudgetAmount
-      : Math.round(watchedBudgetAmount / Math.max(1, watchedTravelers));
+      : hasBudget && watchedBudgetType === "total" && safeTravelers
+        ? Math.round(watchedBudgetAmount / safeTravelers)
+        : null;
 
   const onSubmit = (values: TripSetupValues) => {
     const destName = locale === "bn" ? "কক্সবাজার" : "Cox's Bazar";
@@ -160,9 +223,9 @@ export default function PlanTripPage() {
         ? `${values.departureCity} → ${destName} (${toLocaleDigits(values.travelerCount, "bn")} জন, ${toLocaleDigits(values.durationDays, "bn")} দিন)`
         : `${destName} from ${values.departureCity} (${values.travelerCount} Travelers, ${values.durationDays}d)`);
 
-    const created = createTrip({
+    const payload = {
       title: resolvedTitle,
-      destinationId: "coxs-bazar",
+      destinationId: "coxs-bazar" as const,
       departureCity: values.departureCity,
       startDate: values.startDate,
       durationDays: values.durationDays,
@@ -176,24 +239,58 @@ export default function PlanTripPage() {
       roomsNeeded: values.roomsNeeded,
       nearBeach: values.nearBeach,
       interests: values.interests,
-    });
+    };
 
+    if (tripToEdit) {
+      const updated = updateTrip(tripToEdit.id, payload);
+      const targetId = updated?.id ?? tripToEdit.id;
+      router.push(`/dashboard?trip=${encodeURIComponent(targetId)}`);
+      return;
+    }
+
+    const created = createTrip(payload);
     router.push(`/dashboard?trip=${encodeURIComponent(created.id)}`);
   };
 
   return (
     <>
       <PageHeader
-        eyebrow={locale === "bn" ? "নতুন কক্সবাজার ট্রিপ" : "Cox's Bazar Trip Setup"}
-        title={messages.nav.plan}
+        eyebrow={
+          isEditMode
+            ? locale === "bn"
+              ? "ট্রিপ সম্পাদনা"
+              : "Edit Saved Trip"
+            : locale === "bn"
+              ? "নতুন কক্সবাজার ট্রিপ"
+              : "New Cox's Bazar Trip"
+        }
+        title={
+          isEditMode
+            ? locale === "bn"
+              ? "ট্রিপ তথ্য হালনাগাদ করুন"
+              : "Edit Trip Configuration"
+            : messages.nav.plan
+        }
         description={
-          locale === "bn"
-            ? "যাত্রার তারিখ, ভ্রমণকাল, যাত্রী সংখ্যা, ট্রেন/বাস/বিমান, বাজেট এবং হোটেল ক্যাটাগরি দিয়ে তৈরি করুন আপনার নিজের স্বাধীন কক্সবাজার ওয়ার্কস্পেস।"
-            : "Enter your travel date, tour duration, group size, train/bus/plane choice, budget, and hotel category to generate your own isolated Cox's Bazar workspace."
+          isEditMode
+            ? locale === "bn"
+              ? "সংরক্ষিত ট্রিপের তথ্য পরিবর্তন করে আপনার ওয়ার্কস্পেস হালনাগাদ করুন।"
+              : "Update your saved trip configuration and regenerate your workspace."
+            : locale === "bn"
+              ? "আপনার যাত্রার তারিখ, সময়কাল, ভ্রমণসঙ্গী, যাতায়াত, বাজেট ও হোটেল পছন্দ দিয়ে নতুন কক্সবাজার ওয়ার্কস্পেস তৈরি করুন।"
+              : "Fill in your travel date, duration, travelers, transport, budget, and hotel category to generate a fresh Cox's Bazar workspace."
         }
         breadcrumbLabel={messages.nav.plan}
-        badgeLabel={locale === "bn" ? "কক্সবাজার প্ল্যানার" : "Cox's Bazar Planner"}
-        badgeVariant="target"
+        badgeLabel={
+          isEditMode
+            ? locale === "bn"
+              ? "সম্পাদনা মোড"
+              : "Editing Mode"
+            : locale === "bn"
+              ? "নতুন ফর্ম"
+              : "Fresh Setup"
+        }
+        badgeVariant={isEditMode ? "tentative" : "target"}
       />
 
       <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
@@ -228,8 +325,8 @@ export default function PlanTripPage() {
                     {...register("title")}
                     placeholder={
                       locale === "bn"
-                        ? "যেমন: আমাদের কক্সবাজার সফর"
-                        : "e.g., Friends Cox's Bazar Escape"
+                        ? "যেমন: শীতকালীন কক্সবাজার ট্রিপ"
+                        : "e.g., Cox's Bazar Weekend"
                     }
                     className="mt-2 w-full rounded-xl border border-[#0B3C5D]/15 bg-[#FAF8F4] px-3.5 py-2.5 text-sm text-[#081B2E] focus:border-[#0D9488] focus:outline-none dark:border-white/15 dark:bg-[#07131F] dark:text-white"
                   />
@@ -246,6 +343,9 @@ export default function PlanTripPage() {
                     id="departure-city"
                     type="text"
                     {...register("departureCity")}
+                    placeholder={
+                      locale === "bn" ? "যেমন: ঢাকা" : "e.g., Dhaka"
+                    }
                     className="mt-2 w-full rounded-xl border border-[#0B3C5D]/15 bg-[#FAF8F4] px-3.5 py-2.5 text-sm text-[#081B2E] focus:border-[#0D9488] focus:outline-none dark:border-white/15 dark:bg-[#07131F] dark:text-white"
                   />
                   <div className="mt-2 flex flex-wrap gap-1.5">
@@ -304,50 +404,66 @@ export default function PlanTripPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-[#081B2E] dark:text-white">
+                  <label
+                    htmlFor="duration-days"
+                    className="block text-xs font-semibold text-[#081B2E] dark:text-white"
+                  >
                     {locale === "bn" ? "সফরকাল (দিন) *" : "Tour Duration (Days) *"}
                   </label>
                   <div className="mt-2 flex items-center gap-2">
                     <button
                       type="button"
-                      onClick={() =>
-                        setValue(
-                          "durationDays",
-                          Math.max(1, watchedDuration - 1),
-                          { shouldValidate: true }
-                        )
-                      }
+                      onClick={() => {
+                        const curr =
+                          typeof watchedDuration === "number" &&
+                          !Number.isNaN(watchedDuration)
+                            ? watchedDuration
+                            : 2;
+                        setValue("durationDays", Math.max(1, curr - 1), {
+                          shouldValidate: true,
+                        });
+                      }}
                       aria-label="Decrease tour duration"
                       className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border border-[#0B3C5D]/15 bg-[#FAF8F4] text-[#081B2E] dark:border-white/15 dark:bg-[#07131F] dark:text-white"
                     >
                       <Minus className="h-4 w-4" />
                     </button>
                     <input
+                      id="duration-days"
                       type="number"
                       min={1}
                       max={14}
-                      {...register("durationDays", { valueAsNumber: true })}
+                      placeholder={locale === "bn" ? "যেমন: ৩" : "e.g., 3"}
+                      {...register("durationDays", {
+                        setValueAs: (v) =>
+                          v === "" || v === null ? undefined : Number(v),
+                      })}
                       className="font-mono-tabular h-10 w-full rounded-xl border border-[#0B3C5D]/15 bg-[#FAF8F4] text-center text-sm font-bold text-[#081B2E] dark:border-white/15 dark:bg-[#07131F] dark:text-white"
                     />
                     <button
                       type="button"
-                      onClick={() =>
-                        setValue(
-                          "durationDays",
-                          Math.min(14, watchedDuration + 1),
-                          { shouldValidate: true }
-                        )
-                      }
+                      onClick={() => {
+                        const curr =
+                          typeof watchedDuration === "number" &&
+                          !Number.isNaN(watchedDuration)
+                            ? watchedDuration
+                            : 0;
+                        setValue("durationDays", Math.min(14, curr + 1), {
+                          shouldValidate: true,
+                        });
+                      }}
                       aria-label="Increase tour duration"
                       className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border border-[#0B3C5D]/15 bg-[#FAF8F4] text-[#081B2E] dark:border-white/15 dark:bg-[#07131F] dark:text-white"
                     >
                       <Plus className="h-4 w-4" />
                     </button>
                   </div>
-                  <p className="mt-1.5 text-[11px] text-[#43566B] dark:text-[#9BB0C5]">
-                    {locale === "bn" ? "ফেরা:" : "Ends:"}{" "}
-                    {formatTripDate(computedEndDate, locale)}
-                  </p>
+                  {computedEndDate && (
+                    <p className="mt-1.5 text-[11px] text-[#43566B] dark:text-[#9BB0C5]">
+                      {locale === "bn" ? "ফেরা:" : "Ends:"}{" "}
+                      {formatTripDate(computedEndDate, locale)}
+                    </p>
+                  )}
                   {errors.durationDays && (
                     <p className="mt-1 text-xs text-red-600 dark:text-red-400">
                       {errors.durationDays.message}
@@ -356,16 +472,24 @@ export default function PlanTripPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-[#081B2E] dark:text-white">
+                  <label
+                    htmlFor="traveler-count"
+                    className="block text-xs font-semibold text-[#081B2E] dark:text-white"
+                  >
                     {locale === "bn" ? "ভ্রমণসঙ্গী সংখ্যা *" : "Number of Travelers *"}
                   </label>
                   <div className="mt-2 flex items-center gap-2">
                     <button
                       type="button"
                       onClick={() => {
-                        const next = Math.max(1, watchedTravelers - 1);
+                        const curr = safeTravelers ?? 2;
+                        const next = Math.max(1, curr - 1);
                         setValue("travelerCount", next, { shouldValidate: true });
-                        setValue("roomsNeeded", Math.max(1, Math.ceil(next / 2)));
+                        if (!watchedRooms) {
+                          setValue("roomsNeeded", Math.max(1, Math.ceil(next / 2)), {
+                            shouldValidate: true,
+                          });
+                        }
                       }}
                       aria-label="Decrease travelers"
                       className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border border-[#0B3C5D]/15 bg-[#FAF8F4] text-[#081B2E] dark:border-white/15 dark:bg-[#07131F] dark:text-white"
@@ -373,18 +497,28 @@ export default function PlanTripPage() {
                       <Minus className="h-4 w-4" />
                     </button>
                     <input
+                      id="traveler-count"
                       type="number"
                       min={1}
                       max={30}
-                      {...register("travelerCount", { valueAsNumber: true })}
+                      placeholder={locale === "bn" ? "যেমন: ২" : "e.g., 2"}
+                      {...register("travelerCount", {
+                        setValueAs: (v) =>
+                          v === "" || v === null ? undefined : Number(v),
+                      })}
                       className="font-mono-tabular h-10 w-full rounded-xl border border-[#0B3C5D]/15 bg-[#FAF8F4] text-center text-sm font-bold text-[#081B2E] dark:border-white/15 dark:bg-[#07131F] dark:text-white"
                     />
                     <button
                       type="button"
                       onClick={() => {
-                        const next = Math.min(30, watchedTravelers + 1);
+                        const curr = safeTravelers ?? 0;
+                        const next = Math.min(30, curr + 1);
                         setValue("travelerCount", next, { shouldValidate: true });
-                        setValue("roomsNeeded", Math.max(1, Math.ceil(next / 2)));
+                        if (!watchedRooms) {
+                          setValue("roomsNeeded", Math.max(1, Math.ceil(next / 2)), {
+                            shouldValidate: true,
+                          });
+                        }
                       }}
                       aria-label="Increase travelers"
                       className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border border-[#0B3C5D]/15 bg-[#FAF8F4] text-[#081B2E] dark:border-white/15 dark:bg-[#07131F] dark:text-white"
@@ -392,6 +526,11 @@ export default function PlanTripPage() {
                       <Plus className="h-4 w-4" />
                     </button>
                   </div>
+                  {errors.travelerCount && (
+                    <p className="mt-1 text-xs text-red-600 dark:text-red-400">
+                      {errors.travelerCount.message}
+                    </p>
+                  )}
                 </div>
               </div>
             </section>
@@ -406,7 +545,7 @@ export default function PlanTripPage() {
               <div className="mt-5 grid gap-5 sm:grid-cols-2">
                 <div>
                   <span className="block text-xs font-semibold text-[#081B2E] dark:text-white">
-                    {locale === "bn" ? "বাজেটের ধরন" : "Budget Type"}
+                    {locale === "bn" ? "বাজেটের ধরন *" : "Budget Type *"}
                   </span>
                   <div className="mt-2 grid grid-cols-2 gap-2">
                     {(
@@ -434,6 +573,11 @@ export default function PlanTripPage() {
                       </button>
                     ))}
                   </div>
+                  {errors.budgetType && (
+                    <p className="mt-1 text-xs text-red-600 dark:text-red-400">
+                      {errors.budgetType.message}
+                    </p>
+                  )}
                 </div>
 
                 <div>
@@ -450,7 +594,11 @@ export default function PlanTripPage() {
                     type="number"
                     min={1000}
                     step={500}
-                    {...register("budgetAmount", { valueAsNumber: true })}
+                    placeholder={locale === "bn" ? "যেমন: ১০০০০" : "e.g., 10000"}
+                    {...register("budgetAmount", {
+                      setValueAs: (v) =>
+                        v === "" || v === null ? undefined : Number(v),
+                    })}
                     className="font-mono-tabular mt-2 w-full rounded-xl border border-[#0B3C5D]/15 bg-[#FAF8F4] px-3.5 py-2.5 text-sm font-bold text-[#081B2E] focus:border-[#0D9488] focus:outline-none dark:border-white/15 dark:bg-[#07131F] dark:text-white"
                   />
                   {errors.budgetAmount && (
@@ -474,8 +622,8 @@ export default function PlanTripPage() {
               <div className="mt-5">
                 <span className="block text-xs font-semibold text-[#081B2E] dark:text-white">
                   {locale === "bn"
-                    ? "যাতায়াতের মাধ্যম নির্বাচন করুন"
-                    : "Select Transportation"}
+                    ? "যাতায়াতের মাধ্যম নির্বাচন করুন *"
+                    : "Select Transportation *"}
                 </span>
                 <div className="mt-2 grid gap-2.5 sm:grid-cols-3">
                   {(
@@ -488,7 +636,8 @@ export default function PlanTripPage() {
                         setValue("transportMode", mode, { shouldValidate: true });
                         setValue(
                           "transportSubOption",
-                          TRANSPORT_SUB_OPTIONS[mode][0]
+                          TRANSPORT_SUB_OPTIONS[mode][0],
+                          { shouldValidate: true }
                         );
                       }}
                       className={cn(
@@ -507,53 +656,61 @@ export default function PlanTripPage() {
                     </button>
                   ))}
                 </div>
+                {errors.transportMode && (
+                  <p className="mt-1 text-xs text-red-600 dark:text-red-400">
+                    {errors.transportMode.message}
+                  </p>
+                )}
               </div>
 
-              <div className="mt-4 grid gap-5 rounded-2xl border border-[#0B3C5D]/10 bg-[#FAF8F4] p-4 dark:border-white/10 dark:bg-[#07131F] sm:grid-cols-2">
-                <div>
-                  <label
-                    htmlFor="transport-sub"
-                    className="block text-xs font-semibold text-[#081B2E] dark:text-white"
-                  >
-                    {locale === "bn"
-                      ? `${TRANSPORT_MODE_LABELS[watchedMode].bn} শ্রেণি / ধরন`
-                      : `${TRANSPORT_MODE_LABELS[watchedMode].en} Class / Option`}
-                  </label>
-                  <select
-                    id="transport-sub"
-                    {...register("transportSubOption")}
-                    className="mt-2 w-full rounded-xl border border-[#0B3C5D]/15 bg-white px-3 py-2.5 text-sm text-[#081B2E] dark:border-white/15 dark:bg-[#0D1F31] dark:text-white"
-                  >
-                    {TRANSPORT_SUB_OPTIONS[watchedMode].map((opt) => (
-                      <option key={opt} value={opt}>
-                        {opt}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="flex items-end pb-1">
-                  <label className="flex cursor-pointer items-center gap-2.5 text-xs font-semibold text-[#081B2E] dark:text-white">
-                    <input
-                      type="checkbox"
-                      {...register("needsReturnBooking")}
-                      className="h-4 w-4 rounded accent-[#0D9488]"
-                    />
-                    <span>
+              {/* Conditional Sub-Options appear once a mode is selected */}
+              {watchedMode && (
+                <div className="mt-4 grid gap-5 rounded-2xl border border-[#0B3C5D]/10 bg-[#FAF8F4] p-4 dark:border-white/10 dark:bg-[#07131F] sm:grid-cols-2">
+                  <div>
+                    <label
+                      htmlFor="transport-sub"
+                      className="block text-xs font-semibold text-[#081B2E] dark:text-white"
+                    >
                       {locale === "bn"
-                        ? "ফিরতি যাত্রার পরিকল্পনা যুক্ত রাখুন"
-                        : "Include return journey planning"}
-                    </span>
-                  </label>
+                        ? `${TRANSPORT_MODE_LABELS[watchedMode].bn} শ্রেণি / ধরন`
+                        : `${TRANSPORT_MODE_LABELS[watchedMode].en} Class / Option`}
+                    </label>
+                    <select
+                      id="transport-sub"
+                      {...register("transportSubOption")}
+                      className="mt-2 w-full rounded-xl border border-[#0B3C5D]/15 bg-white px-3 py-2.5 text-sm text-[#081B2E] dark:border-white/15 dark:bg-[#0D1F31] dark:text-white"
+                    >
+                      {TRANSPORT_SUB_OPTIONS[watchedMode].map((opt) => (
+                        <option key={opt} value={opt}>
+                          {opt}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="flex items-end pb-1">
+                    <label className="flex cursor-pointer items-center gap-2.5 text-xs font-semibold text-[#081B2E] dark:text-white">
+                      <input
+                        type="checkbox"
+                        {...register("needsReturnBooking")}
+                        className="h-4 w-4 rounded accent-[#0D9488]"
+                      />
+                      <span>
+                        {locale === "bn"
+                          ? "ফিরতি যাত্রার পরিকল্পনা যুক্ত রাখুন"
+                          : "Include return journey planning"}
+                      </span>
+                    </label>
+                  </div>
                 </div>
-              </div>
+              )}
 
               {/* Preferred Hotel Category */}
               <div className="mt-6">
                 <span className="block text-xs font-semibold text-[#081B2E] dark:text-white">
                   {locale === "bn"
-                    ? "পছন্দের হোটেল ক্যাটাগরি"
-                    : "Preferred Hotel Category"}
+                    ? "পছন্দের হোটেল ক্যাটাগরি *"
+                    : "Preferred Hotel Category *"}
                 </span>
                 <div className="mt-2 grid gap-2.5 sm:grid-cols-2">
                   {(
@@ -562,9 +719,16 @@ export default function PlanTripPage() {
                     <button
                       key={cat}
                       type="button"
-                      onClick={() =>
-                        setValue("hotelCategory", cat, { shouldValidate: true })
-                      }
+                      onClick={() => {
+                        setValue("hotelCategory", cat, { shouldValidate: true });
+                        if (!watchedRooms && safeTravelers) {
+                          setValue(
+                            "roomsNeeded",
+                            Math.max(1, Math.ceil(safeTravelers / 2)),
+                            { shouldValidate: true }
+                          );
+                        }
+                      }}
                       className={cn(
                         "cursor-pointer rounded-xl border p-3.5 text-left transition-all",
                         watchedCategory === cat
@@ -588,6 +752,11 @@ export default function PlanTripPage() {
                     </button>
                   ))}
                 </div>
+                {errors.hotelCategory && (
+                  <p className="mt-1 text-xs text-red-600 dark:text-red-400">
+                    {errors.hotelCategory.message}
+                  </p>
+                )}
               </div>
 
               <div className="mt-4 grid gap-5 rounded-2xl border border-[#0B3C5D]/10 bg-[#FAF8F4] p-4 dark:border-white/10 dark:bg-[#07131F] sm:grid-cols-2">
@@ -596,16 +765,25 @@ export default function PlanTripPage() {
                     htmlFor="rooms-needed"
                     className="block text-xs font-semibold text-[#081B2E] dark:text-white"
                   >
-                    {locale === "bn" ? "প্রয়োজনীয় রুম সংখ্যা" : "Rooms Needed"}
+                    {locale === "bn" ? "প্রয়োজনীয় রুম সংখ্যা *" : "Rooms Needed *"}
                   </label>
                   <input
                     id="rooms-needed"
                     type="number"
                     min={1}
                     max={15}
-                    {...register("roomsNeeded", { valueAsNumber: true })}
+                    placeholder={locale === "bn" ? "যেমন: ১" : "e.g., 1"}
+                    {...register("roomsNeeded", {
+                      setValueAs: (v) =>
+                        v === "" || v === null ? undefined : Number(v),
+                    })}
                     className="font-mono-tabular mt-2 w-full rounded-xl border border-[#0B3C5D]/15 bg-white px-3.5 py-2 text-sm font-bold text-[#081B2E] dark:border-white/15 dark:bg-[#0D1F31] dark:text-white"
                   />
+                  {errors.roomsNeeded && (
+                    <p className="mt-1 text-xs text-red-600 dark:text-red-400">
+                      {errors.roomsNeeded.message}
+                    </p>
+                  )}
                 </div>
 
                 <div className="flex items-end pb-1">
@@ -635,34 +813,37 @@ export default function PlanTripPage() {
               <Controller
                 name="interests"
                 control={control}
-                render={({ field }) => (
-                  <div className="mt-4 flex flex-wrap gap-2.5">
-                    {INTEREST_OPTIONS.map((opt) => {
-                      const active = field.value.includes(opt.key);
-                      return (
-                        <button
-                          key={opt.key}
-                          type="button"
-                          onClick={() => {
-                            const next = active
-                              ? field.value.filter((i) => i !== opt.key)
-                              : [...field.value, opt.key];
-                            field.onChange(next);
-                          }}
-                          className={cn(
-                            "inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-4 py-2 text-xs font-semibold transition-all",
-                            active
-                              ? "border-[#0D9488] bg-[#0D9488] text-white"
-                              : "border-[#0B3C5D]/15 bg-[#FAF8F4] text-[#43566B] dark:border-white/15 dark:bg-[#07131F] dark:text-[#B1C2D4]"
-                          )}
-                        >
-                          {active && <Check className="h-3.5 w-3.5" />}
-                          <span>{pickText(opt.label, locale)}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
+                render={({ field }) => {
+                  const selected = field.value ?? [];
+                  return (
+                    <div className="mt-4 flex flex-wrap gap-2.5">
+                      {INTEREST_OPTIONS.map((opt) => {
+                        const active = selected.includes(opt.key);
+                        return (
+                          <button
+                            key={opt.key}
+                            type="button"
+                            onClick={() => {
+                              const next = active
+                                ? selected.filter((i) => i !== opt.key)
+                                : [...selected, opt.key];
+                              field.onChange(next);
+                            }}
+                            className={cn(
+                              "inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-4 py-2 text-xs font-semibold transition-all",
+                              active
+                                ? "border-[#0D9488] bg-[#0D9488] text-white"
+                                : "border-[#0B3C5D]/15 bg-[#FAF8F4] text-[#43566B] dark:border-white/15 dark:bg-[#07131F] dark:text-[#B1C2D4]"
+                            )}
+                          >
+                            {active && <Check className="h-3.5 w-3.5" />}
+                            <span>{pickText(opt.label, locale)}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  );
+                }}
               />
               {errors.interests && (
                 <p className="mt-2 text-xs text-red-600 dark:text-red-400">
@@ -689,8 +870,10 @@ export default function PlanTripPage() {
                     {locale === "bn" ? "সফরকাল" : "Duration"}
                   </dt>
                   <dd className="font-bold">
-                    {toLocaleDigits(watchedDuration, locale)}{" "}
-                    {locale === "bn" ? "দিন" : "Days"}
+                    {typeof watchedDuration === "number" &&
+                    !Number.isNaN(watchedDuration)
+                      ? `${toLocaleDigits(watchedDuration, locale)} ${locale === "bn" ? "দিন" : "Days"}`
+                      : "—"}
                   </dd>
                 </div>
 
@@ -700,10 +883,14 @@ export default function PlanTripPage() {
                     {locale === "bn" ? "যাত্রী ও রুম" : "Travelers & Rooms"}
                   </dt>
                   <dd className="font-bold">
-                    {toLocaleDigits(watchedTravelers, locale)}{" "}
-                    {locale === "bn" ? "জন" : "ppl"} •{" "}
-                    {toLocaleDigits(watchedRooms, locale)}{" "}
-                    {locale === "bn" ? "রুম" : "rm"}
+                    {safeTravelers
+                      ? `${toLocaleDigits(safeTravelers, locale)} ${locale === "bn" ? "জন" : "ppl"}`
+                      : "—"}{" "}
+                    •{" "}
+                    {typeof watchedRooms === "number" &&
+                    !Number.isNaN(watchedRooms)
+                      ? `${toLocaleDigits(watchedRooms, locale)} ${locale === "bn" ? "রুম" : "rm"}`
+                      : "—"}
                   </dd>
                 </div>
 
@@ -713,7 +900,9 @@ export default function PlanTripPage() {
                     {locale === "bn" ? "হোটেল" : "Hotel"}
                   </dt>
                   <dd className="text-right text-xs font-semibold">
-                    {pickText(HOTEL_CATEGORY_LABELS[watchedCategory], locale)}
+                    {watchedCategory
+                      ? pickText(HOTEL_CATEGORY_LABELS[watchedCategory], locale)
+                      : "—"}
                   </dd>
                 </div>
 
@@ -723,7 +912,9 @@ export default function PlanTripPage() {
                     {locale === "bn" ? "মোট বাজেট" : "Total Budget"}
                   </dt>
                   <dd className="font-mono-tabular text-lg font-bold text-[#F9AD7F]">
-                    {formatBdt(computedTotal, locale)}
+                    {computedTotal !== null
+                      ? formatBdt(computedTotal, locale)
+                      : "—"}
                   </dd>
                 </div>
 
@@ -732,15 +923,17 @@ export default function PlanTripPage() {
                     {locale === "bn" ? "জনপ্রতি হিসাব" : "Per Person"}
                   </dt>
                   <dd className="font-mono-tabular text-sm font-semibold text-white">
-                    {formatBdt(computedPerPerson, locale)}
+                    {computedPerPerson !== null
+                      ? formatBdt(computedPerPerson, locale)
+                      : "—"}
                   </dd>
                 </div>
               </dl>
 
               <p className="mt-4 text-xs text-[#A6B8CA]">
                 {locale === "bn"
-                  ? `আগ্রহ: ${toLocaleDigits(watchedInterests.length, "bn")}টি • সম্পূর্ণ স্বাধীন ওয়ার্কস্পেস`
-                  : `${watchedInterests.length} interest(s) • Isolated workspace`}
+                  ? `আগ্রহ: ${toLocaleDigits(watchedInterests.length, "bn")}টি`
+                  : `${watchedInterests.length} interest(s) selected`}
               </p>
 
               <button
@@ -749,9 +942,13 @@ export default function PlanTripPage() {
                 className="mt-6 flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#E06D3B] px-6 py-3.5 text-sm font-bold text-white shadow-lg transition-all hover:bg-[#cc5d2d] disabled:opacity-60"
               >
                 <span>
-                  {locale === "bn"
-                    ? "আমার ওয়ার্কস্পেস তৈরি করুন"
-                    : "Create My Trip Workspace"}
+                  {isEditMode
+                    ? locale === "bn"
+                      ? "পরিবর্তন সংরক্ষণ করুন"
+                      : "Save Trip Changes"
+                    : locale === "bn"
+                      ? "আমার ওয়ার্কস্পেস তৈরি করুন"
+                      : "Create My Trip Workspace"}
                 </span>
                 <ArrowRight className="h-4 w-4" />
               </button>
@@ -760,5 +957,25 @@ export default function PlanTripPage() {
         </form>
       </div>
     </>
+  );
+}
+
+function PlanTripResolver() {
+  const searchParams = useSearchParams();
+  const editId = searchParams.get("edit");
+  const { trips } = useTrips();
+
+  const tripToEdit = editId
+    ? trips.find((t) => t.id === editId)
+    : undefined;
+
+  return <PlanTripForm key={tripToEdit?.id ?? "new"} tripToEdit={tripToEdit} />;
+}
+
+export default function PlanTripPage() {
+  return (
+    <Suspense fallback={null}>
+      <PlanTripResolver />
+    </Suspense>
   );
 }

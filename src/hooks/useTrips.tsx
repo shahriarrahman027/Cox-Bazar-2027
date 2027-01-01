@@ -98,6 +98,7 @@ interface TripsContextValue {
   trips: Trip[];
   activeTrip: Trip;
   createTrip: (input: CreateTripInput) => Trip;
+  updateTrip: (tripId: string, input: CreateTripInput) => Trip | null;
   selectTrip: (tripId: string) => void;
   deleteTrip: (tripId: string) => void;
   updateTraveler: (
@@ -124,6 +125,24 @@ function UrlTripSync({
   return null;
 }
 
+function buildTravelersUpdate(
+  existing: Traveler[],
+  tripId: string,
+  travelerCount: number,
+  roomsNeeded: number
+): Traveler[] {
+  const generated = generateTravelersForTrip(tripId, travelerCount, roomsNeeded);
+  return generated.map((gen, idx) => {
+    const prev = existing[idx];
+    if (!prev) return gen;
+    return {
+      ...gen,
+      name: prev.name,
+      sharingEnabled: prev.sharingEnabled,
+    };
+  });
+}
+
 export function TripsProvider({ children }: { children: React.ReactNode }) {
   const [urlTripId, setUrlTripId] = useState<string | null>(null);
 
@@ -139,7 +158,6 @@ export function TripsProvider({ children }: { children: React.ReactNode }) {
     getActiveIdServerSnapshot
   );
 
-  // URL ?trip=<id> isolates each workspace tab/session from other users' trips
   const resolvedId = urlTripId || storedActiveId;
   const activeTrip =
     trips.find((t) => t.id === resolvedId) ?? trips[0] ?? STARTER_SAMPLE_TRIP;
@@ -209,10 +227,68 @@ export function TripsProvider({ children }: { children: React.ReactNode }) {
       };
 
       const current = getTripsSnapshot();
-      const withoutSample = current.filter((t) => !t.isSample);
-      const nextTrips = [newTrip, ...withoutSample];
+      // Preserve all previously saved trips without overwriting or modifying any of them
+      const nextTrips = [newTrip, ...current];
       persistTrips(nextTrips, newTrip.id);
       return newTrip;
+    },
+    [persistTrips]
+  );
+
+  const updateTrip = useCallback(
+    (tripId: string, input: CreateTripInput): Trip | null => {
+      const current = getTripsSnapshot();
+      const target = current.find((t) => t.id === tripId);
+      if (!target) return null;
+
+      const durationDays = Math.max(1, Math.min(30, input.durationDays));
+      const endDate = addDaysIso(input.startDate, durationDays - 1);
+
+      const totalBudgetBdt =
+        input.budgetType === "total"
+          ? Math.round(input.budgetAmount)
+          : Math.round(input.budgetAmount * input.travelerCount);
+      const perPersonBudgetBdt =
+        input.budgetType === "per_person"
+          ? Math.round(input.budgetAmount)
+          : Math.round(input.budgetAmount / Math.max(1, input.travelerCount));
+
+      const updated: Trip = {
+        ...target,
+        title: input.title.trim(),
+        destinationId: input.destinationId,
+        departureCity: input.departureCity.trim(),
+        startDate: input.startDate,
+        endDate,
+        durationDays,
+        travelerCount: input.travelerCount,
+        budgetType: input.budgetType,
+        budgetAmount: input.budgetAmount,
+        totalBudgetBdt,
+        perPersonBudgetBdt,
+        transportPreference: {
+          mode: input.transportMode,
+          subOption: input.transportSubOption,
+          needsReturnBooking: input.needsReturnBooking,
+        },
+        accommodationPreference: {
+          category: input.hotelCategory,
+          roomsNeeded: input.roomsNeeded,
+          nearBeach: input.nearBeach,
+        },
+        interests: input.interests,
+        travelers: buildTravelersUpdate(
+          target.travelers,
+          tripId,
+          input.travelerCount,
+          input.roomsNeeded
+        ),
+        isSample: false,
+      };
+
+      const nextTrips = current.map((t) => (t.id === tripId ? updated : t));
+      persistTrips(nextTrips, tripId);
+      return updated;
     },
     [persistTrips]
   );
@@ -260,6 +336,7 @@ export function TripsProvider({ children }: { children: React.ReactNode }) {
         trips,
         activeTrip,
         createTrip,
+        updateTrip,
         selectTrip,
         deleteTrip,
         updateTraveler,

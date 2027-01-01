@@ -3,7 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Calendar, Plus, Users, Wallet } from "lucide-react";
+import { Calendar, Pencil, Plus, Users, Wallet } from "lucide-react";
 import { getDestinationConfig } from "@/data/destinations";
 import { useLocale } from "@/hooks/useLocale";
 import { useTrips, withTripQuery } from "@/hooks/useTrips";
@@ -78,6 +78,14 @@ export function WorkspaceTripBar() {
             {locale === "bn"
               ? `সকল ট্রিপ (${toLocaleDigits(trips.length, locale)})`
               : `My Trips (${trips.length})`}
+          </Link>
+
+          <Link
+            href={`/plan?edit=${encodeURIComponent(activeTrip.id)}`}
+            className="inline-flex items-center gap-1 rounded-full border border-[#0B3C5D]/15 px-3 py-1.5 text-xs font-semibold text-[#0B3C5D] transition-colors hover:bg-[#0B3C5D]/6 dark:border-white/15 dark:text-[#7DD3FC] dark:hover:bg-white/8"
+          >
+            <Pencil className="h-3 w-3" />
+            <span>{locale === "bn" ? "সম্পাদনা" : "Edit"}</span>
           </Link>
 
           <Link

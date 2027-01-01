@@ -8,6 +8,7 @@ import {
   Calendar,
   CheckCircle2,
   MapPin,
+  Pencil,
   Plus,
   Trash2,
   Users,
@@ -38,8 +39,8 @@ export default function TripsPage() {
         title={messages.nav.trips}
         description={
           locale === "bn"
-            ? "আপনার তৈরি করা সকল স্বাধীন ট্রিপ দেখুন, সক্রিয় ট্রিপ পরিবর্তন করুন অথবা নতুন একটি ট্রিপ পরিকল্পনা শুরু করুন।"
-            : "Switch between your independent trip plans, review each trip's dates and budget, or create a brand-new journey."
+            ? "আপনার তৈরি করা সকল স্বাধীন ট্রিপ দেখুন, সম্পাদনা করুন অথবা নতুন একটি ট্রিপ পরিকল্পনা শুরু করুন।"
+            : "Switch between your independent trip plans, edit saved configurations, or create a brand-new journey."
         }
         breadcrumbLabel={messages.nav.trips}
         rightSlot={
@@ -120,7 +121,7 @@ export default function TripsPage() {
                   </dl>
                 </div>
 
-                <div className="mt-6 flex items-center justify-between gap-3 border-t border-[#0B3C5D]/10 pt-4 dark:border-white/10">
+                <div className="mt-6 flex items-center justify-between gap-2 border-t border-[#0B3C5D]/10 pt-4 dark:border-white/10">
                   <button
                     type="button"
                     onClick={() => {
@@ -142,16 +143,27 @@ export default function TripsPage() {
                     <ArrowRight className="h-3.5 w-3.5" />
                   </button>
 
-                  {!trip.isSample && (
-                    <button
-                      type="button"
-                      onClick={() => deleteTrip(trip.id)}
-                      aria-label={locale === "bn" ? "ট্রিপ মুছুন" : "Delete trip"}
-                      className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-red-200 text-red-600 transition-colors hover:bg-red-50 dark:border-red-900/40 dark:text-red-400 dark:hover:bg-red-950/40"
+                  <div className="flex items-center gap-1.5">
+                    <Link
+                      href={`/plan?edit=${encodeURIComponent(trip.id)}`}
+                      aria-label={locale === "bn" ? "ট্রিপ সম্পাদনা করুন" : "Edit trip"}
+                      title={locale === "bn" ? "সম্পাদনা" : "Edit"}
+                      className="flex h-8 w-8 items-center justify-center rounded-full border border-[#0B3C5D]/15 text-[#0B3C5D] transition-colors hover:bg-[#0B3C5D]/8 dark:border-white/15 dark:text-[#7DD3FC] dark:hover:bg-white/10"
                     >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  )}
+                      <Pencil className="h-3.5 w-3.5" />
+                    </Link>
+
+                    {!trip.isSample && (
+                      <button
+                        type="button"
+                        onClick={() => deleteTrip(trip.id)}
+                        aria-label={locale === "bn" ? "ট্রিপ মুছুন" : "Delete trip"}
+                        className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-red-200 text-red-600 transition-colors hover:bg-red-50 dark:border-red-900/40 dark:text-red-400 dark:hover:bg-red-950/40"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </div>
                 </div>
               </article>
             );
