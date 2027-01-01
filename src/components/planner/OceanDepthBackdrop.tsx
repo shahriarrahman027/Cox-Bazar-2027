@@ -272,7 +272,7 @@ function ScubaDiver({
 
           {/* Photorealistic Human Scuba Diver */}
           <div
-            className="relative aspect-[640/304] w-full transition-[filter] duration-700"
+            className="relative w-full transition-[filter] duration-700"
             style={{
               filter: `${depthFilter} drop-shadow(0 10px 18px rgba(1, 8, 16, 0.45))`,
             }}
@@ -280,10 +280,11 @@ function ScubaDiver({
             <Image
               src="/images/scuba-diver.png"
               alt="Human scuba diver gliding underwater"
-              fill
+              width={640}
+              height={304}
               preload
               sizes="(max-width: 640px) 150px, (max-width: 1024px) 205px, 255px"
-              className="object-contain select-none"
+              className="h-auto w-full object-contain select-none"
             />
           </div>
         </motion.div>
