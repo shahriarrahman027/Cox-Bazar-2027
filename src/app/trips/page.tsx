@@ -17,7 +17,7 @@ import { PageHeader } from "@/components/layout/PageHeader";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { getDestinationConfig } from "@/data/destinations";
 import { useLocale } from "@/hooks/useLocale";
-import { useTrips } from "@/hooks/useTrips";
+import { useTrips, withTripQuery } from "@/hooks/useTrips";
 import {
   cn,
   formatBdt,
@@ -125,7 +125,7 @@ export default function TripsPage() {
                     type="button"
                     onClick={() => {
                       selectTrip(trip.id);
-                      router.push("/dashboard");
+                      router.push(withTripQuery("/dashboard", trip.id));
                     }}
                     className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#0B3C5D] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#0e4e78] dark:bg-[#0D9488]"
                   >

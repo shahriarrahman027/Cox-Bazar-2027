@@ -24,7 +24,7 @@ import { StatusBadge } from "@/components/ui/StatusBadge";
 import { getDestinationConfig } from "@/data/destinations";
 import { useChecklist } from "@/hooks/useChecklist";
 import { useLocale } from "@/hooks/useLocale";
-import { useTrips } from "@/hooks/useTrips";
+import { useTrips, withTripQuery } from "@/hooks/useTrips";
 import {
   generateTripChecklist,
   generateTripItinerary,
@@ -135,7 +135,7 @@ export default function DashboardPage() {
                 {locale === "bn" ? "জন যাত্রী" : "Travelers"}
               </p>
               <Link
-                href="/members"
+                href={withTripQuery("/members", activeTrip.id)}
                 className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-[#0D9488] hover:underline dark:text-[#2DD4BF]"
               >
                 <span>{locale === "bn" ? "যাত্রী তালিকা পরিচালনা" : "Manage travelers"}</span>
@@ -197,7 +197,7 @@ export default function DashboardPage() {
                 {locale === "bn" ? "তৈরি করা ভ্রমণসূচি" : "Generated Itinerary"}
               </h2>
               <Link
-                href="/itinerary"
+                href={withTripQuery("/itinerary", activeTrip.id)}
                 className="inline-flex items-center gap-1 text-xs font-semibold text-[#0D9488] hover:underline dark:text-[#2DD4BF]"
               >
                 <span>{locale === "bn" ? "পূর্ণ সূচি" : "Full itinerary"}</span>
@@ -239,7 +239,7 @@ export default function DashboardPage() {
                 {locale === "bn" ? "ট্রিপ আপডেট ও সতর্কতা" : "Trip Alerts & Updates"}
               </h2>
               <Link
-                href="/notifications"
+                href={withTripQuery("/notifications", activeTrip.id)}
                 className="inline-flex items-center gap-1 text-xs font-semibold text-[#0D9488] hover:underline dark:text-[#2DD4BF]"
               >
                 <span>{locale === "bn" ? "সব দেখুন" : "View all"}</span>
@@ -281,7 +281,7 @@ export default function DashboardPage() {
               return (
                 <Link
                   key={item.href}
-                  href={item.href}
+                  href={withTripQuery(item.href, activeTrip.id)}
                   className="flex items-center justify-between rounded-xl border border-[#0B3C5D]/10 bg-white px-4 py-3.5 text-sm font-semibold text-[#081B2E] shadow-xs transition-all hover:border-[#0D9488]/40 hover:shadow-sm dark:border-white/10 dark:bg-[#0D1F31] dark:text-white"
                 >
                   <span className="flex items-center gap-2.5">

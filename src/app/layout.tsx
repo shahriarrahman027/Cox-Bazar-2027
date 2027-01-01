@@ -39,14 +39,13 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "যাত্রাপথ — ভ্রমণ পরিকল্পনা প্ল্যাটফর্ম | Jatrapoth Trip Planner",
+  title: "কক্সবাজার প্ল্যানার — ব্যক্তিগত কক্সবাজার ট্রিপ প্ল্যানার | Cox's Bazar Planner",
   description:
-    "গন্তব্য, তারিখ, যাত্রী সংখ্যা ও বাজেট দিয়ে তৈরি করুন আপনার ব্যক্তিগত ভ্রমণ ওয়ার্কস্পেস। কক্সবাজার দিয়ে শুরু।",
+    "আপনার যাত্রার তারিখ, যাত্রী সংখ্যা, বাজেট, যাতায়াত ও হোটেল ক্যাটাগরি অনুযায়ী তৈরি করুন নিজস্ব কক্সবাজার ট্রিপ ওয়ার্কস্পেস।",
   keywords: [
-    "Trip Planning Platform",
-    "Cox's Bazar",
-    "Bangladesh Travel Planner",
-    "Jatrapoth",
+    "Cox's Bazar Trip Planner",
+    "কক্সবাজার ট্রিপ প্ল্যানার",
+    "Personalized Travel Workspace",
   ],
 };
 

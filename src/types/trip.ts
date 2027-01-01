@@ -7,11 +7,11 @@ export interface LocalizedText {
 
 export type ConfirmationStatus = "confirmed" | "tentative" | "target" | "demo";
 
-export type DestinationId = "coxs-bazar" | "saint-martin" | "sylhet" | "sajek";
+export type DestinationId = "coxs-bazar";
 
-export type TransportMode = "train" | "bus" | "flight" | "private_car";
+export type TransportMode = "train" | "bus" | "flight";
 
-export type AccommodationTier = "resort" | "hotel" | "guesthouse" | "villa";
+export type HotelCategory = "budget" | "standard" | "deluxe" | "luxury";
 
 export type BudgetType = "per_person" | "total";
 
@@ -44,7 +44,7 @@ export interface TripTransportPreference {
 }
 
 export interface TripAccommodationPreference {
-  tier: AccommodationTier;
+  category: HotelCategory;
   roomsNeeded: number;
   nearBeach: boolean;
 }
@@ -97,7 +97,6 @@ export interface DestinationGalleryItem {
 
 export interface DestinationConfig {
   id: DestinationId;
-  status: "available" | "coming_soon";
   name: LocalizedText;
   region: LocalizedText;
   tagline: LocalizedText;

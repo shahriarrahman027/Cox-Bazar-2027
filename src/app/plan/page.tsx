@@ -10,8 +10,10 @@ import {
   Building2,
   Calendar,
   Check,
+  Clock,
   MapPin,
   Minus,
+  Plane,
   Plus,
   Sparkles,
   Train,
@@ -19,68 +21,67 @@ import {
   Wallet,
 } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
-import { DESTINATIONS_CATALOG } from "@/data/destinations";
 import { useLocale } from "@/hooks/useLocale";
 import { useTrips } from "@/hooks/useTrips";
 import {
-  ACCOMMODATION_TIER_LABELS,
+  HOTEL_CATEGORY_LABELS,
   TRANSPORT_MODE_LABELS,
 } from "@/lib/tripGenerator";
 import {
-  calculateDurationDays,
+  addDaysIso,
   cn,
   formatBdt,
+  formatTripDate,
   pickText,
   toLocaleDigits,
 } from "@/lib/utils";
 import type {
-  AccommodationTier,
-  DestinationId,
+  HotelCategory,
   TransportMode,
   TravelInterest,
 } from "@/types/trip";
 
-const tripSetupSchema = z
-  .object({
-    title: z.string().max(80),
-    destinationId: z.enum(["coxs-bazar"]),
-    departureCity: z.string().trim().min(2, "Departure city is required"),
-    startDate: z.string().min(1, "Start date is required"),
-    endDate: z.string().min(1, "End date is required"),
-    travelerCount: z.number().int().min(1).max(30),
-    budgetType: z.enum(["per_person", "total"]),
-    budgetAmount: z.number().min(1000, "Minimum budget is ৳1,000").max(10000000),
-    transportMode: z.enum(["train", "bus", "flight", "private_car"]),
-    transportSubOption: z.string().min(1),
-    needsReturnBooking: z.boolean(),
-    accommodationTier: z.enum(["resort", "hotel", "guesthouse", "villa"]),
-    roomsNeeded: z.number().int().min(1).max(15),
-    nearBeach: z.boolean(),
-    interests: z
-      .array(
-        z.enum(["beach", "scenic", "hills", "food", "heritage", "relaxation"])
-      )
-      .min(1, "Select at least one interest"),
-  })
-  .refine((data) => data.endDate >= data.startDate, {
-    message: "End date must be on or after start date",
-    path: ["endDate"],
-  })
-  .refine(
-    (data) => calculateDurationDays(data.startDate, data.endDate) <= 30,
-    {
-      message: "Trip duration cannot exceed 30 days",
-      path: ["endDate"],
-    }
-  );
+const tripSetupSchema = z.object({
+  title: z.string().max(80),
+  departureCity: z.string().trim().min(2, "Departure city is required"),
+  startDate: z.string().min(1, "Travel date is required"),
+  durationDays: z
+    .number()
+    .int()
+    .min(1, "Minimum duration is 1 day")
+    .max(14, "Maximum tour duration is 14 days"),
+  travelerCount: z.number().int().min(1).max(30),
+  budgetType: z.enum(["per_person", "total"]),
+  budgetAmount: z
+    .number()
+    .min(1000, "Minimum budget is ৳1,000")
+    .max(10000000),
+  transportMode: z.enum(["train", "bus", "flight"]),
+  transportSubOption: z.string().min(1),
+  needsReturnBooking: z.boolean(),
+  hotelCategory: z.enum(["budget", "standard", "deluxe", "luxury"]),
+  roomsNeeded: z.number().int().min(1).max(15),
+  nearBeach: z.boolean(),
+  interests: z
+    .array(
+      z.enum(["beach", "scenic", "hills", "food", "heritage", "relaxation"])
+    )
+    .min(1, "Select at least one interest"),
+});
 
 type TripSetupValues = z.infer<typeof tripSetupSchema>;
 
 const TRANSPORT_SUB_OPTIONS: Record<TransportMode, string[]> = {
   train: ["Snigdha (AC Chair)", "Shovon Chair", "AC Berth"],
   bus: ["AC Sleeper Coach", "Business Class AC", "Standard AC"],
-  flight: ["Economy + 20kg Baggage", "Economy Light"],
-  private_car: ["Noah / HiAce Microbus", "Private Sedan", "4x4 SUV"],
+  flight: ["Economy + 20kg Baggage", "Economy Light", "Business Class"],
+};
+
+const HOTEL_CATEGORY_HINTS: Record<HotelCategory, { bn: string; en: string }> = {
+  budget: { bn: "সাশ্রয়ী ও পরিচ্ছন্ন কক্ষ", en: "Economical & essential stay" },
+  standard: { bn: "আরামদায়ক ৩-স্টার মান", en: "Comfortable 3-star value" },
+  deluxe: { bn: "প্রশস্ত কক্ষ ও বাড়তি সুবিধা", en: "Upgraded rooms & amenities" },
+  luxury: { bn: "প্রিমিয়াম সমুদ্রমুখী রিসোর্ট", en: "Premium beachfront resort" },
 };
 
 const INTEREST_OPTIONS: {
@@ -112,17 +113,16 @@ export default function PlanTripPage() {
     resolver: zodResolver(tripSetupSchema),
     defaultValues: {
       title: "",
-      destinationId: "coxs-bazar",
       departureCity: "Dhaka",
       startDate: "2027-02-10",
-      endDate: "2027-02-13",
+      durationDays: 4,
       travelerCount: 2,
       budgetType: "per_person",
       budgetAmount: 10000,
       transportMode: "train",
       transportSubOption: "Snigdha (AC Chair)",
       needsReturnBooking: true,
-      accommodationTier: "hotel",
+      hotelCategory: "standard",
       roomsNeeded: 1,
       nearBeach: true,
       interests: ["beach", "scenic", "food"],
@@ -134,12 +134,15 @@ export default function PlanTripPage() {
   const watchedBudgetType = useWatch({ control, name: "budgetType" });
   const watchedBudgetAmount = useWatch({ control, name: "budgetAmount" }) || 0;
   const watchedStart = useWatch({ control, name: "startDate" });
-  const watchedEnd = useWatch({ control, name: "endDate" });
+  const watchedDuration = useWatch({ control, name: "durationDays" }) || 1;
   const watchedInterests = useWatch({ control, name: "interests" });
-  const watchedTier = useWatch({ control, name: "accommodationTier" });
+  const watchedCategory = useWatch({ control, name: "hotelCategory" });
   const watchedRooms = useWatch({ control, name: "roomsNeeded" });
 
-  const durationDays = calculateDurationDays(watchedStart, watchedEnd);
+  const computedEndDate = addDaysIso(
+    watchedStart,
+    Math.max(0, watchedDuration - 1)
+  );
   const computedTotal =
     watchedBudgetType === "total"
       ? watchedBudgetAmount
@@ -150,49 +153,46 @@ export default function PlanTripPage() {
       : Math.round(watchedBudgetAmount / Math.max(1, watchedTravelers));
 
   const onSubmit = (values: TripSetupValues) => {
-    const destName =
-      locale === "bn" ? "কক্সবাজার" : "Cox's Bazar";
+    const destName = locale === "bn" ? "কক্সবাজার" : "Cox's Bazar";
     const resolvedTitle =
       values.title.trim() ||
       (locale === "bn"
-        ? `${values.departureCity} থেকে ${destName} (${toLocaleDigits(values.travelerCount, "bn")} জন)`
-        : `${destName} from ${values.departureCity} (${values.travelerCount} Travelers)`);
+        ? `${values.departureCity} → ${destName} (${toLocaleDigits(values.travelerCount, "bn")} জন, ${toLocaleDigits(values.durationDays, "bn")} দিন)`
+        : `${destName} from ${values.departureCity} (${values.travelerCount} Travelers, ${values.durationDays}d)`);
 
-    createTrip({
+    const created = createTrip({
       title: resolvedTitle,
-      destinationId: values.destinationId as DestinationId,
+      destinationId: "coxs-bazar",
       departureCity: values.departureCity,
       startDate: values.startDate,
-      endDate: values.endDate,
+      durationDays: values.durationDays,
       travelerCount: values.travelerCount,
       budgetType: values.budgetType,
       budgetAmount: values.budgetAmount,
       transportMode: values.transportMode,
       transportSubOption: values.transportSubOption,
       needsReturnBooking: values.needsReturnBooking,
-      accommodationTier: values.accommodationTier,
+      hotelCategory: values.hotelCategory,
       roomsNeeded: values.roomsNeeded,
       nearBeach: values.nearBeach,
       interests: values.interests,
     });
 
-    router.push("/dashboard");
+    router.push(`/dashboard?trip=${encodeURIComponent(created.id)}`);
   };
 
   return (
     <>
       <PageHeader
-        eyebrow={locale === "bn" ? "নতুন যাত্রা তৈরি করুন" : "Trip Setup Wizard"}
+        eyebrow={locale === "bn" ? "নতুন কক্সবাজার ট্রিপ" : "Cox's Bazar Trip Setup"}
         title={messages.nav.plan}
         description={
           locale === "bn"
-            ? "আপনার গন্তব্য, তারিখ, ভ্রমণসঙ্গী, বাজেট ও পছন্দ দিন—আমরা সাথে সাথেই আপনার জন্য একটি ব্যক্তিগত ট্রিপ ওয়ার্কস্পেস তৈরি করে দেব।"
-            : "Enter your destination, dates, group size, budget, and preferences to generate a personalized multi-module trip workspace."
+            ? "যাত্রার তারিখ, ভ্রমণকাল, যাত্রী সংখ্যা, ট্রেন/বাস/বিমান, বাজেট এবং হোটেল ক্যাটাগরি দিয়ে তৈরি করুন আপনার নিজের স্বাধীন কক্সবাজার ওয়ার্কস্পেস।"
+            : "Enter your travel date, tour duration, group size, train/bus/plane choice, budget, and hotel category to generate your own isolated Cox's Bazar workspace."
         }
         breadcrumbLabel={messages.nav.plan}
-        badgeLabel={
-          locale === "bn" ? "কক্সবাজার সমর্থিত" : "Cox's Bazar Supported"
-        }
+        badgeLabel={locale === "bn" ? "কক্সবাজার প্ল্যানার" : "Cox's Bazar Planner"}
         badgeVariant="target"
       />
 
@@ -202,67 +202,17 @@ export default function PlanTripPage() {
           className="grid gap-8 lg:grid-cols-12"
           noValidate
         >
-          {/* Left Form Column */}
           <div className="space-y-8 lg:col-span-8">
-            {/* 1. Destination & Route */}
+            {/* 1. Trip Name & Departure */}
             <section className="rounded-3xl border border-[#0B3C5D]/10 bg-white p-6 shadow-xs dark:border-white/10 dark:bg-[#0D1F31] sm:p-8">
               <h2 className="inline-flex items-center gap-2 text-lg font-bold text-[#081B2E] dark:text-white">
                 <MapPin className="h-5 w-5 text-[#0D9488]" />
                 {locale === "bn"
-                  ? "১. গন্তব্য ও যাত্রা শুরুর শহর"
-                  : "1. Destination & Departure"}
+                  ? "১. ট্রিপের পরিচিতি ও যাত্রা শুরু"
+                  : "1. Trip Identity & Departure"}
               </h2>
 
-              <div className="mt-5 grid gap-3 sm:grid-cols-2">
-                {DESTINATIONS_CATALOG.map((dest) => {
-                  const available = dest.status === "available";
-                  return (
-                    <div
-                      key={dest.id}
-                      onClick={() => {
-                        if (available) {
-                          setValue("destinationId", "coxs-bazar", {
-                            shouldValidate: true,
-                          });
-                        }
-                      }}
-                      className={cn(
-                        "rounded-2xl border p-4 transition-all",
-                        available
-                          ? "cursor-pointer border-[#0D9488] bg-[#EDF5F9] ring-2 ring-[#0D9488]/25 dark:border-[#2DD4BF] dark:bg-[#0A1D2F]"
-                          : "cursor-not-allowed border-[#0B3C5D]/10 bg-[#FAF8F4]/70 opacity-65 dark:border-white/10 dark:bg-[#07131F]"
-                      )}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-sm font-bold text-[#081B2E] dark:text-white">
-                          {pickText(dest.name, locale)}
-                        </span>
-                        <span
-                          className={cn(
-                            "rounded-full px-2.5 py-0.5 text-[10px] font-bold",
-                            available
-                              ? "bg-[#0D9488] text-white"
-                              : "bg-slate-200 text-slate-600 dark:bg-white/10 dark:text-slate-300"
-                          )}
-                        >
-                          {available
-                            ? locale === "bn"
-                              ? "নির্বাচিত"
-                              : "Selected"
-                            : locale === "bn"
-                              ? "শীঘ্রই আসছে"
-                              : "Coming Soon"}
-                        </span>
-                      </div>
-                      <p className="mt-1 text-xs text-[#43566B] dark:text-[#9BB0C5]">
-                        {pickText(dest.region, locale)}
-                      </p>
-                    </div>
-                  );
-                })}
-              </div>
-
-              <div className="mt-6 grid gap-5 sm:grid-cols-2">
+              <div className="mt-5 grid gap-5 sm:grid-cols-2">
                 <div>
                   <label
                     htmlFor="trip-title"
@@ -270,7 +220,7 @@ export default function PlanTripPage() {
                   >
                     {locale === "bn"
                       ? "ট্রিপের নাম (ঐচ্ছিক)"
-                      : "Trip Title (Optional)"}
+                      : "Trip Name (Optional)"}
                   </label>
                   <input
                     id="trip-title"
@@ -278,8 +228,8 @@ export default function PlanTripPage() {
                     {...register("title")}
                     placeholder={
                       locale === "bn"
-                        ? "যেমন: শীতকালীন কক্সবাজার ট্যুর"
-                        : "e.g., Winter Cox's Bazar Escape"
+                        ? "যেমন: আমাদের কক্সবাজার সফর"
+                        : "e.g., Friends Cox's Bazar Escape"
                     }
                     className="mt-2 w-full rounded-xl border border-[#0B3C5D]/15 bg-[#FAF8F4] px-3.5 py-2.5 text-sm text-[#081B2E] focus:border-[#0D9488] focus:outline-none dark:border-white/15 dark:bg-[#07131F] dark:text-white"
                   />
@@ -323,13 +273,13 @@ export default function PlanTripPage() {
               </div>
             </section>
 
-            {/* 2. Dates & Travelers */}
+            {/* 2. Travel Date, Tour Duration & Travelers */}
             <section className="rounded-3xl border border-[#0B3C5D]/10 bg-white p-6 shadow-xs dark:border-white/10 dark:bg-[#0D1F31] sm:p-8">
               <h2 className="inline-flex items-center gap-2 text-lg font-bold text-[#081B2E] dark:text-white">
                 <Calendar className="h-5 w-5 text-[#E06D3B]" />
                 {locale === "bn"
-                  ? "২. ভ্রমণের তারিখ ও যাত্রী সংখ্যা"
-                  : "2. Dates & Travelers"}
+                  ? "২. ভ্রমণের তারিখ, সময়কাল ও যাত্রী সংখ্যা"
+                  : "2. Travel Date, Tour Duration & Travelers"}
               </h2>
 
               <div className="mt-5 grid gap-5 sm:grid-cols-3">
@@ -338,7 +288,7 @@ export default function PlanTripPage() {
                     htmlFor="start-date"
                     className="block text-xs font-semibold text-[#081B2E] dark:text-white"
                   >
-                    {locale === "bn" ? "শুরুর তারিখ *" : "Start Date *"}
+                    {locale === "bn" ? "যাত্রার তারিখ *" : "Travel Date *"}
                   </label>
                   <input
                     id="start-date"
@@ -346,31 +296,68 @@ export default function PlanTripPage() {
                     {...register("startDate")}
                     className="mt-2 w-full rounded-xl border border-[#0B3C5D]/15 bg-[#FAF8F4] px-3.5 py-2.5 text-sm text-[#081B2E] focus:border-[#0D9488] focus:outline-none dark:border-white/15 dark:bg-[#07131F] dark:text-white"
                   />
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="end-date"
-                    className="block text-xs font-semibold text-[#081B2E] dark:text-white"
-                  >
-                    {locale === "bn" ? "ফেরার তারিখ *" : "End Date *"}
-                  </label>
-                  <input
-                    id="end-date"
-                    type="date"
-                    {...register("endDate")}
-                    className="mt-2 w-full rounded-xl border border-[#0B3C5D]/15 bg-[#FAF8F4] px-3.5 py-2.5 text-sm text-[#081B2E] focus:border-[#0D9488] focus:outline-none dark:border-white/15 dark:bg-[#07131F] dark:text-white"
-                  />
-                  {errors.endDate && (
+                  {errors.startDate && (
                     <p className="mt-1 text-xs text-red-600 dark:text-red-400">
-                      {errors.endDate.message}
+                      {errors.startDate.message}
                     </p>
                   )}
                 </div>
 
                 <div>
                   <label className="block text-xs font-semibold text-[#081B2E] dark:text-white">
-                    {locale === "bn" ? "ভ্রমণসঙ্গী সংখ্যা *" : "Travelers *"}
+                    {locale === "bn" ? "সফরকাল (দিন) *" : "Tour Duration (Days) *"}
+                  </label>
+                  <div className="mt-2 flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setValue(
+                          "durationDays",
+                          Math.max(1, watchedDuration - 1),
+                          { shouldValidate: true }
+                        )
+                      }
+                      aria-label="Decrease tour duration"
+                      className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border border-[#0B3C5D]/15 bg-[#FAF8F4] text-[#081B2E] dark:border-white/15 dark:bg-[#07131F] dark:text-white"
+                    >
+                      <Minus className="h-4 w-4" />
+                    </button>
+                    <input
+                      type="number"
+                      min={1}
+                      max={14}
+                      {...register("durationDays", { valueAsNumber: true })}
+                      className="font-mono-tabular h-10 w-full rounded-xl border border-[#0B3C5D]/15 bg-[#FAF8F4] text-center text-sm font-bold text-[#081B2E] dark:border-white/15 dark:bg-[#07131F] dark:text-white"
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setValue(
+                          "durationDays",
+                          Math.min(14, watchedDuration + 1),
+                          { shouldValidate: true }
+                        )
+                      }
+                      aria-label="Increase tour duration"
+                      className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border border-[#0B3C5D]/15 bg-[#FAF8F4] text-[#081B2E] dark:border-white/15 dark:bg-[#07131F] dark:text-white"
+                    >
+                      <Plus className="h-4 w-4" />
+                    </button>
+                  </div>
+                  <p className="mt-1.5 text-[11px] text-[#43566B] dark:text-[#9BB0C5]">
+                    {locale === "bn" ? "ফেরা:" : "Ends:"}{" "}
+                    {formatTripDate(computedEndDate, locale)}
+                  </p>
+                  {errors.durationDays && (
+                    <p className="mt-1 text-xs text-red-600 dark:text-red-400">
+                      {errors.durationDays.message}
+                    </p>
+                  )}
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-[#081B2E] dark:text-white">
+                    {locale === "bn" ? "ভ্রমণসঙ্গী সংখ্যা *" : "Number of Travelers *"}
                   </label>
                   <div className="mt-2 flex items-center gap-2">
                     <button
@@ -413,7 +400,7 @@ export default function PlanTripPage() {
             <section className="rounded-3xl border border-[#0B3C5D]/10 bg-white p-6 shadow-xs dark:border-white/10 dark:bg-[#0D1F31] sm:p-8">
               <h2 className="inline-flex items-center gap-2 text-lg font-bold text-[#081B2E] dark:text-white">
                 <Wallet className="h-5 w-5 text-[#0D9488]" />
-                {locale === "bn" ? "৩. বাজেট পরিকল্পনা" : "3. Budget Target"}
+                {locale === "bn" ? "৩. বাজেট (জনপ্রতি বা মোট)" : "3. Budget (Per Person or Total)"}
               </h2>
 
               <div className="mt-5 grid gap-5 sm:grid-cols-2">
@@ -424,11 +411,7 @@ export default function PlanTripPage() {
                   <div className="mt-2 grid grid-cols-2 gap-2">
                     {(
                       [
-                        {
-                          key: "per_person",
-                          bn: "জনপ্রতি",
-                          en: "Per Person",
-                        },
+                        { key: "per_person", bn: "জনপ্রতি", en: "Per Person" },
                         { key: "total", bn: "মোট বাজেট", en: "Total Trip" },
                       ] as const
                     ).map((opt) => (
@@ -460,7 +443,7 @@ export default function PlanTripPage() {
                   >
                     {locale === "bn"
                       ? "পরিমাণ (টাকা ৳) *"
-                      : "Amount (BDT ৳) *"}
+                      : "Budget Amount (BDT ৳) *"}
                   </label>
                   <input
                     id="budget-amount"
@@ -479,22 +462,22 @@ export default function PlanTripPage() {
               </div>
             </section>
 
-            {/* 4. Transportation & Conditional Fields */}
+            {/* 4. Transportation (Train / Bus / Plane) & Hotel Category */}
             <section className="rounded-3xl border border-[#0B3C5D]/10 bg-white p-6 shadow-xs dark:border-white/10 dark:bg-[#0D1F31] sm:p-8">
               <h2 className="inline-flex items-center gap-2 text-lg font-bold text-[#081B2E] dark:text-white">
                 <Train className="h-5 w-5 text-[#0B3C5D] dark:text-[#38BDF8]" />
                 {locale === "bn"
-                  ? "৪. যাতায়াত ও আবাসন পছন্দ"
-                  : "4. Transport & Accommodation Preferences"}
+                  ? "৪. যাতায়াত (ট্রেন/বাস/বিমান) ও হোটেল ক্যাটাগরি"
+                  : "4. Transportation (Train/Bus/Plane) & Hotel Category"}
               </h2>
 
               <div className="mt-5">
                 <span className="block text-xs font-semibold text-[#081B2E] dark:text-white">
                   {locale === "bn"
-                    ? "পছন্দের যাতায়াত মাধ্যম"
-                    : "Preferred Transportation"}
+                    ? "যাতায়াতের মাধ্যম নির্বাচন করুন"
+                    : "Select Transportation"}
                 </span>
-                <div className="mt-2 grid gap-2.5 sm:grid-cols-4">
+                <div className="mt-2 grid gap-2.5 sm:grid-cols-3">
                   {(
                     Object.keys(TRANSPORT_MODE_LABELS) as TransportMode[]
                   ).map((mode) => (
@@ -509,20 +492,24 @@ export default function PlanTripPage() {
                         );
                       }}
                       className={cn(
-                        "cursor-pointer rounded-xl border px-3 py-2.5 text-xs font-semibold transition-all",
+                        "inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl border px-4 py-3 text-xs font-bold transition-all",
                         watchedMode === mode
                           ? "border-[#0D9488] bg-[#0D9488] text-white"
                           : "border-[#0B3C5D]/15 bg-[#FAF8F4] text-[#43566B] dark:border-white/15 dark:bg-[#07131F] dark:text-[#B1C2D4]"
                       )}
                     >
-                      {pickText(TRANSPORT_MODE_LABELS[mode], locale)}
+                      {mode === "flight" ? (
+                        <Plane className="h-4 w-4" />
+                      ) : (
+                        <Train className="h-4 w-4" />
+                      )}
+                      <span>{pickText(TRANSPORT_MODE_LABELS[mode], locale)}</span>
                     </button>
                   ))}
                 </div>
               </div>
 
-              {/* Conditional Sub-option based on selected Transport Mode */}
-              <div className="mt-5 grid gap-5 rounded-2xl border border-[#0B3C5D]/10 bg-[#FAF8F4] p-4 dark:border-white/10 dark:bg-[#07131F] sm:grid-cols-2">
+              <div className="mt-4 grid gap-5 rounded-2xl border border-[#0B3C5D]/10 bg-[#FAF8F4] p-4 dark:border-white/10 dark:bg-[#07131F] sm:grid-cols-2">
                 <div>
                   <label
                     htmlFor="transport-sub"
@@ -530,7 +517,7 @@ export default function PlanTripPage() {
                   >
                     {locale === "bn"
                       ? `${TRANSPORT_MODE_LABELS[watchedMode].bn} শ্রেণি / ধরন`
-                      : `${TRANSPORT_MODE_LABELS[watchedMode].en} Option`}
+                      : `${TRANSPORT_MODE_LABELS[watchedMode].en} Class / Option`}
                   </label>
                   <select
                     id="transport-sub"
@@ -554,38 +541,50 @@ export default function PlanTripPage() {
                     />
                     <span>
                       {locale === "bn"
-                        ? "ফিরতি যাত্রার টিকিট পরিকল্পনা যুক্ত রাখুন"
-                        : "Include coordinated return booking"}
+                        ? "ফিরতি যাত্রার পরিকল্পনা যুক্ত রাখুন"
+                        : "Include return journey planning"}
                     </span>
                   </label>
                 </div>
               </div>
 
-              {/* Accommodation Tier + Conditional Room Count */}
+              {/* Preferred Hotel Category */}
               <div className="mt-6">
                 <span className="block text-xs font-semibold text-[#081B2E] dark:text-white">
-                  {locale === "bn" ? "থাকার ধরন" : "Accommodation Preference"}
+                  {locale === "bn"
+                    ? "পছন্দের হোটেল ক্যাটাগরি"
+                    : "Preferred Hotel Category"}
                 </span>
-                <div className="mt-2 grid gap-2.5 sm:grid-cols-4">
+                <div className="mt-2 grid gap-2.5 sm:grid-cols-2">
                   {(
-                    Object.keys(ACCOMMODATION_TIER_LABELS) as AccommodationTier[]
-                  ).map((tier) => (
+                    Object.keys(HOTEL_CATEGORY_LABELS) as HotelCategory[]
+                  ).map((cat) => (
                     <button
-                      key={tier}
+                      key={cat}
                       type="button"
                       onClick={() =>
-                        setValue("accommodationTier", tier, {
-                          shouldValidate: true,
-                        })
+                        setValue("hotelCategory", cat, { shouldValidate: true })
                       }
                       className={cn(
-                        "cursor-pointer rounded-xl border px-3 py-2.5 text-xs font-semibold transition-all",
-                        watchedTier === tier
+                        "cursor-pointer rounded-xl border p-3.5 text-left transition-all",
+                        watchedCategory === cat
                           ? "border-[#0B3C5D] bg-[#0B3C5D] text-white dark:border-[#0D9488] dark:bg-[#0D9488]"
-                          : "border-[#0B3C5D]/15 bg-[#FAF8F4] text-[#43566B] dark:border-white/15 dark:bg-[#07131F] dark:text-[#B1C2D4]"
+                          : "border-[#0B3C5D]/15 bg-[#FAF8F4] text-[#081B2E] dark:border-white/15 dark:bg-[#07131F] dark:text-white"
                       )}
                     >
-                      {pickText(ACCOMMODATION_TIER_LABELS[tier], locale)}
+                      <p className="text-xs font-bold">
+                        {pickText(HOTEL_CATEGORY_LABELS[cat], locale)}
+                      </p>
+                      <p
+                        className={cn(
+                          "mt-0.5 text-[11px]",
+                          watchedCategory === cat
+                            ? "text-white/80"
+                            : "text-[#43566B] dark:text-[#9BB0C5]"
+                        )}
+                      >
+                        {pickText(HOTEL_CATEGORY_HINTS[cat], locale)}
+                      </p>
                     </button>
                   ))}
                 </div>
@@ -619,7 +618,7 @@ export default function PlanTripPage() {
                     <span>
                       {locale === "bn"
                         ? "সৈকত থেকে হাঁটা দূরত্বে অগ্রাধিকার"
-                        : "Prefer walking distance to shoreline"}
+                        : "Prefer walking distance to beach"}
                     </span>
                   </label>
                 </div>
@@ -630,7 +629,7 @@ export default function PlanTripPage() {
             <section className="rounded-3xl border border-[#0B3C5D]/10 bg-white p-6 shadow-xs dark:border-white/10 dark:bg-[#0D1F31] sm:p-8">
               <h2 className="inline-flex items-center gap-2 text-lg font-bold text-[#081B2E] dark:text-white">
                 <Sparkles className="h-5 w-5 text-[#E06D3B]" />
-                {locale === "bn" ? "৫. ভ্রমণের আগ্রহসমূহ *" : "5. Travel Interests *"}
+                {locale === "bn" ? "৫. ভ্রমণের আগ্রহ *" : "5. Trip Interests *"}
               </h2>
 
               <Controller
@@ -673,11 +672,11 @@ export default function PlanTripPage() {
             </section>
           </div>
 
-          {/* Right Live Preview & Submit Column */}
+          {/* Right Live Preview & Submit */}
           <div className="lg:col-span-4">
             <div className="sticky top-28 rounded-3xl bg-[#081B2E] p-7 text-white shadow-xl dark:border dark:border-white/10 dark:bg-[#0D1F31]">
               <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#5EEAD4]">
-                {locale === "bn" ? "লাইভ ট্রিপ প্রিভিউ" : "Live Trip Preview"}
+                {locale === "bn" ? "ট্রিপ প্রিভিউ" : "Trip Summary Preview"}
               </p>
               <h3 className="mt-2 text-xl font-bold text-white">
                 {locale === "bn" ? "কক্সবাজার ওয়ার্কস্পেস" : "Cox's Bazar Workspace"}
@@ -686,11 +685,11 @@ export default function PlanTripPage() {
               <dl className="mt-6 space-y-4 border-y border-white/12 py-5 text-sm">
                 <div className="flex items-center justify-between">
                   <dt className="flex items-center gap-2 text-[#A6B8CA]">
-                    <Calendar className="h-4 w-4 text-[#5EEAD4]" />
-                    {locale === "bn" ? "সময়কাল" : "Duration"}
+                    <Clock className="h-4 w-4 text-[#5EEAD4]" />
+                    {locale === "bn" ? "সফরকাল" : "Duration"}
                   </dt>
                   <dd className="font-bold">
-                    {toLocaleDigits(durationDays, locale)}{" "}
+                    {toLocaleDigits(watchedDuration, locale)}{" "}
                     {locale === "bn" ? "দিন" : "Days"}
                   </dd>
                 </div>
@@ -711,10 +710,10 @@ export default function PlanTripPage() {
                 <div className="flex items-center justify-between">
                   <dt className="flex items-center gap-2 text-[#A6B8CA]">
                     <Building2 className="h-4 w-4 text-[#5EEAD4]" />
-                    {locale === "bn" ? "আবাসন" : "Stay"}
+                    {locale === "bn" ? "হোটেল" : "Hotel"}
                   </dt>
-                  <dd className="font-semibold">
-                    {pickText(ACCOMMODATION_TIER_LABELS[watchedTier], locale)}
+                  <dd className="text-right text-xs font-semibold">
+                    {pickText(HOTEL_CATEGORY_LABELS[watchedCategory], locale)}
                   </dd>
                 </div>
 
@@ -740,8 +739,8 @@ export default function PlanTripPage() {
 
               <p className="mt-4 text-xs text-[#A6B8CA]">
                 {locale === "bn"
-                  ? `নির্বাচিত আগ্রহ: ${toLocaleDigits(watchedInterests.length, "bn")}টি`
-                  : `Selected interests: ${watchedInterests.length}`}
+                  ? `আগ্রহ: ${toLocaleDigits(watchedInterests.length, "bn")}টি • সম্পূর্ণ স্বাধীন ওয়ার্কস্পেস`
+                  : `${watchedInterests.length} interest(s) • Isolated workspace`}
               </p>
 
               <button
@@ -751,8 +750,8 @@ export default function PlanTripPage() {
               >
                 <span>
                   {locale === "bn"
-                    ? "ওয়ার্কস্পেস তৈরি করুন"
-                    : "Generate Trip Workspace"}
+                    ? "আমার ওয়ার্কস্পেস তৈরি করুন"
+                    : "Create My Trip Workspace"}
                 </span>
                 <ArrowRight className="h-4 w-4" />
               </button>

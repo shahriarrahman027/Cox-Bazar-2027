@@ -2,16 +2,24 @@
 
 import React from "react";
 import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
 import { Calendar, Plus, Users, Wallet } from "lucide-react";
 import { getDestinationConfig } from "@/data/destinations";
 import { useLocale } from "@/hooks/useLocale";
-import { useTrips } from "@/hooks/useTrips";
+import { useTrips, withTripQuery } from "@/hooks/useTrips";
 import { formatBdt, formatTripDate, pickText, toLocaleDigits } from "@/lib/utils";
 
 export function WorkspaceTripBar() {
+  const router = useRouter();
+  const pathname = usePathname();
   const { locale } = useLocale();
   const { trips, activeTrip, selectTrip } = useTrips();
   const dest = getDestinationConfig(activeTrip.destinationId);
+
+  const handleSwitch = (nextTripId: string) => {
+    selectTrip(nextTripId);
+    router.push(withTripQuery(pathname, nextTripId));
+  };
 
   return (
     <div className="border-b border-[#0B3C5D]/10 bg-white/80 backdrop-blur-sm dark:border-white/10 dark:bg-[#0B1C2D]/90">
@@ -52,7 +60,7 @@ export function WorkspaceTripBar() {
             <select
               aria-label={locale === "bn" ? "ট্রিপ পরিবর্তন করুন" : "Switch active trip"}
               value={activeTrip.id}
-              onChange={(e) => selectTrip(e.target.value)}
+              onChange={(e) => handleSwitch(e.target.value)}
               className="rounded-full border border-[#0B3C5D]/15 bg-[#FAF8F4] px-3 py-1.5 text-xs font-semibold text-[#081B2E] focus:border-[#0D9488] focus:outline-none dark:border-white/15 dark:bg-[#07131F] dark:text-white"
             >
               {trips.map((t) => (

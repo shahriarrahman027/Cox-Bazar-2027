@@ -1,12 +1,12 @@
 import { getDestinationConfig } from "@/data/destinations";
 import { addDaysIso, formatTripDate, toLocaleDigits } from "@/lib/utils";
 import type {
-  AccommodationTier,
   DestinationConfig,
   GeneratedBudgetCategory,
   GeneratedChecklistItem,
   GeneratedItineraryDay,
   GeneratedNotification,
+  HotelCategory,
   LocalizedText,
   TicketAlertRule,
   TransportMode,
@@ -15,17 +15,16 @@ import type {
 } from "@/types/trip";
 
 export const TRANSPORT_MODE_LABELS: Record<TransportMode, LocalizedText> = {
-  train: { bn: "আন্তঃনগর ট্রেন", en: "Intercity Train" },
-  bus: { bn: "এসি বাস / কোচ", en: "AC Bus / Coach" },
-  flight: { bn: "অভ্যন্তরীণ ফ্লাইট", en: "Domestic Flight" },
-  private_car: { bn: "ব্যক্তিগত গাড়ি / মাইক্রোবাস", en: "Private Car / Microbus" },
+  train: { bn: "ট্রেন", en: "Train" },
+  bus: { bn: "বাস", en: "Bus" },
+  flight: { bn: "বিমান", en: "Plane" },
 };
 
-export const ACCOMMODATION_TIER_LABELS: Record<AccommodationTier, LocalizedText> = {
-  resort: { bn: "বিচফ্রন্ট রিসোর্ট", en: "Beachfront Resort" },
-  hotel: { bn: "ফ্যামিলি ও গ্রুপ হোটেল", en: "Group / Family Hotel" },
-  guesthouse: { bn: "বাজেট গেস্টহাউস", en: "Budget Guesthouse" },
-  villa: { bn: "বুটিক কটেজ / ভিলা", en: "Boutique Cottage / Villa" },
+export const HOTEL_CATEGORY_LABELS: Record<HotelCategory, LocalizedText> = {
+  budget: { bn: "বাজেট হোটেল / গেস্টহাউস", en: "Budget Hotel / Guesthouse" },
+  standard: { bn: "স্ট্যান্ডার্ড ৩-স্টার হোটেল", en: "Standard 3-Star Hotel" },
+  deluxe: { bn: "ডিলাক্স বুটিক হোটেল", en: "Deluxe Boutique Hotel" },
+  luxury: { bn: "লাক্সারি বিচফ্রন্ট রিসোর্ট", en: "Luxury Beachfront Resort" },
 };
 
 export function generateTravelersForTrip(
@@ -74,6 +73,7 @@ export function generateTripItinerary(
 ): GeneratedItineraryDay[] {
   const daysCount = Math.max(1, Math.min(14, trip.durationDays));
   const modeLabel = TRANSPORT_MODE_LABELS[trip.transportPreference.mode];
+  const hotelLabel = HOTEL_CATEGORY_LABELS[trip.accommodationPreference.category];
   const preferredPool = destination.recommendedStopsPool.filter((stop) =>
     trip.interests.includes(stop.interest)
   );
@@ -94,7 +94,64 @@ export function generateTripItinerary(
       en: formatTripDate(dateIso, "en"),
     };
 
-    if (i === 0) {
+    if (daysCount === 1) {
+      const topStop = pool[0];
+      days.push({
+        dayNumber: 1,
+        dayLabel,
+        dateLabel,
+        title: {
+          bn: `${trip.departureCity} থেকে ${destination.name.bn} একদিনের সফর`,
+          en: `1-Day ${destination.name.en} Trip from ${trip.departureCity}`,
+        },
+        summary: {
+          bn: `${modeLabel.bn} (${trip.transportPreference.subOption}) যোগে ${toLocaleDigits(trip.travelerCount, "bn")} জনের একদিনের ভ্রমণ।`,
+          en: `Single-day ${modeLabel.en} (${trip.transportPreference.subOption}) trip for ${trip.travelerCount} traveler(s).`,
+        },
+        status: "tentative",
+        slots: [
+          {
+            id: "d1-transit",
+            timeRange: { bn: "সকাল (সম্ভাব্য)", en: "Morning (Tentative)" },
+            title: {
+              bn: `${trip.departureCity} থেকে ${destination.name.bn} আগমন`,
+              en: `Arrive from ${trip.departureCity} via ${modeLabel.en}`,
+            },
+            location: { bn: trip.departureCity, en: trip.departureCity },
+            type: "transit",
+            notes: {
+              bn: `${toLocaleDigits(trip.travelerCount, "bn")} জন যাত্রীর যাতায়াত।`,
+              en: `Transit for ${trip.travelerCount} traveler(s).`,
+            },
+            status: "tentative",
+          },
+          {
+            id: "d1-explore",
+            timeRange: { bn: "দুপুর – বিকাল", en: "Afternoon" },
+            title: topStop.title,
+            location: topStop.location,
+            type: topStop.type,
+            notes: topStop.notes,
+            status: "tentative",
+          },
+          {
+            id: "d1-return",
+            timeRange: { bn: "সন্ধ্যা / রাত (সম্ভাব্য)", en: "Evening (Tentative)" },
+            title: {
+              bn: `${trip.departureCity} অভিমুখে প্রত্যাবর্তন`,
+              en: `Return to ${trip.departureCity}`,
+            },
+            location: destination.name,
+            type: "transit",
+            notes: {
+              bn: "সন্ধ্যার সূর্যাস্তের পর ফেরার প্রস্তুতি।",
+              en: "Depart back after sunset.",
+            },
+            status: "tentative",
+          },
+        ],
+      });
+    } else if (i === 0) {
       const firstHighlight = pool[0];
       days.push({
         dayNumber: dayNum,
@@ -106,7 +163,7 @@ export function generateTripItinerary(
         },
         summary: {
           bn: `${modeLabel.bn} (${trip.transportPreference.subOption}) যোগে ${toLocaleDigits(trip.travelerCount, "bn")} জনের যাত্রা শুরু, চেক-ইন এবং প্রথম সন্ধ্যার উপকূল ভ্রমণ।`,
-          en: `Travel via ${modeLabel.en} (${trip.transportPreference.subOption}) for ${trip.travelerCount} travelers, check-in, and first coastal evening.`,
+          en: `Travel via ${modeLabel.en} (${trip.transportPreference.subOption}) for ${trip.travelerCount} traveler(s), check-in, and first coastal evening.`,
         },
         status: "tentative",
         slots: [
@@ -121,7 +178,7 @@ export function generateTripItinerary(
             type: "transit",
             notes: {
               bn: `${toLocaleDigits(trip.travelerCount, "bn")} জন যাত্রীর জন্য ${modeLabel.bn} পরিকল্পনা।`,
-              en: `${modeLabel.en} corridor planned for ${trip.travelerCount} travelers.`,
+              en: `${modeLabel.en} corridor planned for ${trip.travelerCount} traveler(s).`,
             },
             status: "tentative",
           },
@@ -129,14 +186,14 @@ export function generateTripItinerary(
             id: `d${dayNum}-checkin`,
             timeRange: { bn: "দুপুর ১২:৩০ – বিকাল ০৩:৩০", en: "12:30 PM – 3:30 PM" },
             title: {
-              bn: "হোটেল/রিসোর্ট চেক-ইন ও বিশ্রাম",
-              en: "Accommodation Check-in & Rest",
+              bn: "হোটেল চেক-ইন ও বিশ্রাম",
+              en: "Hotel Check-in & Rest",
             },
             location: destination.name,
             type: "stay",
             notes: {
-              bn: `${toLocaleDigits(trip.accommodationPreference.roomsNeeded, "bn")}টি রুম (${ACCOMMODATION_TIER_LABELS[trip.accommodationPreference.tier].bn}) এ বিশ্রাম।`,
-              en: `Settle into ${trip.accommodationPreference.roomsNeeded} room(s) (${ACCOMMODATION_TIER_LABELS[trip.accommodationPreference.tier].en}).`,
+              bn: `${toLocaleDigits(trip.accommodationPreference.roomsNeeded, "bn")}টি রুম (${hotelLabel.bn}) এ বিশ্রাম।`,
+              en: `Settle into ${trip.accommodationPreference.roomsNeeded} room(s) (${hotelLabel.en}).`,
             },
             status: "tentative",
           },
@@ -269,12 +326,13 @@ export function generateTripItinerary(
 
 export function generateTripBudget(trip: Trip): GeneratedBudgetCategory[] {
   const weights: Record<string, number> = {
-    transport: trip.transportPreference.mode === "flight" ? 40 : 28,
+    transport: trip.transportPreference.mode === "flight" ? 42 : 28,
     accommodation:
-      trip.accommodationPreference.tier === "resort" ||
-      trip.accommodationPreference.tier === "villa"
-        ? 32
-        : 26,
+      trip.accommodationPreference.category === "luxury"
+        ? 36
+        : trip.accommodationPreference.category === "deluxe"
+          ? 32
+          : 26,
     food: trip.interests.includes("food") ? 22 : 18,
     localTransport: 10,
     activities: 6,
@@ -300,7 +358,7 @@ export function generateTripBudget(trip: Trip): GeneratedBudgetCategory[] {
       label: { bn: "আন্তঃজেলা যাতায়াত", en: "Intercity Travel" },
       description: {
         bn: `${TRANSPORT_MODE_LABELS[trip.transportPreference.mode].bn} (${toLocaleDigits(trip.travelerCount, "bn")} জন)`,
-        en: `${TRANSPORT_MODE_LABELS[trip.transportPreference.mode].en} (${trip.travelerCount} travelers)`,
+        en: `${TRANSPORT_MODE_LABELS[trip.transportPreference.mode].en} (${trip.travelerCount} traveler(s))`,
       },
       estimatedAmountBdt: calc(pTransport),
       sharePercent: pTransport,
@@ -310,8 +368,8 @@ export function generateTripBudget(trip: Trip): GeneratedBudgetCategory[] {
       id: "accommodation",
       label: { bn: "আবাসন ও রুম", en: "Accommodation" },
       description: {
-        bn: `${ACCOMMODATION_TIER_LABELS[trip.accommodationPreference.tier].bn} • ${toLocaleDigits(trip.accommodationPreference.roomsNeeded, "bn")}টি রুম`,
-        en: `${ACCOMMODATION_TIER_LABELS[trip.accommodationPreference.tier].en} • ${trip.accommodationPreference.roomsNeeded} room(s)`,
+        bn: `${HOTEL_CATEGORY_LABELS[trip.accommodationPreference.category].bn} • ${toLocaleDigits(trip.accommodationPreference.roomsNeeded, "bn")}টি রুম`,
+        en: `${HOTEL_CATEGORY_LABELS[trip.accommodationPreference.category].en} • ${trip.accommodationPreference.roomsNeeded} room(s)`,
       },
       estimatedAmountBdt: calc(pAccom),
       sharePercent: pAccom,
@@ -322,7 +380,7 @@ export function generateTripBudget(trip: Trip): GeneratedBudgetCategory[] {
       label: { bn: "খাবার ও ডাইনিং", en: "Meals & Dining" },
       description: {
         bn: `${toLocaleDigits(trip.durationDays, "bn")} দিনের সকাল-দুপুর-রাতের খাবার`,
-        en: `Daily meals & coastal dining across ${trip.durationDays} days`,
+        en: `Daily meals & coastal dining across ${trip.durationDays} day(s)`,
       },
       estimatedAmountBdt: calc(pFood),
       sharePercent: pFood,
@@ -366,6 +424,7 @@ export function generateTripBudget(trip: Trip): GeneratedBudgetCategory[] {
 
 export function generateTripChecklist(trip: Trip): GeneratedChecklistItem[] {
   const modeLabel = TRANSPORT_MODE_LABELS[trip.transportPreference.mode];
+  const hotelLabel = HOTEL_CATEGORY_LABELS[trip.accommodationPreference.category];
   const items: GeneratedChecklistItem[] = [
     {
       id: "doc-id",
@@ -376,7 +435,7 @@ export function generateTripChecklist(trip: Trip): GeneratedChecklistItem[] {
       },
       note: {
         bn: `${toLocaleDigits(trip.travelerCount, "bn")} জন যাত্রীর হোটেল চেক-ইন ও যাত্রার জন্য জরুরি`,
-        en: `Required for ${trip.travelerCount} travelers at hotel check-in and transit`,
+        en: `Required for ${trip.travelerCount} traveler(s) at hotel check-in and transit`,
       },
       defaultChecked: true,
     },
@@ -397,7 +456,7 @@ export function generateTripChecklist(trip: Trip): GeneratedChecklistItem[] {
       category: "clothing",
       label: {
         bn: `${toLocaleDigits(trip.durationDays, "bn")} দিনের আরামদায়ক পোশাক ও হালকা জ্যাকেট`,
-        en: `Breathable outfits for ${trip.durationDays} days + light evening layer`,
+        en: `Breathable outfits for ${trip.durationDays} day(s) + light evening layer`,
       },
       note: {
         bn: "উপকূলীয় বাতাস ও রাতের যাত্রার জন্য আরামদায়ক পোশাক",
@@ -458,8 +517,8 @@ export function generateTripChecklist(trip: Trip): GeneratedChecklistItem[] {
       id: "task-stay",
       category: "tasks",
       label: {
-        bn: `${toLocaleDigits(trip.accommodationPreference.roomsNeeded, "bn")}টি রুম (${ACCOMMODATION_TIER_LABELS[trip.accommodationPreference.tier].bn}) নিশ্চিত করা`,
-        en: `Confirm ${trip.accommodationPreference.roomsNeeded} room(s) (${ACCOMMODATION_TIER_LABELS[trip.accommodationPreference.tier].en})`,
+        bn: `${toLocaleDigits(trip.accommodationPreference.roomsNeeded, "bn")}টি রুম (${hotelLabel.bn}) নিশ্চিত করা`,
+        en: `Confirm ${trip.accommodationPreference.roomsNeeded} room(s) (${hotelLabel.en})`,
       },
       note: {
         bn: `${formatTripDate(trip.startDate, "bn")} তারিখের আগেই বুকিং চূড়ান্ত করা`,
@@ -491,6 +550,7 @@ export function generateTripNotifications(
 ): { notifications: GeneratedNotification[]; alertRules: TicketAlertRule[] } {
   const dest = getDestinationConfig(trip.destinationId);
   const modeLabel = TRANSPORT_MODE_LABELS[trip.transportPreference.mode];
+  const hotelLabel = HOTEL_CATEGORY_LABELS[trip.accommodationPreference.category];
 
   const notifications: GeneratedNotification[] = [
     {
@@ -502,7 +562,7 @@ export function generateTripNotifications(
       },
       body: {
         bn: `${formatTripDate(trip.startDate, "bn")} – ${formatTripDate(trip.endDate, "bn")} (${toLocaleDigits(trip.travelerCount, "bn")} জন যাত্রী) জন্য ${dest.name.bn} পরিকল্পনা সাজানো হয়েছে।`,
-        en: `Personalized ${dest.name.en} workspace ready for ${trip.travelerCount} travelers from ${formatTripDate(trip.startDate, "en")} to ${formatTripDate(trip.endDate, "en")}.`,
+        en: `Personalized ${dest.name.en} workspace ready for ${trip.travelerCount} traveler(s) from ${formatTripDate(trip.startDate, "en")} to ${formatTripDate(trip.endDate, "en")}.`,
       },
       timestamp: { bn: "সিস্টেম সারসংক্ষেপ", en: "Workspace Summary" },
       defaultRead: false,
@@ -529,8 +589,8 @@ export function generateTripNotifications(
         en: `Accommodation plan aligned for ${trip.accommodationPreference.roomsNeeded} room(s)`,
       },
       body: {
-        bn: `${ACCOMMODATION_TIER_LABELS[trip.accommodationPreference.tier].bn} ধরনের থাকার ব্যবস্থার জন্য বাজেট বরাদ্দ করা হয়েছে।`,
-        en: `Estimated room allocation configured for ${ACCOMMODATION_TIER_LABELS[trip.accommodationPreference.tier].en}.`,
+        bn: `${hotelLabel.bn} ধরনের থাকার ব্যবস্থার জন্য বাজেট বরাদ্দ করা হয়েছে।`,
+        en: `Estimated room allocation configured for ${hotelLabel.en}.`,
       },
       timestamp: { bn: "আবাসন আপডেট", en: "Stay Update" },
       defaultRead: true,
@@ -543,7 +603,7 @@ export function generateTripNotifications(
       timingLabel: { bn: "বুকিং শুরুর ১ দিন আগে", en: "1 Day Before Booking Opens" },
       description: {
         bn: `${toLocaleDigits(trip.travelerCount, "bn")} জন যাত্রীর এনআইডি, নাম ও পেমেন্ট প্রস্তুতির স্মরণবার্তা।`,
-        en: `Verify IDs and passenger info for ${trip.travelerCount} travelers.`,
+        en: `Verify IDs and passenger info for ${trip.travelerCount} traveler(s).`,
       },
       channelNote: { bn: "পরিকল্পিত অ্যালার্ট", en: "Planned Alert" },
     },
@@ -570,7 +630,7 @@ export function generateTripNotifications(
       timingLabel: { bn: "ঠিক বুকিং খোলার মুহূর্তে", en: "At Exact Opening Time" },
       description: {
         bn: `${toLocaleDigits(trip.travelerCount, "bn")}টি আসন একসাথে নিশ্চিত করার চূড়ান্ত নোটিফিকেশন।`,
-        en: `Live prompt to secure ${trip.travelerCount} seats together.`,
+        en: `Live prompt to secure ${trip.travelerCount} seat(s) together.`,
       },
       channelNote: { bn: "ভবিষ্যৎ ট্রিগার", en: "Planned Trigger" },
     },

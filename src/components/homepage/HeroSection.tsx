@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import { getDestinationConfig } from "@/data/destinations";
 import { useLocale } from "@/hooks/useLocale";
-import { useTrips } from "@/hooks/useTrips";
+import { useTrips, withTripQuery } from "@/hooks/useTrips";
 import { formatBdt, formatTripDate, pickText, toLocaleDigits } from "@/lib/utils";
 
 export function HeroSection() {
@@ -29,7 +29,6 @@ export function HeroSection() {
       id="top"
       className="relative flex min-h-[88vh] items-center overflow-hidden bg-[#081B2E] pt-24 pb-16 sm:pt-28 sm:pb-20"
     >
-      {/* Background Photography */}
       <div className="absolute inset-0">
         <Image
           src="/images/hero-coxs-bazar.jpg"
@@ -49,7 +48,6 @@ export function HeroSection() {
 
       <div className="relative z-10 mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="grid items-center gap-10 lg:grid-cols-12 lg:gap-12">
-          {/* Left Editorial Column */}
           <motion.div
             initial={{ opacity: 0, y: 18 }}
             animate={{ opacity: 1, y: 0 }}
@@ -79,7 +77,6 @@ export function HeroSection() {
               {messages.hero.description}
             </p>
 
-            {/* Primary Platform CTAs */}
             <div className="mt-8 flex flex-wrap items-center gap-3.5">
               <Link
                 href="/plan"
@@ -89,7 +86,7 @@ export function HeroSection() {
                 <ArrowRight className="h-4 w-4" />
               </Link>
               <Link
-                href="/dashboard"
+                href={withTripQuery("/dashboard", activeTrip.id)}
                 className="inline-flex items-center gap-2 rounded-full border border-white/30 bg-white/10 px-6 py-3.5 text-sm font-semibold text-white backdrop-blur-sm transition-all hover:bg-white/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
               >
                 <span>{messages.hero.secondaryCta}</span>
@@ -97,7 +94,6 @@ export function HeroSection() {
             </div>
           </motion.div>
 
-          {/* Right Dynamic Active Trip Preview Card */}
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
@@ -182,7 +178,7 @@ export function HeroSection() {
                     </span>
                   </Link>
                   <Link
-                    href="/dashboard"
+                    href={withTripQuery("/dashboard", activeTrip.id)}
                     className="inline-flex items-center gap-1 text-xs font-bold text-white hover:text-[#F9AD7F]"
                   >
                     <span>

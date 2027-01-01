@@ -16,7 +16,7 @@ import { StatusBadge } from "@/components/ui/StatusBadge";
 import { getDestinationConfig } from "@/data/destinations";
 import { useLocale } from "@/hooks/useLocale";
 import { useTrips } from "@/hooks/useTrips";
-import { ACCOMMODATION_TIER_LABELS } from "@/lib/tripGenerator";
+import { HOTEL_CATEGORY_LABELS } from "@/lib/tripGenerator";
 import { formatTripDate, pickText, toLocaleDigits } from "@/lib/utils";
 
 export default function HotelPage() {
@@ -25,7 +25,7 @@ export default function HotelPage() {
   const dest = getDestinationConfig(activeTrip.destinationId);
 
   const tierLabel = pickText(
-    ACCOMMODATION_TIER_LABELS[activeTrip.accommodationPreference.tier],
+    HOTEL_CATEGORY_LABELS[activeTrip.accommodationPreference.category],
     locale
   );
   const roomsNeeded = Math.max(1, activeTrip.accommodationPreference.roomsNeeded);

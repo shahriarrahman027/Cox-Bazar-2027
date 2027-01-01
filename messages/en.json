@@ -1,18 +1,18 @@
 {
   "brand": {
-    "name": "Jatrapoth",
-    "tagline": "Reusable Trip Planning Platform",
-    "shortName": "Jatrapoth"
+    "name": "Cox's Bazar Planner",
+    "tagline": "Personalized Cox's Bazar Trip Planner",
+    "shortName": "Cox's Planner"
   },
   "nav": {
     "home": "Home",
-    "plan": "Plan Your Trip",
+    "plan": "Plan My Trip",
     "trips": "My Trips",
     "dashboard": "Workspace",
     "itinerary": "Itinerary",
     "budget": "Budget",
     "destinations": "Destinations",
-    "hotel": "Accommodation",
+    "hotel": "Hotel & Stay",
     "transportation": "Transportation",
     "gallery": "Gallery",
     "checklist": "Checklist",
@@ -41,11 +41,11 @@
     "en": "EN"
   },
   "hero": {
-    "eyebrow": "Reusable Trip Planning Platform • First Destination: Cox's Bazar",
-    "title": "Plan Any Journey with Clarity and Calm",
-    "tagline": "Enter your dates, travelers, and budget—get a personalized trip workspace.",
-    "description": "Tell us where you're starting from, how many people are traveling, your dates, budget, and interests. Jatrapoth generates an organized workspace with day-by-day itineraries, budget splits, stays, checklists, and traveler tools.",
-    "primaryCta": "Plan Your Trip",
+    "eyebrow": "Personalized Cox's Bazar Trip Planner • Train, Bus or Plane",
+    "title": "Plan Your Cox's Bazar Trip, Tailored to You",
+    "tagline": "Choose your travel date, group size, transport, duration, budget, and hotel category.",
+    "description": "Whether you are planning a solo escape, couple getaway, friends tour, or family retreat, generate a completely independent Cox's Bazar workspace with custom schedules, budgets, hotel plans, and checklists.",
+    "primaryCta": "Plan My Trip",
     "secondaryCta": "Open Active Workspace",
     "scrollHint": "See how it works"
   },
@@ -56,31 +56,31 @@
     "minutes": "Minutes",
     "seconds": "Seconds",
     "departedTitle": "Departure Day Has Arrived!",
-    "departedSubtitle": "Your planned journey is ready to begin."
+    "departedSubtitle": "Your planned Cox's Bazar journey is ready to begin."
   },
   "platformOverview": {
     "eyebrow": "How It Works",
-    "heading": "From One Setup Form to a Full Workspace",
-    "subheading": "Create independent plans for families, friend groups, or solo escapes—each with its own dates, budget, travelers, and preferences.",
+    "heading": "From Your Trip Inputs to a Dedicated Workspace",
+    "subheading": "Create independent Cox's Bazar trips with completely isolated dates, group sizes, budgets, transport, and hotel categories.",
     "steps": [
       {
-        "title": "1. Configure Your Trip",
-        "desc": "Pick your destination, departure city, dates, group size, budget target, transport, stay tier, and travel interests."
+        "title": "1. Enter Your Preferences",
+        "desc": "Select your travel date, tour duration, number of travelers, train/bus/plane mode, budget (per person or total), and hotel category."
       },
       {
         "title": "2. Generate Your Workspace",
-        "desc": "We build a tailored multi-day itinerary, category budget split, accommodation plan, and packing checklist from your inputs."
+        "desc": "Receive a personalized Cox's Bazar itinerary, dynamic budget breakdown, room allocation, checklist, and traveler roster."
       },
       {
-        "title": "3. Coordinate & Manage Trips",
-        "desc": "Customize travelers, explore attractions, switch between multiple saved trips, and track preparation locally."
+        "title": "3. Isolated Multi-Trip Scope",
+        "desc": "Each trip gets its own isolated ID and URL scope so separate trips never interfere with one another."
       }
     ]
   },
   "destinations": {
-    "eyebrow": "Supported Destinations",
-    "heading": "Starting with Cox's Bazar, Built to Expand",
-    "subheading": "Cox's Bazar is fully available today, backed by an extensible destination catalog ready for future regions.",
+    "eyebrow": "Cox's Bazar Highlights",
+    "heading": "Coastline Experiences Ready to Plan",
+    "subheading": "From Inani's coral shoreline to Marine Drive and Himchari cliffs—automatically matched to your tour duration and interests.",
     "statusTentative": "Suggested Stop",
     "bestTimeLabel": "Best Time",
     "phaseNote": "Interactive OpenStreetMap via MapLibre GL JS connects in the map integration phase."
@@ -88,33 +88,33 @@
   "itinerary": {
     "eyebrow": "Dynamic Schedule",
     "heading": "Day-by-Day Trip Itinerary",
-    "subheading": "Generated dynamically from your travel dates, preferred transport mode, and selected interests.",
+    "subheading": "Generated dynamically from your travel date, tour duration, transportation mode, and interests.",
     "statusBadge": "Draft Plan",
     "phaseNote": "Timings and stops adapt as your bookings and preferences evolve."
   },
   "budget": {
     "eyebrow": "Financial Blueprint",
     "heading": "Dynamic Budget Breakdown",
-    "subheading": "Calculated directly from your trip's traveler count, duration, and target budget preferences.",
+    "subheading": "Calculated directly from your traveler count, tour duration, hotel tier, and target budget.",
     "totalLabel": "Total Target Budget",
     "perPersonLabel": "Per Person Target",
     "disclaimer": "Note: Figures are estimated allocations derived from your trip configuration, not recorded payments.",
     "estimatedTag": "Estimated"
   },
   "gallery": {
-    "eyebrow": "Destination Visuals",
-    "heading": "Curated Destination Gallery",
-    "subheading": "Curated placeholder photography for the selected destination. Future phases will enable per-trip traveler uploads.",
+    "eyebrow": "Coastal Visuals",
+    "heading": "Cox's Bazar Gallery",
+    "subheading": "Curated coastal photography for your Cox's Bazar workspace. Future phases will enable per-trip traveler uploads.",
     "placeholderNotice": "Curated placeholder visuals • Per-trip uploads arrive in later phases"
   },
   "footer": {
-    "about": "Jatrapoth — a reusable trip planning platform for organizing itineraries, budgets, stays, and travelers, starting with Cox's Bazar.",
+    "about": "Cox's Bazar Planner — a personalized trip-planning workspace generator for any travel date, group size, budget, transport, and hotel tier.",
     "navigationTitle": "Trip Planning",
     "coordinationTitle": "Workspace Tools",
     "tripSummaryTitle": "Active Trip",
     "statusTitle": "Frontend Status",
-    "statusPhase": "Multi-Trip Frontend (Local State)",
-    "statusNotice": "Trips and checklists persist locally in your browser. No backend or Supabase database is connected yet.",
-    "copyright": "© 2027 Jatrapoth • Reusable Trip Planning Platform"
+    "statusPhase": "Personalized Workspaces (Local State)",
+    "statusNotice": "Each trip is stored independently by unique trip ID. No backend or Supabase database is connected yet.",
+    "copyright": "© 2027 Cox's Bazar Planner • Personalized Trip Planning Platform"
   }
 }

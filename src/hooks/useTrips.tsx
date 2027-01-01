@@ -1,22 +1,30 @@
 "use client";
 
-import { useCallback, useSyncExternalStore } from "react";
+import React, {
+  Suspense,
+  createContext,
+  useCallback,
+  useContext,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import { useSearchParams } from "next/navigation";
 import { STARTER_SAMPLE_TRIP } from "@/data/destinations";
 import { generateTravelersForTrip } from "@/lib/tripGenerator";
-import { calculateDurationDays } from "@/lib/utils";
+import { addDaysIso } from "@/lib/utils";
 import type {
-  AccommodationTier,
   BudgetType,
   DestinationId,
+  HotelCategory,
   TransportMode,
   TravelInterest,
   Traveler,
   Trip,
 } from "@/types/trip";
 
-const TRIPS_STORAGE_KEY = "tripcraft-trips-v1";
-const ACTIVE_TRIP_KEY = "tripcraft-active-trip-id-v1";
-const TRIPS_EVENT = "tripcraft-trips-change";
+const TRIPS_STORAGE_KEY = "coxs-bazar-planner-trips-v1";
+const ACTIVE_TRIP_KEY = "coxs-bazar-planner-active-id-v1";
+const TRIPS_EVENT = "coxs-bazar-planner-trips-change";
 
 const DEFAULT_TRIPS: Trip[] = [STARTER_SAMPLE_TRIP];
 
@@ -73,34 +81,68 @@ export interface CreateTripInput {
   destinationId: DestinationId;
   departureCity: string;
   startDate: string;
-  endDate: string;
+  durationDays: number;
   travelerCount: number;
   budgetType: BudgetType;
   budgetAmount: number;
   transportMode: TransportMode;
   transportSubOption: string;
   needsReturnBooking: boolean;
-  accommodationTier: AccommodationTier;
+  hotelCategory: HotelCategory;
   roomsNeeded: number;
   nearBeach: boolean;
   interests: TravelInterest[];
 }
 
-export function useTrips() {
+interface TripsContextValue {
+  trips: Trip[];
+  activeTrip: Trip;
+  createTrip: (input: CreateTripInput) => Trip;
+  selectTrip: (tripId: string) => void;
+  deleteTrip: (tripId: string) => void;
+  updateTraveler: (
+    tripId: string,
+    travelerId: string,
+    patch: Partial<Traveler>
+  ) => void;
+}
+
+const TripsContext = createContext<TripsContextValue | undefined>(undefined);
+
+function UrlTripSync({
+  onTripIdChange,
+}: {
+  onTripIdChange: (tripId: string | null) => void;
+}) {
+  const searchParams = useSearchParams();
+  const tripParam = searchParams.get("trip");
+
+  React.useEffect(() => {
+    onTripIdChange(tripParam);
+  }, [tripParam, onTripIdChange]);
+
+  return null;
+}
+
+export function TripsProvider({ children }: { children: React.ReactNode }) {
+  const [urlTripId, setUrlTripId] = useState<string | null>(null);
+
   const trips = useSyncExternalStore(
     subscribeTrips,
     getTripsSnapshot,
     getTripsServerSnapshot
   );
 
-  const activeTripId = useSyncExternalStore(
+  const storedActiveId = useSyncExternalStore(
     subscribeTrips,
     getActiveIdSnapshot,
     getActiveIdServerSnapshot
   );
 
+  // URL ?trip=<id> isolates each workspace tab/session from other users' trips
+  const resolvedId = urlTripId || storedActiveId;
   const activeTrip =
-    trips.find((t) => t.id === activeTripId) ?? trips[0] ?? STARTER_SAMPLE_TRIP;
+    trips.find((t) => t.id === resolvedId) ?? trips[0] ?? STARTER_SAMPLE_TRIP;
 
   const persistTrips = useCallback((nextTrips: Trip[], nextActiveId?: string) => {
     try {
@@ -119,8 +161,11 @@ export function useTrips() {
 
   const createTrip = useCallback(
     (input: CreateTripInput): Trip => {
-      const id = `trip-${Date.now()}`;
-      const durationDays = calculateDurationDays(input.startDate, input.endDate);
+      const randomSuffix = Math.random().toString(36).slice(2, 6);
+      const id = `trip-${Date.now().toString(36)}-${randomSuffix}`;
+      const durationDays = Math.max(1, Math.min(30, input.durationDays));
+      const endDate = addDaysIso(input.startDate, durationDays - 1);
+
       const totalBudgetBdt =
         input.budgetType === "total"
           ? Math.round(input.budgetAmount)
@@ -136,7 +181,7 @@ export function useTrips() {
         destinationId: input.destinationId,
         departureCity: input.departureCity.trim(),
         startDate: input.startDate,
-        endDate: input.endDate,
+        endDate,
         durationDays,
         travelerCount: input.travelerCount,
         budgetType: input.budgetType,
@@ -149,7 +194,7 @@ export function useTrips() {
           needsReturnBooking: input.needsReturnBooking,
         },
         accommodationPreference: {
-          tier: input.accommodationTier,
+          category: input.hotelCategory,
           roomsNeeded: input.roomsNeeded,
           nearBeach: input.nearBeach,
         },
@@ -164,7 +209,6 @@ export function useTrips() {
       };
 
       const current = getTripsSnapshot();
-      // Replace starter sample automatically if only starter sample existed, or keep alongside
       const withoutSample = current.filter((t) => !t.isSample);
       const nextTrips = [newTrip, ...withoutSample];
       persistTrips(nextTrips, newTrip.id);
@@ -210,12 +254,36 @@ export function useTrips() {
     [persistTrips]
   );
 
-  return {
-    trips,
-    activeTrip,
-    createTrip,
-    selectTrip,
-    deleteTrip,
-    updateTraveler,
-  };
+  return (
+    <TripsContext.Provider
+      value={{
+        trips,
+        activeTrip,
+        createTrip,
+        selectTrip,
+        deleteTrip,
+        updateTraveler,
+      }}
+    >
+      <Suspense fallback={null}>
+        <UrlTripSync onTripIdChange={setUrlTripId} />
+      </Suspense>
+      {children}
+    </TripsContext.Provider>
+  );
+}
+
+export function useTrips(): TripsContextValue {
+  const ctx = useContext(TripsContext);
+  if (!ctx) {
+    throw new Error("useTrips must be used within a TripsProvider");
+  }
+  return ctx;
+}
+
+export function withTripQuery(href: string, tripId: string): string {
+  if (href === "/" || href === "/plan" || href === "/trips") {
+    return href;
+  }
+  return `${href}?trip=${encodeURIComponent(tripId)}`;
 }

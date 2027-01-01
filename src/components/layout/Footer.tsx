@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Calendar, Compass, MapPin, Users, Wallet } from "lucide-react";
 import { getDestinationConfig } from "@/data/destinations";
 import { useLocale } from "@/hooks/useLocale";
-import { useTrips } from "@/hooks/useTrips";
+import { useTrips, withTripQuery } from "@/hooks/useTrips";
 import {
   COORDINATION_NAV_ROUTES,
   PLANNING_NAV_ROUTES,
@@ -55,7 +55,7 @@ export function Footer() {
               {planningLinks.map((item) => (
                 <li key={item.href}>
                   <Link
-                    href={item.href}
+                    href={withTripQuery(item.href, activeTrip.id)}
                     className="text-[#C4D3E2] transition-colors hover:text-white"
                   >
                     {messages.nav[item.key]}
@@ -74,7 +74,7 @@ export function Footer() {
               {coordinationLinks.map((item) => (
                 <li key={item.href}>
                   <Link
-                    href={item.href}
+                    href={withTripQuery(item.href, activeTrip.id)}
                     className="text-[#C4D3E2] transition-colors hover:text-white"
                   >
                     {messages.nav[item.key]}

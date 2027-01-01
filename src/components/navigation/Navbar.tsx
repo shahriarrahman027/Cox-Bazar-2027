@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { useTheme } from "next-themes";
 import { useLocale } from "@/hooks/useLocale";
+import { useTrips, withTripQuery } from "@/hooks/useTrips";
 import {
   COORDINATION_NAV_ROUTES,
   PLANNING_NAV_ROUTES,
@@ -34,6 +35,7 @@ export function Navbar() {
   const pathname = usePathname();
   const isHome = pathname === "/";
   const { locale, messages, setLocale } = useLocale();
+  const { activeTrip } = useTrips();
   const { theme, setTheme } = useTheme();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -157,7 +159,7 @@ export function Navbar() {
             return (
               <Link
                 key={item.href}
-                href={item.href}
+                href={withTripQuery(item.href, activeTrip.id)}
                 aria-current={active ? "page" : undefined}
                 className={cn(
                   "rounded-lg px-3 py-1.5 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0D9488]",
@@ -221,7 +223,7 @@ export function Navbar() {
                           return (
                             <Link
                               key={item.href}
-                              href={item.href}
+                              href={withTripQuery(item.href, activeTrip.id)}
                               onClick={() => setMoreOpen(false)}
                               className={cn(
                                 "block rounded-xl px-2.5 py-2 text-sm font-medium transition-colors",
@@ -247,7 +249,7 @@ export function Navbar() {
                           return (
                             <Link
                               key={item.href}
-                              href={item.href}
+                              href={withTripQuery(item.href, activeTrip.id)}
                               onClick={() => setMoreOpen(false)}
                               className={cn(
                                 "block rounded-xl px-2.5 py-2 text-sm font-medium transition-colors",
@@ -404,7 +406,7 @@ export function Navbar() {
                       return (
                         <Link
                           key={item.href}
-                          href={item.href}
+                          href={withTripQuery(item.href, activeTrip.id)}
                           onClick={() => setMobileOpen(false)}
                           className={cn(
                             "rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors",
