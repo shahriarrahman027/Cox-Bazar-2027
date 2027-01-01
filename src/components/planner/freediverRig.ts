@@ -1,38 +1,110 @@
 /**
- * Articulated human freediver skeletal rig & volumetric underwater renderer.
- * Models shoulder, elbow, hip, knee, ankle, fin flex, and torso pike/roll
- * kinematics across surface treading, 90° head-first duck-dive entry, active
- * underwater swimming, and deep descent.
+ * 2.5D Photorealistic Freediver Skeletal Rig.
+ * Loads 12 precision-segmented photographic wetsuit/skin/fin PNG sprites from a single
+ * documentary photograph so shoulder, elbow, hip, knee, ankle, waist, and neck articulations
+ * execute realistic human diving biomechanics with consistent identity across all 4 steps.
  */
 
 export interface FreediverPoseParams {
-  /** World vertical coordinate of diver hip center (0 = water surface) */
   diverWorldY: number;
-  /** Vertical velocity (+ downward dive, - upward swim) */
   diverVelY: number;
-  /** Smoothly interpolated biomechanical depth phase [0..3] */
-  depthPhase: number;
-  /** Duck-dive entry progress [0..1]: active when entering water from Step 1 -> Step 2 */
-  duckDiveT: number;
-  /** Continuous swimming stroke clock in radians */
+  depthPhase: number; // smoothly tracked [0..3]
+  duckDiveT: number; // [0..1] during Step 1 -> Step 2 duck-dive entry
   swimClock: number;
-  /** Normalized ocean depth [0..1] for spectral light & color attenuation */
-  depthNorm: number;
-  /** Screen Y of the animated water surface wave line */
+  depthNorm: number; // [0..1]
   waterlineScreenY: number;
-  /** Total height reference in CSS px (~190–245px) */
-  scalePx: number;
-  /** Center X on canvas */
-  screenX: number;
-  /** Hip center Y on canvas */
-  screenY: number;
-  /** Global simulation time (for subtle water meniscus motion) */
+  scale: number; // visual scale (~0.45 mobile .. 0.62 desktop)
+  screenX: number; // diver waist/pelvis X on screen
+  screenY: number; // diver waist/pelvis Y on screen
   simTime: number;
 }
 
-interface Vec2 {
-  x: number;
-  y: number;
+export interface FreediverPoseResult {
+  headPos: { x: number; y: number };
+  headAngle: number;
+  finNearTip: { x: number; y: number };
+  finFarTip: { x: number; y: number };
+  handNearTip: { x: number; y: number };
+  crossesSurface: boolean;
+}
+
+interface PartMeta {
+  src: string;
+  w: number;
+  h: number;
+  px: number;
+  py: number;
+  restAngle: number;
+  boneLen: number;
+}
+
+type PartKey =
+  | "head"
+  | "torso"
+  | "far-upper-arm"
+  | "far-forearm"
+  | "near-upper-arm"
+  | "near-forearm"
+  | "far-thigh"
+  | "far-shin"
+  | "far-fin"
+  | "near-thigh"
+  | "near-shin"
+  | "near-fin";
+
+// Exact pixel-measured sprite pivots & rest angles (0.6x scale from 1344x756 master)
+const PART_SPECS: Record<PartKey, PartMeta> = {
+  head: { src: "/images/diver/head.png", w: 121, h: 113, px: 24.0, py: 70.8, restAngle: -0.25196, boneLen: 62.58 },
+  torso: { src: "/images/diver/torso.png", w: 206, h: 102, px: 28.8, py: 67.2, restAngle: -0.27932, boneLen: 161.04 },
+  "far-upper-arm": { src: "/images/diver/far-upper-arm.png", w: 104, h: 82, px: 20.4, py: 25.2, restAngle: 0.52114, boneLen: 74.72 },
+  "far-forearm": { src: "/images/diver/far-forearm.png", w: 133, h: 99, px: 20.4, py: 19.2, restAngle: 0.4536, boneLen: 106.8 },
+  "near-upper-arm": { src: "/images/diver/near-upper-arm.png", w: 56, h: 114, px: 24.0, py: 24.0, restAngle: 1.41942, boneLen: 71.62 },
+  "near-forearm": { src: "/images/diver/near-forearm.png", w: 161, h: 148, px: 24.0, py: 20.4, restAngle: 0.73051, boneLen: 154.67 },
+  "far-thigh": { src: "/images/diver/far-thigh.png", w: 143, h: 41, px: 123.6, py: 20.4, restAngle: 3.14159, boneLen: 104.4 },
+  "far-shin": { src: "/images/diver/far-shin.png", w: 118, h: 85, px: 97.2, py: 63.6, restAngle: -2.7331, boneLen: 87.61 },
+  "far-fin": { src: "/images/diver/far-fin.png", w: 194, h: 79, px: 178.8, py: 30.0, restAngle: 3.01189, boneLen: 167.0 },
+  "near-thigh": { src: "/images/diver/near-thigh.png", w: 122, h: 66, px: 104.4, py: 18.0, restAngle: 2.82832, boneLen: 89.56 },
+  "near-shin": { src: "/images/diver/near-shin.png", w: 138, h: 53, px: 117.6, py: 30.0, restAngle: -3.12969, boneLen: 100.81 },
+  "near-fin": { src: "/images/diver/near-fin.png", w: 203, h: 110, px: 186.0, py: 31.2, restAngle: 2.82196, boneLen: 179.49 },
+};
+
+export interface FreediverAtlas {
+  ready: boolean;
+  images: Partial<Record<PartKey, HTMLImageElement>>;
+  bufferCanvas: HTMLCanvasElement;
+  bufferCtx: CanvasRenderingContext2D;
+}
+
+export function loadFreediverAtlas(onReady: () => void): FreediverAtlas {
+  const bufferCanvas = document.createElement("canvas");
+  bufferCanvas.width = 640;
+  bufferCanvas.height = 640;
+  const bufferCtx = bufferCanvas.getContext("2d")!;
+
+  const atlas: FreediverAtlas = {
+    ready: false,
+    images: {},
+    bufferCanvas,
+    bufferCtx,
+  };
+
+  const keys = Object.keys(PART_SPECS) as PartKey[];
+  let loadedCount = 0;
+
+  for (const key of keys) {
+    const img = new window.Image();
+    img.src = PART_SPECS[key].src;
+    img.onload = () => {
+      atlas.images[key] = img;
+      loadedCount += 1;
+      if (loadedCount === keys.length) {
+        atlas.ready = true;
+        onReady();
+      }
+    };
+  }
+
+  return atlas;
 }
 
 function clamp(v: number, min: number, max: number): number {
@@ -48,112 +120,27 @@ function smoothstep(edge0: number, edge1: number, x: number): number {
   return t * t * (3 - 2 * t);
 }
 
-function limbEnd(origin: Vec2, angleRad: number, length: number): Vec2 {
+function endPt(
+  o: { x: number; y: number },
+  angle: number,
+  len: number
+): { x: number; y: number } {
   return {
-    x: origin.x + Math.cos(angleRad) * length,
-    y: origin.y + Math.sin(angleRad) * length,
+    x: o.x + Math.cos(angle) * len,
+    y: o.y + Math.sin(angle) * len,
   };
 }
 
 /**
- * Draws a tapered, shaded anatomical wetsuit limb segment between p1 and p2
- * with subtle top-lit catchlight so limbs read volumetrically instead of flat lines.
+ * Computes articulated 12-bone kinematics and renders the photographic diver
+ * into the offscreen buffer first so water clipping, refraction & spectral tint
+ * apply uniformly across the entire human figure with zero overlapping seam darkening.
  */
-function drawAnatomicalSegment(
-  ctx: CanvasRenderingContext2D,
-  p1: Vec2,
-  p2: Vec2,
-  r1: number,
-  r2: number,
-  baseColor: string,
-  highlightColor: string,
-  shadowColor: string
-) {
-  const dx = p2.x - p1.x;
-  const dy = p2.y - p1.y;
-  const len = Math.hypot(dx, dy);
-  if (len < 0.5) return;
-
-  const angle = Math.atan2(dy, dx);
-  ctx.save();
-  ctx.translate(p1.x, p1.y);
-  ctx.rotate(angle);
-
-  // Tapered organic contour
-  ctx.beginPath();
-  ctx.moveTo(0, -r1);
-  ctx.bezierCurveTo(len * 0.35, -r1 * 1.02, len * 0.7, -r2 * 1.04, len, -r2);
-  ctx.arc(len, 0, r2, -Math.PI / 2, Math.PI / 2);
-  ctx.bezierCurveTo(len * 0.7, r2 * 1.04, len * 0.35, r1 * 1.02, 0, r1);
-  ctx.arc(0, 0, r1, Math.PI / 2, -Math.PI / 2);
-  ctx.closePath();
-
-  const maxR = Math.max(r1, r2);
-  const grad = ctx.createLinearGradient(0, -maxR, 0, maxR);
-  grad.addColorStop(0, highlightColor);
-  grad.addColorStop(0.32, baseColor);
-  grad.addColorStop(1, shadowColor);
-  ctx.fillStyle = grad;
-  ctx.fill();
-
-  ctx.restore();
-}
-
-/**
- * Draws a realistic curved, flexing long freediving fin blade attached at the ankle.
- */
-function drawDivingFin(
-  ctx: CanvasRenderingContext2D,
-  ankle: Vec2,
-  footAngle: number,
-  flexOffset: number,
-  length: number,
-  baseColor: string,
-  highlightColor: string,
-  isFar: boolean
-) {
-  const heelDir = footAngle;
-  ctx.save();
-  ctx.translate(ankle.x, ankle.y);
-  ctx.rotate(heelDir);
-  if (isFar) ctx.globalAlpha *= 0.84;
-
-  // Foot pocket
-  ctx.fillStyle = baseColor;
-  ctx.beginPath();
-  ctx.moveTo(-2, -4.5);
-  ctx.lineTo(length * 0.28, -3.5);
-  ctx.lineTo(length * 0.28, 3.8);
-  ctx.lineTo(-2, 4.5);
-  ctx.closePath();
-  ctx.fill();
-
-  // Long tapered carbon blade flexing elastically with stroke velocity
-  const tipY = flexOffset * length * 0.24;
-  ctx.beginPath();
-  ctx.moveTo(length * 0.22, -3.2);
-  ctx.quadraticCurveTo(length * 0.62, -4.8 + tipY * 0.45, length, -6.2 + tipY);
-  ctx.lineTo(length * 0.96, 5.2 + tipY);
-  ctx.quadraticCurveTo(length * 0.6, 4.2 + tipY * 0.45, length * 0.22, 3.2);
-  ctx.closePath();
-
-  const bladeGrad = ctx.createLinearGradient(length * 0.2, -5, length, 5 + tipY);
-  bladeGrad.addColorStop(0, baseColor);
-  bladeGrad.addColorStop(0.55, highlightColor);
-  bladeGrad.addColorStop(1, baseColor);
-  ctx.fillStyle = bladeGrad;
-  ctx.fill();
-  ctx.restore();
-}
-
-export function drawRiggedFreediver(
-  ctx: CanvasRenderingContext2D,
+export function drawPhotographicFreediver(
+  targetCtx: CanvasRenderingContext2D,
+  atlas: FreediverAtlas,
   params: FreediverPoseParams
-): {
-  headPos: Vec2;
-  headAngle: number;
-  waterIntersectionX: number | null;
-} {
+): FreediverPoseResult {
   const {
     diverVelY,
     depthPhase,
@@ -161,344 +148,311 @@ export function drawRiggedFreediver(
     swimClock,
     depthNorm,
     waterlineScreenY,
-    scalePx: L,
+    scale: s,
     screenX,
     screenY,
     simTime,
   } = params;
 
-  // ---- 1. Compute Biomechanical Posture Across Phases 0 -> 1 -> 2 -> 3 ----
-  // Canvas angle convention: 0 = +X (right), +PI/2 = +Y (downward), -PI/2 = -Y (upward).
-  // Torso vector points FROM hips TOWARD head; Leg vector points FROM hips TOWARD fins.
+  const defaultResult: FreediverPoseResult = {
+    headPos: { x: screenX, y: screenY - 80 * s },
+    headAngle: -1.3,
+    finNearTip: { x: screenX, y: screenY + 140 * s },
+    finFarTip: { x: screenX, y: screenY + 140 * s },
+    handNearTip: { x: screenX + 20 * s, y: screenY },
+    crossesSurface: false,
+  };
 
-  // Smooth phase weights
+  if (!atlas.ready) return defaultResult;
+
+  // ---- 1. Biomechanical Phase Weights ----
   const wSurface = 1 - smoothstep(0.05, 0.85, depthPhase);
   const wShallow = smoothstep(0.15, 0.95, depthPhase) * (1 - smoothstep(1.15, 1.95, depthPhase));
   const wSwim = smoothstep(1.15, 1.95, depthPhase) * (1 - smoothstep(2.15, 2.95, depthPhase));
   const wDeep = smoothstep(2.15, 2.95, depthPhase);
 
-  // Duck-dive curves when actively entering water from Step 1 -> Step 2 (duckDiveT in 0..1)
-  // 0.0..0.42: torso bends ~90 deg forward head-first while legs hold near horizontal/surface
-  // 0.42..0.82: legs lift cleanly up above the surface and align vertically with descending torso
-  // 0.82..1.00: streamlined vertical dive gliding into Step 2 shallow depth
   const activeDuck = clamp(duckDiveT, 0, 1);
-  const duckWeight = Math.sin(activeDuck * Math.PI); // peaks cleanly during entry
+  const duckWeight = Math.sin(activeDuck * Math.PI);
   const pikeCurve =
     activeDuck < 0.45
       ? smoothstep(0.0, 0.42, activeDuck)
-      : 1 - smoothstep(0.45, 0.85, activeDuck);
+      : 1 - smoothstep(0.45, 0.88, activeDuck);
 
-  // Upright at surface (-PI/2 = head straight UP), descending ~72 deg head-first in Step 2 (+1.22 rad),
-  // leveling to ~26 deg athletic underwater swim in Step 3 (+0.45 rad), steeper ~54 deg descent in Step 4 (+0.94 rad)
-  const ascending = diverVelY < -28;
-  const ascentStrength = clamp(-diverVelY / 280, 0, 1);
+  const ascending = diverVelY < -24;
+  const ascentStrength = clamp(-diverVelY / 260, 0, 1);
 
-  const surfaceTorsoAngle = -Math.PI / 2 + 0.12 + Math.sin(simTime * 1.4) * 0.03;
-  const shallowDiveTorsoAngle = 1.18 + Math.sin(swimClock * 0.5) * 0.04; // ~68 deg downward
-  const swimTorsoAngle = 0.42 + Math.sin(swimClock) * 0.04; // ~24 deg natural underwater swim
-  const deepDescentTorsoAngle = 0.92 + Math.sin(swimClock) * 0.04; // ~53 deg deep descent
+  // ---- 2. Torso & Head Orientation (waist -> neck pivot) ----
+  // Rest horizontal facing right = -0.28 rad. Upright surface = -1.42 rad (pointing UP).
+  const torsoSurface = -1.42 + Math.sin(simTime * 1.15) * 0.03;
+  const torsoShallow = 1.18 + Math.sin(swimClock * 0.5) * 0.04; // ~68° head-first dive
+  const torsoSwim = 0.36 + Math.sin(swimClock) * 0.045; // ~21° athletic swim
+  const torsoDeep = 0.92 + Math.sin(swimClock) * 0.04; // ~53° deep descent
 
   let torsoAngle =
-    wSurface * surfaceTorsoAngle +
-    wShallow * shallowDiveTorsoAngle +
-    wSwim * swimTorsoAngle +
-    wDeep * deepDescentTorsoAngle;
+    wSurface * torsoSurface +
+    wShallow * torsoShallow +
+    wSwim * torsoSwim +
+    wDeep * torsoDeep;
 
-  // Apply dynamic velocity pitch tilt (ascending tilts head smoothly UP; fast diving steepens nose-down)
   if (ascending) {
-    torsoAngle = lerp(torsoAngle, -0.78 - ascentStrength * 0.35, ascentStrength * 0.88);
+    torsoAngle = lerp(torsoAngle, -0.82 - ascentStrength * 0.35, ascentStrength * 0.9);
   } else if (diverVelY > 30 && depthPhase > 0.45) {
-    const downBoost = clamp((diverVelY - 30) / 360, 0, 0.42);
-    torsoAngle += downBoost;
+    torsoAngle += clamp((diverVelY - 30) / 360, 0, 0.36);
   }
 
-  // Override torso bend smoothly during the 90° duck-dive pike (hinging head-first down!)
+  // Head-first 90° duck dive bending forward at the waist
   if (activeDuck > 0.01 && activeDuck < 0.99 && !ascending) {
-    const duckTorsoTarget = lerp(0.15, 1.36, smoothstep(0.05, 0.55, activeDuck));
-    torsoAngle = lerp(torsoAngle, duckTorsoTarget, clamp(duckWeight * 1.25, 0, 1));
+    const duckTarget = lerp(0.18, 1.38, smoothstep(0.05, 0.56, activeDuck));
+    torsoAngle = lerp(torsoAngle, duckTarget, clamp(duckWeight * 1.28, 0, 1));
   }
 
-  // Leg base angle (away from torso direction: upright surface = +PI/2 straight down;
-  // during duck-dive pike legs lag behind horizontal -> rise UP (-PI/2) above water before following straight behind torso!)
+  // Head tilts naturally: levels forward to look at horizon while treading upright, aligns along dive when submerged
+  const headOffset =
+    wSurface * 0.48 +
+    (1 - wSurface) * (ascending ? -0.14 : 0.06);
+  const headAngle = torsoAngle + headOffset;
+
+  // ---- 3. Leg Axis & Kicking Biomechanics ----
+  // Straight leg rest vector points opposite torsoAngle (torsoAngle + PI)
   const straightLegAxis = torsoAngle + Math.PI;
   let hipBaseAxis = straightLegAxis;
+
   if (activeDuck > 0.01 && activeDuck < 0.98 && !ascending) {
-    // Wait until torso folds ~90 deg, then lift straight legs up overhead (-1.35 rad) into vertical entry
-    const legLiftPhase = smoothstep(0.28, 0.65, activeDuck);
-    const duckLegTarget = lerp(
-      Math.PI * 0.48,
-      -Math.PI * 0.54,
-      legLiftPhase
-    );
-    const alignDone = smoothstep(0.68, 0.98, activeDuck);
+    // Legs lag behind near horizontal/waterline while torso folds ~90°, then rise vertically UP (-PI/2) above water!
+    const legLiftPhase = smoothstep(0.28, 0.66, activeDuck);
+    const duckLegTarget = lerp(Math.PI * 0.48, -Math.PI * 0.54, legLiftPhase);
+    const alignDone = smoothstep(0.7, 0.98, activeDuck);
     hipBaseAxis = lerp(
-      lerp(straightLegAxis, duckLegTarget, pikeCurve * 0.85 + (1 - alignDone) * 0.35),
+      lerp(straightLegAxis, duckLegTarget, pikeCurve * 0.88 + (1 - alignDone) * 0.32),
       straightLegAxis,
       alignDone
     );
   }
 
-  // ---- 2. Joint Articulations (Shoulders, Elbows, Hips, Knees, Ankles) ----
-  const isTreading = wSurface > 0.6 && activeDuck < 0.1;
-  const swimEffort = clamp(1 - wSurface * 0.65 + clamp(Math.abs(diverVelY) / 280, 0, 0.6), 0.35, 1.6);
+  const isTreading = wSurface > 0.55 && activeDuck < 0.1;
+  const swimEffort = clamp(
+    1 - wSurface * 0.65 + clamp(Math.abs(diverVelY) / 260, 0, 0.65),
+    0.35,
+    1.65
+  );
 
-  // Leg kicks: smooth alternating bi-fin flutter kicks (zero kick stiffness!)
-  const kickAmp = isTreading ? 0.16 : 0.3 * (1 - pikeCurve * 0.72) * swimEffort;
-  const legSwingL = Math.sin(swimClock) * kickAmp;
-  const legSwingR = Math.sin(swimClock + Math.PI) * kickAmp;
+  // Asymmetric organic flutter kick waves (slight frequency offset prevents robotic symmetry)
+  const kickAmp = isTreading ? 0.14 : 0.28 * (1 - pikeCurve * 0.78) * swimEffort;
+  const legSwingFar = Math.sin(swimClock * 1.02) * kickAmp;
+  const legSwingNear = Math.sin(swimClock + Math.PI + 0.18) * kickAmp;
 
-  // Knee bends naturally during backward recovery and straightens during power down-kick
-  const kneeBendL = isTreading
-    ? 0.38 + Math.sin(swimClock + 1.1) * 0.18
-    : 0.24 + Math.max(0, -Math.cos(swimClock)) * 0.32 * (1 - pikeCurve * 0.85);
-  const kneeBendR = isTreading
-    ? 0.38 + Math.sin(swimClock + Math.PI + 1.1) * 0.18
-    : 0.24 + Math.max(0, -Math.cos(swimClock + Math.PI)) * 0.32 * (1 - pikeCurve * 0.85);
+  // Knees flex naturally backward on up-recovery and extend straight through power kick
+  const kneeBendFar = isTreading
+    ? 0.34 + Math.sin(swimClock + 1.0) * 0.15
+    : 0.16 + Math.max(0, -Math.cos(swimClock * 1.02)) * 0.34 * (1 - pikeCurve * 0.85);
+  const kneeBendNear = isTreading
+    ? 0.34 + Math.sin(swimClock + Math.PI + 1.0) * 0.15
+    : 0.16 + Math.max(0, -Math.cos(swimClock + Math.PI + 0.18)) * 0.34 * (1 - pikeCurve * 0.85);
 
-  // Ankle & elastic fin blade whip
-  const ankleFlexL = Math.cos(swimClock - 0.5) * 0.24 * (1 - pikeCurve * 0.8);
-  const ankleFlexR = Math.cos(swimClock + Math.PI - 0.5) * 0.24 * (1 - pikeCurve * 0.8);
+  // Elastic carbon fin lag opposite ankle kick velocity
+  const ankleFlexFar = Math.cos(swimClock * 1.02 - 0.55) * 0.28 * (1 - pikeCurve * 0.82);
+  const ankleFlexNear = Math.cos(swimClock + Math.PI - 0.38) * 0.28 * (1 - pikeCurve * 0.82);
 
-  // Arm swimming strokes (alternating underwater freestyle / breaststroke entry sweep)
-  // During duck dive (activeDuck in 0.2..0.75): symmetric downward pull sweep to pull body under
-  const armPullDuck = smoothstep(0.18, 0.72, activeDuck);
-  const computeArmPose = (phaseOffset: number) => {
+  // ---- 4. Arm & Hand Swim Strokes (Shoulder + Elbow) ----
+  const armPullDuck = smoothstep(0.18, 0.74, activeDuck);
+  const computeArmAngles = (phaseOffset: number) => {
     if (isTreading) {
-      // Gentle underwater sculling below waterline
-      const scull = Math.sin(swimClock * 0.75 + phaseOffset) * 0.28;
+      // Calm underwater sculling beneath chest & waterline (never poking up in the sky!)
+      const scull = Math.sin(swimClock * 0.72 + phaseOffset) * 0.22;
       return {
-        shoulder: torsoAngle + Math.PI * 0.76 + scull,
-        elbowBend: -0.78 - Math.cos(swimClock * 0.75 + phaseOffset) * 0.2,
+        upper: torsoAngle + 2.55 + scull, // pointing downward-forward into water
+        forearm: torsoAngle + 1.65 - scull * 0.6,
       };
     }
     if (activeDuck > 0.12 && activeDuck < 0.86 && !ascending) {
-      // Streamlined forward reach -> powerful underwater breaststroke pull-down
-      const sweep = lerp(-0.18, Math.PI * 0.78, armPullDuck);
+      // Reach forward into water -> pull sweep past hips to propel diver down
+      const sweepOffset = lerp(0.18, 2.35, armPullDuck);
+      const elbowCurl = Math.sin(armPullDuck * Math.PI) * 0.55;
       return {
-        shoulder: torsoAngle + sweep,
-        elbowBend: Math.sin(armPullDuck * Math.PI) * 0.45,
+        upper: torsoAngle + sweepOffset,
+        forearm: torsoAngle + sweepOffset - elbowCurl,
       };
     }
-    // Natural alternating underwater swimming strokes (Steps 3, 4 & upward ascent)
-    const cyc = (swimClock * 0.55 + phaseOffset) % (Math.PI * 2);
-    // Smooth reach forward (0..PI) vs power pull under chest (PI..2PI)
-    const strokeAngle = Math.sin(cyc) * 0.95 + Math.PI * 0.42;
-    const bend = 0.25 + (0.5 - 0.5 * Math.cos(cyc)) * 0.85;
+    // Natural alternating underwater stroke: reach forward -> bent-elbow pull under chest -> streamlined recovery
+    const cyc = swimClock * 0.56 + phaseOffset;
+    const armSweep = 1.15 + Math.sin(cyc) * 0.92;
+    const elbowBend = -0.35 - (0.5 + 0.5 * Math.sin(cyc - 0.7)) * 0.72;
     return {
-      shoulder: torsoAngle + strokeAngle,
-      elbowBend: bend,
+      upper: torsoAngle + armSweep,
+      forearm: torsoAngle + armSweep + elbowBend,
     };
   };
 
-  const armFar = computeArmPose(Math.PI);
-  const armNear = computeArmPose(0);
+  const armFar = computeArmAngles(Math.PI);
+  const armNear = computeArmAngles(0);
 
-  // ---- 3. Compute World-to-Canvas Skeletal Joint Coordinates ----
-  const hip: Vec2 = { x: screenX, y: screenY };
-  const waistLen = L * 0.13;
-  const chestLen = L * 0.18;
-  const neckLen = L * 0.045;
-  const upperArmLen = L * 0.145;
-  const forearmLen = L * 0.135;
-  const thighLen = L * 0.21;
-  const shinLen = L * 0.2;
-  const finLen = L * 0.21;
+  // ---- 5. Render Rig into Offscreen Buffer Canvas (no overlapping alpha seams!) ----
+  const bufW = atlas.bufferCanvas.width;
+  const bufH = atlas.bufferCanvas.height;
+  const bCtx = atlas.bufferCtx;
+  bCtx.clearRect(0, 0, bufW, bufH);
 
-  // Spine curves slightly with swimming undulation
-  const spineFlex = isTreading ? 0 : Math.sin(swimClock) * 0.06;
-  const waist = limbEnd(hip, torsoAngle + spineFlex * 0.4, waistLen);
-  const shoulder = limbEnd(waist, torsoAngle - spineFlex * 0.3, chestLen);
-  const headAngle = torsoAngle - (isTreading ? 0.12 : 0.06);
-  const neck = limbEnd(shoulder, headAngle, neckLen);
-  const head = limbEnd(neck, headAngle, L * 0.055);
+  // Center diver's waist inside buffer at (bufCx, bufCy)
+  const bufWaist = { x: bufW * 0.5, y: bufH * 0.5 };
+  const bodyFlex = isTreading ? 0 : Math.sin(swimClock) * 0.04;
+  const tAng = torsoAngle + bodyFlex;
 
-  // Far & Near Arm joints
-  const elbowFar = limbEnd(shoulder, armFar.shoulder, upperArmLen);
-  const handFar = limbEnd(elbowFar, armFar.shoulder + armFar.elbowBend, forearmLen);
+  const neck = endPt(bufWaist, tAng, PART_SPECS.torso.boneLen * s);
+  const farSh = endPt(bufWaist, tAng + 0.189, 147.0 * s);
+  const nearSh = endPt(bufWaist, tAng + 0.043, 133.2 * s);
+  const farHip = endPt(bufWaist, tAng - 2.043, 24.6 * s);
+  const nearHip = endPt(bufWaist, tAng + 2.728, 18.72 * s);
 
-  const elbowNear = limbEnd(shoulder, armNear.shoulder, upperArmLen);
-  const handNear = limbEnd(elbowNear, armNear.shoulder + armNear.elbowBend, forearmLen);
+  const farElb = endPt(farSh, armFar.upper, PART_SPECS["far-upper-arm"].boneLen * s);
+  const nearElb = endPt(nearSh, armNear.upper, PART_SPECS["near-upper-arm"].boneLen * s);
 
-  // Far & Near Leg joints (slightly bent toward natural anatomical knee direction)
-  const kneeSign = 1; // knees bend naturally backward relative to chest side
-  const thighAngleFar = hipBaseAxis + legSwingL;
-  const kneeFar = limbEnd(hip, thighAngleFar, thighLen);
-  const shinAngleFar = thighAngleFar + kneeSign * kneeBendL;
-  const ankleFar = limbEnd(kneeFar, shinAngleFar, shinLen);
+  const farThighAng = hipBaseAxis + legSwingFar;
+  const farKnee = endPt(farHip, farThighAng, PART_SPECS["far-thigh"].boneLen * s);
+  const farShinAng = farThighAng - kneeBendFar;
+  const farAnk = endPt(farKnee, farShinAng, PART_SPECS["far-shin"].boneLen * s);
 
-  const thighAngleNear = hipBaseAxis + legSwingR;
-  const kneeNear = limbEnd(hip, thighAngleNear, thighLen);
-  const shinAngleNear = thighAngleNear + kneeSign * kneeBendR;
-  const ankleNear = limbEnd(kneeNear, shinAngleNear, shinLen);
+  const nearThighAng = hipBaseAxis + legSwingNear;
+  const nearKnee = endPt(nearHip, nearThighAng, PART_SPECS["near-thigh"].boneLen * s);
+  const nearShinAng = nearThighAng - kneeBendNear;
+  const nearAnk = endPt(nearKnee, nearShinAng, PART_SPECS["near-shin"].boneLen * s);
 
-  // ---- 4. Spectral Depth-Matched Palette Helper ----
-  const shadeScale = clamp(1 - depthNorm * 0.58, 0.34, 1.0);
-  const mixChannel = (r: number, g: number, b: number, tintFactor: number) => {
-    const wr = lerp(r, 8, tintFactor) * shadeScale;
-    const wg = lerp(g, 42, tintFactor) * shadeScale;
-    const wb = lerp(b, 64, tintFactor) * (0.45 + 0.55 * shadeScale);
-    return `rgb(${Math.round(wr)}, ${Math.round(wg)}, ${Math.round(wb)})`;
+  const drawPart = (key: PartKey, joint: { x: number; y: number }, angle: number) => {
+    const img = atlas.images[key];
+    const spec = PART_SPECS[key];
+    if (!img) return;
+    bCtx.save();
+    bCtx.translate(joint.x, joint.y);
+    bCtx.rotate(angle - spec.restAngle);
+    bCtx.scale(s, s);
+    bCtx.drawImage(img, -spec.px, -spec.py, spec.w, spec.h);
+    bCtx.restore();
   };
 
-  const renderDiverBody = (submergedTint: number) => {
-    const suitBase = mixChannel(24, 34, 42, submergedTint);
-    const suitHi = mixChannel(58, 78, 92, submergedTint);
-    const suitShadow = mixChannel(8, 14, 20, submergedTint);
+  // Back-to-front anatomical Z-order
+  drawPart("far-fin", farAnk, farShinAng + ankleFlexFar);
+  drawPart("far-shin", farKnee, farShinAng);
+  drawPart("far-thigh", farHip, farThighAng);
+  drawPart("far-forearm", farElb, armFar.forearm);
+  drawPart("far-upper-arm", farSh, armFar.upper);
 
-    const farBase = mixChannel(16, 24, 31, submergedTint + 0.14);
-    const farHi = mixChannel(36, 52, 64, submergedTint + 0.14);
-    const farShadow = mixChannel(5, 10, 15, submergedTint + 0.14);
+  drawPart("head", neck, headAngle);
+  drawPart("torso", bufWaist, tAng);
 
-    const skinBase = mixChannel(184, 134, 106, submergedTint * 0.88);
-    const skinHi = mixChannel(215, 166, 136, submergedTint * 0.88);
-    const skinShadow = mixChannel(112, 76, 58, submergedTint * 0.88);
+  drawPart("near-fin", nearAnk, nearShinAng + ankleFlexNear);
+  drawPart("near-shin", nearKnee, nearShinAng);
+  drawPart("near-thigh", nearHip, nearThighAng);
+  drawPart("near-forearm", nearElb, armNear.forearm);
+  drawPart("near-upper-arm", nearSh, armNear.upper);
 
-    // 4a. Far Arm & Far Leg (drawn behind torso for real 3D overlap)
-    drawDivingFin(
-      ctx,
-      ankleFar,
-      shinAngleFar + ankleFlexL * 0.6,
-      ankleFlexL,
-      finLen,
-      farBase,
-      farHi,
-      true
-    );
-    drawAnatomicalSegment(ctx, hip, kneeFar, L * 0.044, L * 0.032, farBase, farHi, farShadow);
-    drawAnatomicalSegment(ctx, kneeFar, ankleFar, L * 0.031, L * 0.02, farBase, farHi, farShadow);
+  // Convert buffer anchor to screen coordinates so screenX/screenY maps directly to bufWaist
+  const drawX = screenX - bufWaist.x;
+  const drawY = screenY - bufWaist.y;
 
-    drawAnatomicalSegment(ctx, shoulder, elbowFar, L * 0.03, L * 0.023, farBase, farHi, farShadow);
-    drawAnatomicalSegment(ctx, elbowFar, handFar, L * 0.022, L * 0.016, farBase, farHi, farShadow);
-    drawAnatomicalSegment(
-      ctx,
-      handFar,
-      limbEnd(handFar, armFar.shoulder + armFar.elbowBend, L * 0.038),
-      L * 0.016,
-      L * 0.01,
-      skinBase,
-      skinHi,
-      skinShadow
-    );
+  const toScreen = (pt: { x: number; y: number }) => ({
+    x: drawX + pt.x,
+    y: drawY + pt.y,
+  });
 
-    // 4b. Sculpted Torso (Hips -> Waist -> Broad Chest)
-    drawAnatomicalSegment(ctx, hip, waist, L * 0.052, L * 0.045, suitBase, suitHi, suitShadow);
-    drawAnatomicalSegment(ctx, waist, shoulder, L * 0.046, L * 0.064, suitBase, suitHi, suitShadow);
+  const headPosScreen = toScreen(
+    endPt(neck, headAngle, PART_SPECS.head.boneLen * s * 0.72)
+  );
+  const finNearTip = toScreen(
+    endPt(nearAnk, nearShinAng + ankleFlexNear, PART_SPECS["near-fin"].boneLen * s)
+  );
+  const finFarTip = toScreen(
+    endPt(farAnk, farShinAng + ankleFlexFar, PART_SPECS["far-fin"].boneLen * s)
+  );
+  const handNearTip = toScreen(
+    endPt(nearElb, armNear.forearm, PART_SPECS["near-forearm"].boneLen * s * 0.88)
+  );
 
-    // Weight belt detail on freediver waist
-    ctx.save();
-    ctx.translate(waist.x, waist.y);
-    ctx.rotate(torsoAngle);
-    ctx.fillStyle = mixChannel(48, 56, 62, submergedTint);
-    ctx.fillRect(-L * 0.012, -L * 0.046, L * 0.024, L * 0.092);
-    ctx.restore();
-
-    // 4c. Neck, Head, Neoprene Hood/Hair, Dive Mask & Face Profile
-    drawAnatomicalSegment(ctx, shoulder, neck, L * 0.034, L * 0.028, suitBase, suitHi, suitShadow);
-
-    ctx.save();
-    ctx.translate(head.x, head.y);
-    ctx.rotate(headAngle);
-
-    // Lower face / jaw & cheek
-    ctx.fillStyle = skinBase;
-    ctx.beginPath();
-    ctx.ellipse(L * 0.01, L * 0.018, L * 0.042, L * 0.036, 0.2, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Hood / Skull silhouette
-    ctx.fillStyle = suitBase;
-    ctx.beginPath();
-    ctx.ellipse(-L * 0.008, -L * 0.006, L * 0.048, L * 0.042, -0.1, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Freediving low-volume tempered mask lens (facing chest side slightly downward in upright or forward)
-    ctx.fillStyle = mixChannel(78, 138, 168, submergedTint * 0.4);
-    ctx.strokeStyle = suitShadow;
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.ellipse(L * 0.026, L * 0.024, L * 0.016, L * 0.022, 0.15, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.restore();
-
-    // 4d. Near Leg & Flexible Blade Fin
-    drawDivingFin(
-      ctx,
-      ankleNear,
-      shinAngleNear + ankleFlexR * 0.6,
-      ankleFlexR,
-      finLen,
-      suitBase,
-      suitHi,
-      false
-    );
-    drawAnatomicalSegment(ctx, hip, kneeNear, L * 0.046, L * 0.034, suitBase, suitHi, suitShadow);
-    drawAnatomicalSegment(ctx, kneeNear, ankleNear, L * 0.032, L * 0.021, suitBase, suitHi, suitShadow);
-
-    // 4e. Near Arm (Upper Arm, Elbow, Forearm & Exposed Hand)
-    drawAnatomicalSegment(ctx, shoulder, elbowNear, L * 0.032, L * 0.024, suitBase, suitHi, suitShadow);
-    drawAnatomicalSegment(ctx, elbowNear, handNear, L * 0.023, L * 0.017, suitBase, suitHi, suitShadow);
-    drawAnatomicalSegment(
-      ctx,
-      handNear,
-      limbEnd(handNear, armNear.shoulder + armNear.elbowBend, L * 0.04),
-      L * 0.017,
-      L * 0.01,
-      skinBase,
-      skinHi,
-      skinShadow
-    );
-  };
-
-  // ---- 5. Waterline Split Clipping & Surface Meniscus Ripples ----
-  // Compute wave-perturbed waterline near diver's X coordinate
+  // ---- 6. Composite onto Main Ocean Canvas with Waterline Clipping & Optical Attenuation ----
   const waveY =
     waterlineScreenY +
-    Math.sin(screenX * 0.018 + simTime * 2.1) * 4.2 +
-    Math.cos(screenX * 0.031 - simTime * 1.5) * 2.4;
+    Math.sin(screenX * 0.016 + simTime * 2.0) * 3.4 +
+    Math.cos(screenX * 0.029 - simTime * 1.4) * 2.0;
 
-  // Check if any part of the diver intersects the waterline (Steps 1 & Step 2 duck-dive entry!)
-  const minDiverY = Math.min(head.y, ankleNear.y, ankleFar.y) - L * 0.25;
-  const maxDiverY = Math.max(head.y, ankleNear.y, ankleFar.y) + L * 0.25;
-  const crossesSurface = minDiverY < waveY && maxDiverY > waveY && depthNorm < 0.35;
+  const minY = Math.min(headPosScreen.y, finNearTip.y, finFarTip.y) - 42;
+  const maxY = Math.max(headPosScreen.y, finNearTip.y, finFarTip.y) + 42;
+  const crossesSurface = minY < waveY && maxY > waveY && depthNorm < 0.35;
+
+  // Apply natural seawater absorption glaze onto buffer copy if submerged
+  const paintSubmergedPass = (tintAlpha: number, clipYTop: number, clipYBot: number) => {
+    targetCtx.save();
+    targetCtx.beginPath();
+    targetCtx.rect(0, clipYTop, targetCtx.canvas.width, Math.max(0, clipYBot - clipYTop));
+    targetCtx.clip();
+
+    // Soft underwater edge attenuation + seawater tint via filter (fallback-safe)
+    const bright = Math.round(clamp(100 - depthNorm * 58 - tintAlpha * 16, 36, 102));
+    const sat = Math.round(clamp(96 - depthNorm * 35, 55, 100));
+    targetCtx.filter = `brightness(${bright}%) saturate(${sat}%)`;
+
+    if (clipYTop >= waveY - 2 && depthNorm < 0.45) {
+      // Subtle physical horizontal underwater wave refraction ripple across submerged limbs
+      const stripH = 6;
+      const startSy = Math.max(0, Math.floor(clipYTop - drawY));
+      const endSy = Math.min(bufH, Math.ceil(clipYBot - drawY));
+      for (let sy = startSy; sy < endSy; sy += stripH) {
+        const sh = Math.min(stripH, endSy - sy);
+        const dy = drawY + sy;
+        const depthBelowSurf = Math.max(0, dy - waveY);
+        const refractDx =
+          Math.sin(depthBelowSurf * 0.08 + simTime * 3.6) *
+          clamp(depthBelowSurf * 0.015, 0, 2.2);
+        targetCtx.drawImage(
+          atlas.bufferCanvas,
+          0,
+          sy,
+          bufW,
+          sh,
+          drawX + refractDx,
+          dy,
+          bufW,
+          sh
+        );
+      }
+    } else {
+      targetCtx.drawImage(atlas.bufferCanvas, drawX, drawY);
+    }
+
+    targetCtx.filter = "none";
+    targetCtx.restore();
+  };
 
   if (crossesSurface) {
-    // Above-water body section (sunlit air)
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(0, 0, ctx.canvas.width, waveY);
-    ctx.clip();
-    renderDiverBody(0.0);
-    ctx.restore();
+    // Above water: clean natural daylight air pass
+    targetCtx.save();
+    targetCtx.beginPath();
+    targetCtx.rect(0, 0, targetCtx.canvas.width, waveY);
+    targetCtx.clip();
+    targetCtx.drawImage(atlas.bufferCanvas, drawX, drawY);
+    targetCtx.restore();
 
-    // Below-water body section (refracted seawater tint attenuation)
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(0, waveY, ctx.canvas.width, ctx.canvas.height - waveY);
-    ctx.clip();
-    renderDiverBody(0.45);
-    ctx.restore();
+    // Below water: seawater refraction & light attenuation pass
+    paintSubmergedPass(0.42, waveY, targetCtx.canvas.height);
 
-    // Subtle organic water meniscus ripple lines hugging where the diver breaks the surface
-    ctx.save();
+    // Subtle waterline meniscus ring where diver's body meets surface
+    targetCtx.save();
     for (let r = 0; r < 2; r++) {
-      const rippleW = (L * 0.16 + r * 14) * (1 + Math.sin(simTime * 2.6 + r) * 0.08);
-      ctx.strokeStyle = `rgba(236, 248, 253, ${0.42 - r * 0.16})`;
-      ctx.lineWidth = r === 0 ? 1.5 : 1.0;
-      ctx.beginPath();
-      ctx.ellipse(screenX + r * 3, waveY + r * 2.5, rippleW, 3.2 + r * 1.4, 0, 0, Math.PI * 2);
-      ctx.stroke();
+      const rw = (28 + r * 14) * (1 + Math.sin(simTime * 2.4 + r) * 0.07);
+      targetCtx.strokeStyle = `rgba(232, 246, 252, ${0.36 - r * 0.14})`;
+      targetCtx.lineWidth = r === 0 ? 1.3 : 0.9;
+      targetCtx.beginPath();
+      targetCtx.ellipse(screenX + 4, waveY + r * 2, rw, 3.0 + r * 1.4, 0, 0, Math.PI * 2);
+      targetCtx.stroke();
     }
-    ctx.restore();
+    targetCtx.restore();
   } else {
-    // Fully submerged (Steps 2->4 underwater descent)
-    const underwaterTint = clamp(0.28 + depthNorm * 0.55, 0.28, 0.86);
-    renderDiverBody(underwaterTint);
+    paintSubmergedPass(clamp(0.28 + depthNorm * 0.45, 0.28, 0.72), 0, targetCtx.canvas.height);
   }
 
   return {
-    headPos: head,
+    headPos: headPosScreen,
     headAngle,
-    waterIntersectionX: crossesSurface ? screenX : null,
+    finNearTip,
+    finFarTip,
+    handNearTip,
+    crossesSurface,
   };
 }
