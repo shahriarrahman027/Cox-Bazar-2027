@@ -1,49 +1,13 @@
 "use client";
 
-import React, { useCallback, useState, useSyncExternalStore } from "react";
+import React, { useState } from "react";
 import { Check, RotateCcw } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { CHECKLIST_ITEMS } from "@/data/mockOperationsData";
+import { useChecklist } from "@/hooks/useChecklist";
 import { useLocale } from "@/hooks/useLocale";
 import { cn, pickText, toLocaleDigits } from "@/lib/utils";
 import type { ChecklistCategoryKey } from "@/types/trip";
-
-const STORAGE_KEY = "coxs-bazar-2027-checklist";
-const CHECKLIST_EVENT = "coxs-bazar-checklist-change";
-const DEFAULT_IDS = CHECKLIST_ITEMS.filter((i) => i.defaultChecked).map(
-  (i) => i.id
-);
-
-let cachedRaw: string | null = null;
-let cachedParsed: string[] = DEFAULT_IDS;
-
-function subscribeChecklist(callback: () => void): () => void {
-  window.addEventListener("storage", callback);
-  window.addEventListener(CHECKLIST_EVENT, callback);
-  return () => {
-    window.removeEventListener("storage", callback);
-    window.removeEventListener(CHECKLIST_EVENT, callback);
-  };
-}
-
-function getCheckedSnapshot(): string[] {
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (raw === null) return DEFAULT_IDS;
-    if (raw !== cachedRaw) {
-      cachedRaw = raw;
-      const parsed = JSON.parse(raw);
-      cachedParsed = Array.isArray(parsed) ? parsed : DEFAULT_IDS;
-    }
-    return cachedParsed;
-  } catch {
-    return DEFAULT_IDS;
-  }
-}
-
-function getServerSnapshot(): string[] {
-  return DEFAULT_IDS;
-}
 
 const CATEGORY_LABELS: Record<
   ChecklistCategoryKey,
@@ -62,35 +26,7 @@ export default function ChecklistPage() {
     "all"
   );
 
-  const checkedIds = useSyncExternalStore(
-    subscribeChecklist,
-    getCheckedSnapshot,
-    getServerSnapshot
-  );
-
-  const saveIds = useCallback((next: string[]) => {
-    try {
-      const serialized = JSON.stringify(next);
-      window.localStorage.setItem(STORAGE_KEY, serialized);
-      cachedRaw = serialized;
-      cachedParsed = next;
-    } catch {
-      // Ignore storage failures
-    }
-    window.dispatchEvent(new Event(CHECKLIST_EVENT));
-  }, []);
-
-  const toggleItem = (id: string) => {
-    const exists = checkedIds.includes(id);
-    const next = exists
-      ? checkedIds.filter((item) => item !== id)
-      : [...checkedIds, id];
-    saveIds(next);
-  };
-
-  const resetChecklist = () => {
-    saveIds(DEFAULT_IDS);
-  };
+  const { checkedIds, toggleItem, resetChecklist } = useChecklist();
 
   const totalCount = CHECKLIST_ITEMS.length;
   const completedCount = checkedIds.length;

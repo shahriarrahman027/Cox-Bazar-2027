@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useSyncExternalStore } from "react";
+import React from "react";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -19,35 +19,13 @@ import { PageHeader } from "@/components/layout/PageHeader";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { CHECKLIST_ITEMS, MOCK_NOTIFICATIONS } from "@/data/mockOperationsData";
 import { ITINERARY_PREVIEW, TRIP_METADATA } from "@/data/mockTripData";
+import { useChecklist } from "@/hooks/useChecklist";
 import { useLocale } from "@/hooks/useLocale";
 import { formatBdt, pickText, toLocaleDigits } from "@/lib/utils";
 
-const CHECKLIST_STORAGE_KEY = "coxs-bazar-2027-checklist";
-const emptySubscribe = () => () => {};
-
-function getChecklistCheckedIds(): string[] {
-  try {
-    const raw = window.localStorage.getItem(CHECKLIST_STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) return parsed;
-    }
-  } catch {
-    // Fallback to defaults
-  }
-  return CHECKLIST_ITEMS.filter((item) => item.defaultChecked).map((i) => i.id);
-}
-
-const DEFAULT_IDS = CHECKLIST_ITEMS.filter((i) => i.defaultChecked).map((i) => i.id);
-
 export default function DashboardPage() {
   const { locale, messages } = useLocale();
-
-  const checkedIds = useSyncExternalStore(
-    emptySubscribe,
-    getChecklistCheckedIds,
-    () => DEFAULT_IDS
-  );
+  const { checkedIds } = useChecklist();
 
   const completedCount = checkedIds.length;
   const totalChecklist = CHECKLIST_ITEMS.length;

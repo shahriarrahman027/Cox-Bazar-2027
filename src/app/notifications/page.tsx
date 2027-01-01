@@ -33,7 +33,11 @@ function subscribeNotifs(callback: () => void): () => void {
 function getReadSnapshot(): string[] {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (raw === null) return DEFAULT_READ_IDS;
+    if (raw === null) {
+      cachedRaw = null;
+      cachedReadIds = DEFAULT_READ_IDS;
+      return DEFAULT_READ_IDS;
+    }
     if (raw !== cachedRaw) {
       cachedRaw = raw;
       const parsed = JSON.parse(raw);
@@ -43,6 +47,10 @@ function getReadSnapshot(): string[] {
   } catch {
     return DEFAULT_READ_IDS;
   }
+}
+
+function getReadServerSnapshot(): string[] {
+  return DEFAULT_READ_IDS;
 }
 
 const CAT_ICONS: Record<
@@ -61,7 +69,7 @@ export default function NotificationsPage() {
   const readIds = useSyncExternalStore(
     subscribeNotifs,
     getReadSnapshot,
-    () => DEFAULT_READ_IDS
+    getReadServerSnapshot
   );
 
   const saveReadIds = useCallback((next: string[]) => {
