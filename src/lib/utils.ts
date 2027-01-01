@@ -15,10 +15,12 @@ export function toLocaleDigits(value: number | string, locale: Locale): string {
 }
 
 export function formatBdt(amount: number, locale: Locale): string {
-  const formatted = new Intl.NumberFormat(locale === "bn" ? "bn-BD" : "en-US", {
+  // Format with en-IN for consistent South Asian grouping across Node and browser ICU,
+  // then convert digits deterministically to avoid SSR/client hydration mismatches.
+  const formatted = new Intl.NumberFormat("en-IN", {
     maximumFractionDigits: 0,
   }).format(amount);
-  return `৳${formatted}`;
+  return `৳${toLocaleDigits(formatted, locale)}`;
 }
 
 export function pickText(text: LocalizedText, locale: Locale): string {
