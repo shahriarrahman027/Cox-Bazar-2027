@@ -100,6 +100,10 @@ export function Navbar() {
     { key: "system", label: messages.theme.system, Icon: Monitor },
   ] as const;
 
+  if (isHome) {
+    return null;
+  }
+
   return (
     <header
       className={cn(

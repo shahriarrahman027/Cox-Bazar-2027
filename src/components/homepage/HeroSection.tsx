@@ -1,214 +1,226 @@
 "use client";
 
-import React, { useState, useSyncExternalStore } from "react";
+import React, { useEffect, useState, useSyncExternalStore } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { motion } from "framer-motion";
-import { ArrowRight, Compass, MapPin } from "lucide-react";
+import { AnimatePresence, motion } from "framer-motion";
+import { ArrowRight, Compass, Monitor, Moon, Sun } from "lucide-react";
+import { useTheme } from "next-themes";
 import { useLocale } from "@/hooks/useLocale";
 import { cn } from "@/lib/utils";
 
-interface CollagePanelConfig {
-  id: string;
-  videoSrc: string;
-  posterSrc: string;
-  label: string;
-  alt: string;
-  gridClass: string;
-  sizes: string;
-  labelPos: string;
-  mobileVisible: boolean;
-  preloadMode: "auto" | "metadata";
-}
+const emptySubscribe = () => () => {};
 
-function subscribeMedia(query: string, callback: () => void): () => void {
-  const mql = window.matchMedia(query);
+function subscribeReducedMotion(callback: () => void): () => void {
+  const mql = window.matchMedia("(prefers-reduced-motion: reduce)");
   mql.addEventListener("change", callback);
   return () => mql.removeEventListener("change", callback);
 }
 
-function VideoCollagePanel({
-  panel,
-  shouldPlayVideo,
-}: {
-  panel: CollagePanelConfig;
-  shouldPlayVideo: boolean;
-}) {
-  const [videoReady, setVideoReady] = useState(false);
-  const [videoFailed, setVideoFailed] = useState(false);
-
-  const showVideo = shouldPlayVideo && !videoFailed;
-
-  return (
-    <div
-      className={cn(
-        "relative overflow-hidden bg-[#061524]",
-        panel.gridClass,
-        !panel.mobileVisible && "hidden sm:block"
-      )}
-    >
-      {/* Graceful Poster-Image Layer (always visible until video fades in, and fallback on error / reduced motion) */}
-      <Image
-        src={panel.posterSrc}
-        alt={panel.alt}
-        fill
-        preload={panel.mobileVisible}
-        quality={95}
-        sizes={panel.sizes}
-        className="object-cover object-center"
-      />
-
-      {/* Native HTML5 Muted Looping Video */}
-      {showVideo && (
-        <video
-          autoPlay
-          loop
-          muted
-          playsInline
-          preload={panel.preloadMode}
-          poster={panel.posterSrc}
-          onLoadedData={() => setVideoReady(true)}
-          onCanPlay={() => setVideoReady(true)}
-          onError={() => setVideoFailed(true)}
-          className={cn(
-            "absolute inset-0 h-full w-full object-cover object-center transition-opacity duration-700",
-            videoReady ? "opacity-100" : "opacity-0"
-          )}
-        >
-          <source src={panel.videoSrc} type="video/mp4" />
-        </video>
-      )}
-
-      {/* Subtle destination label */}
-      <span
-        className={cn(
-          "pointer-events-none absolute z-10 hidden items-center gap-1 rounded-full bg-[#061524]/70 px-2.5 py-1 text-[11px] font-medium tracking-wide text-white sm:inline-flex",
-          panel.labelPos
-        )}
-      >
-        <MapPin className="h-3 w-3 text-[#5EEAD4]" />
-        <span>{panel.label}</span>
-      </span>
-    </div>
-  );
-}
+const HERO_SLIDES = [
+  {
+    id: "coxs-bazar",
+    src: "/images/hero-coxs-bazar.jpg",
+    alt: {
+      bn: "কক্সবাজার সমুদ্রসৈকতে সোনালি গোধূলি",
+      en: "Cox's Bazar golden sunset shoreline",
+    },
+  },
+  {
+    id: "sajek",
+    src: "/images/bd-sajek.jpg",
+    alt: {
+      bn: "সাজেক ভ্যালির পাহাড় ও ভোরের মেঘ",
+      en: "Sajek Valley mountain ridges above morning clouds",
+    },
+  },
+  {
+    id: "sundarbans",
+    src: "/images/bd-sundarbans.jpg",
+    alt: {
+      bn: "সুন্দরবনের শান্ত নদী ও ম্যানগ্রোভ বন",
+      en: "Sundarbans emerald river and mangrove forest",
+    },
+  },
+  {
+    id: "sylhet",
+    src: "/images/bd-sylhet.jpg",
+    alt: {
+      bn: "সিলেটের সবুজ চা বাগান ও পাহাড়",
+      en: "Sylhet lush green terraced tea gardens",
+    },
+  },
+] as const;
 
 export function HeroSection() {
-  const { locale, messages } = useLocale();
+  const { locale, messages, setLocale } = useLocale();
+  const { theme, setTheme } = useTheme();
+  const [slideIndex, setSlideIndex] = useState(0);
 
-  const isTabletOrDesktop = useSyncExternalStore(
-    (cb) => subscribeMedia("(min-width: 640px)", cb),
-    () => window.matchMedia("(min-width: 640px)").matches,
+  const mounted = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
     () => false
   );
 
   const prefersReducedMotion = useSyncExternalStore(
-    (cb) => subscribeMedia("(prefers-reduced-motion: reduce)", cb),
+    subscribeReducedMotion,
     () => window.matchMedia("(prefers-reduced-motion: reduce)").matches,
     () => false
   );
 
-  const collagePanels: CollagePanelConfig[] = [
-    {
-      id: "coxs-bazar",
-      videoSrc: "/videos/coxs-bazar.mp4",
-      posterSrc: "/images/hero-coxs-bazar.jpg",
-      label: messages.hero.destinations.coxsBazar,
-      alt:
-        locale === "bn"
-          ? "কক্সবাজার সমুদ্রসৈকতে সোনালি গোধূলি"
-          : "Cox's Bazar golden sunset shoreline",
-      gridClass: "lg:col-span-7",
-      sizes: "(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 59vw",
-      labelPos: "left-4 bottom-4 sm:left-6 sm:bottom-6",
-      mobileVisible: true,
-      preloadMode: "auto",
-    },
-    {
-      id: "sajek",
-      videoSrc: "/videos/sajek.mp4",
-      posterSrc: "/images/bd-sajek.jpg",
-      label: messages.hero.destinations.sajek,
-      alt:
-        locale === "bn"
-          ? "সাজেক ভ্যালির পাহাড় ও ভোরের মেঘ"
-          : "Sajek Valley mountain ridges above morning clouds",
-      gridClass: "lg:col-span-5",
-      sizes: "(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 42vw",
-      labelPos: "right-4 bottom-4 sm:right-6 sm:bottom-6",
-      mobileVisible: true,
-      preloadMode: "auto",
-    },
-    {
-      id: "sundarbans",
-      videoSrc: "/videos/sundarbans.mp4",
-      posterSrc: "/images/bd-sundarbans.jpg",
-      label: messages.hero.destinations.sundarbans,
-      alt:
-        locale === "bn"
-          ? "সুন্দরবনের শান্ত নদী ও ম্যানগ্রোভ বন"
-          : "Sundarbans emerald river and mangrove forest",
-      gridClass: "lg:col-span-5",
-      sizes: "(max-width: 1024px) 50vw, 42vw",
-      labelPos: "left-4 bottom-4 sm:left-6 sm:bottom-6",
-      mobileVisible: false,
-      preloadMode: "metadata",
-    },
-    {
-      id: "sylhet",
-      videoSrc: "/videos/sylhet.mp4",
-      posterSrc: "/images/bd-sylhet.jpg",
-      label: messages.hero.destinations.sylhet,
-      alt:
-        locale === "bn"
-          ? "সিলেটের সবুজ চা বাগান ও পাহাড়"
-          : "Sylhet lush green terraced tea gardens",
-      gridClass: "lg:col-span-7",
-      sizes: "(max-width: 1024px) 50vw, 59vw",
-      labelPos: "right-4 bottom-4 sm:right-6 sm:bottom-6",
-      mobileVisible: false,
-      preloadMode: "metadata",
-    },
-  ];
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setSlideIndex((prev) => (prev + 1) % HERO_SLIDES.length);
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const currentSlide = HERO_SLIDES[slideIndex];
+  const nextSlide = HERO_SLIDES[(slideIndex + 1) % HERO_SLIDES.length];
+
+  const themeOptions = [
+    { key: "light", label: messages.theme.light, Icon: Sun },
+    { key: "dark", label: messages.theme.dark, Icon: Moon },
+    { key: "system", label: messages.theme.system, Icon: Monitor },
+  ] as const;
 
   return (
     <section
       id="top"
-      className="relative flex min-h-[calc(100vh-4.5rem)] items-center justify-center overflow-hidden bg-[#061524] pt-24 pb-16 sm:pt-28 sm:pb-20"
+      className="relative flex h-dvh min-h-[560px] w-full items-center justify-center overflow-hidden bg-[#061524]"
     >
-      {/* Seamless CSS Grid Multi-Video Collage (2 panels on mobile, 4 on tablet/desktop) */}
-      <div
-        aria-hidden="true"
-        className="absolute inset-0 grid grid-cols-1 grid-rows-2 gap-1 bg-[#061524] sm:grid-cols-2 lg:grid-cols-12"
-      >
-        {collagePanels.map((panel) => {
-          const canMountVideo =
-            !prefersReducedMotion &&
-            (panel.mobileVisible || isTabletOrDesktop);
-          return (
-            <VideoCollagePanel
-              key={panel.id}
-              panel={panel}
-              shouldPlayVideo={canMountVideo}
+      {/* Full-Screen Crossfading Bangladesh Travel Slideshow */}
+      <div aria-hidden="true" className="absolute inset-0 bg-[#061524]">
+        <AnimatePresence mode="sync" initial={false}>
+          <motion.div
+            key={currentSlide.id}
+            initial={{
+              opacity: 0,
+              scale: prefersReducedMotion ? 1 : 1.05,
+            }}
+            animate={{
+              opacity: 1,
+              scale: 1,
+            }}
+            exit={{ opacity: 0 }}
+            transition={{
+              opacity: {
+                duration: prefersReducedMotion ? 0.25 : 1.35,
+                ease: "easeInOut",
+              },
+              scale: {
+                duration: prefersReducedMotion ? 0 : 6.2,
+                ease: "easeOut",
+              },
+            }}
+            className="absolute inset-0 will-change-[opacity,transform]"
+          >
+            <Image
+              src={currentSlide.src}
+              alt={currentSlide.alt[locale]}
+              fill
+              preload={slideIndex === 0}
+              quality={95}
+              sizes="100vw"
+              className="object-cover object-center"
             />
-          );
-        })}
+          </motion.div>
+        </AnimatePresence>
+
+        {/* Preload immediate next slide cleanly for zero-flash crossfade */}
+        <div className="pointer-events-none absolute inset-0 opacity-0">
+          <Image
+            src={nextSlide.src}
+            alt=""
+            fill
+            quality={95}
+            sizes="100vw"
+            className="object-cover object-center"
+          />
+        </div>
       </div>
 
-      {/* Dark Overlay for Crisp Text Readability */}
+      {/* Subtle Dark Overlay for Crisp Readability */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0"
         style={{
           backgroundImage:
-            "radial-gradient(circle at center, rgba(6, 21, 36, 0.7) 0%, rgba(6, 21, 36, 0.42) 55%, rgba(6, 21, 36, 0.28) 100%)",
+            "radial-gradient(circle at center, rgba(6, 21, 36, 0.64) 0%, rgba(6, 21, 36, 0.42) 55%, rgba(6, 21, 36, 0.34) 100%)",
         }}
       />
 
-      {/* Centered Foreground Brand, Heading & CTA */}
+      {/* Minimal Top-Right Corner Controls: Language + Theme Mode */}
+      <div className="absolute right-4 top-4 z-20 flex items-center gap-2 sm:right-6 sm:top-6 lg:right-8">
+        {/* Language Switcher */}
+        <div
+          role="group"
+          aria-label={messages.language.label}
+          className="inline-flex items-center rounded-full border border-white/25 bg-[#061524]/45 p-0.5 text-xs font-semibold backdrop-blur-md"
+        >
+          <button
+            type="button"
+            onClick={() => setLocale("bn")}
+            aria-pressed={locale === "bn"}
+            className={cn(
+              "cursor-pointer rounded-full px-2.5 py-1 transition-all",
+              locale === "bn"
+                ? "bg-[#0B3C5D] text-white shadow-xs dark:bg-[#0D9488]"
+                : "text-white/80 hover:text-white"
+            )}
+          >
+            {messages.language.bn}
+          </button>
+          <button
+            type="button"
+            onClick={() => setLocale("en")}
+            aria-pressed={locale === "en"}
+            className={cn(
+              "cursor-pointer rounded-full px-2.5 py-1 transition-all",
+              locale === "en"
+                ? "bg-[#0B3C5D] text-white shadow-xs dark:bg-[#0D9488]"
+                : "text-white/80 hover:text-white"
+            )}
+          >
+            {messages.language.en}
+          </button>
+        </div>
+
+        {/* Theme Switcher */}
+        <div
+          role="group"
+          aria-label={messages.theme.label}
+          className="inline-flex items-center rounded-full border border-white/25 bg-[#061524]/45 p-0.5 backdrop-blur-md"
+        >
+          {themeOptions.map(({ key, label, Icon }) => {
+            const active = mounted && theme === key;
+            return (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setTheme(key)}
+                aria-label={`${messages.theme.label}: ${label}`}
+                aria-pressed={active}
+                title={label}
+                className={cn(
+                  "flex h-7 w-7 cursor-pointer items-center justify-center rounded-full transition-all",
+                  active
+                    ? "bg-[#E06D3B] text-white shadow-xs dark:bg-[#F28C52] dark:text-[#07131F]"
+                    : "text-white/80 hover:text-white"
+                )}
+              >
+                <Icon className="h-3.5 w-3.5" />
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Centered Foreground Brand, Heading & CTA (preserved verbatim) */}
       <div className="relative z-10 mx-auto w-full max-w-4xl px-4 text-center sm:px-6 lg:px-8">
         <motion.div
-          initial={{ opacity: 0, y: 16 }}
+          initial={prefersReducedMotion ? false : { opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
         >
