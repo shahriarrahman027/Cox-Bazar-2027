@@ -21,7 +21,6 @@ export function HeroSection() {
           : "Cox's Bazar golden sunset shoreline",
       gridClass: "lg:col-span-7",
       labelPos: "left-4 bottom-4 sm:left-6 sm:bottom-6",
-      scaleDuration: 22,
     },
     {
       id: "sajek",
@@ -33,7 +32,6 @@ export function HeroSection() {
           : "Sajek Valley mountain ridges above morning clouds",
       gridClass: "lg:col-span-5",
       labelPos: "right-4 bottom-4 sm:right-6 sm:bottom-6",
-      scaleDuration: 26,
     },
     {
       id: "sundarbans",
@@ -45,7 +43,6 @@ export function HeroSection() {
           : "Sundarbans emerald river and mangrove forest",
       gridClass: "lg:col-span-5",
       labelPos: "left-4 bottom-4 sm:left-6 sm:bottom-6",
-      scaleDuration: 24,
     },
     {
       id: "sylhet",
@@ -57,7 +54,6 @@ export function HeroSection() {
           : "Sylhet lush green terraced tea gardens",
       gridClass: "lg:col-span-7",
       labelPos: "right-4 bottom-4 sm:right-6 sm:bottom-6",
-      scaleDuration: 20,
     },
   ];
 
@@ -66,7 +62,7 @@ export function HeroSection() {
       id="top"
       className="relative flex min-h-[calc(100vh-4.5rem)] items-center justify-center overflow-hidden bg-[#061524] pt-24 pb-16 sm:pt-28 sm:pb-20"
     >
-      {/* Cinematic 4-Destination Bangladesh Collage Background */}
+      {/* Crisp 4-Destination Bangladesh Collage Background */}
       <div
         aria-hidden="true"
         className="absolute inset-0 grid grid-cols-2 grid-rows-2 gap-1 bg-[#061524] lg:grid-cols-12"
@@ -77,13 +73,12 @@ export function HeroSection() {
             className={`relative overflow-hidden ${panel.gridClass}`}
           >
             <motion.div
-              initial={{ scale: 1.02 }}
-              animate={{ scale: [1.02, 1.07, 1.02] }}
+              initial={{ opacity: 0.88, scale: 1.02 }}
+              animate={{ opacity: 1, scale: 1 }}
               transition={{
-                duration: panel.scaleDuration,
-                repeat: Infinity,
-                ease: "easeInOut",
-                delay: index * 1.2,
+                duration: 1.0,
+                delay: index * 0.08,
+                ease: [0.22, 1, 0.36, 1],
               }}
               className="relative h-full w-full"
             >
@@ -91,15 +86,16 @@ export function HeroSection() {
                 src={panel.src}
                 alt={panel.alt}
                 fill
-                priority={index < 2}
-                sizes="(max-width: 1024px) 50vw, 58vw"
+                preload
+                quality={95}
+                sizes="100vw"
                 className="object-cover object-center"
               />
             </motion.div>
 
-            {/* Subtle edge tag identifying each Bangladeshi landscape */}
+            {/* Clean edge tag identifying each Bangladeshi landscape */}
             <span
-              className={`pointer-events-none absolute z-10 hidden items-center gap-1 rounded-full bg-[#061524]/65 px-2.5 py-1 text-[11px] font-medium tracking-wide text-white/90 backdrop-blur-xs sm:inline-flex ${panel.labelPos}`}
+              className={`pointer-events-none absolute z-10 hidden items-center gap-1 rounded-full bg-[#061524]/75 px-2.5 py-1 text-[11px] font-medium tracking-wide text-white sm:inline-flex ${panel.labelPos}`}
             >
               <MapPin className="h-3 w-3 text-[#5EEAD4]" />
               <span>{panel.label}</span>
@@ -108,13 +104,13 @@ export function HeroSection() {
         ))}
       </div>
 
-      {/* Cohesive Readability Overlay */}
+      {/* Balanced Center-Focus Scrim for Readability Without Muddying Photos */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-[#061524]/50"
+        className="pointer-events-none absolute inset-0"
         style={{
           backgroundImage:
-            "radial-gradient(circle at center, rgba(6, 21, 36, 0.82) 0%, rgba(6, 21, 36, 0.56) 52%, rgba(6, 21, 36, 0.72) 100%)",
+            "radial-gradient(circle at center, rgba(6, 21, 36, 0.64) 0%, rgba(6, 21, 36, 0.36) 52%, rgba(6, 21, 36, 0.22) 100%)",
         }}
       />
 
@@ -123,10 +119,10 @@ export function HeroSection() {
         <motion.div
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
+          transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
         >
           {/* Brand Name Pill */}
-          <div className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-[#061524]/55 px-4 py-1.5 text-xs font-semibold tracking-wider text-white backdrop-blur-md">
+          <div className="inline-flex items-center gap-2 rounded-full border border-white/30 bg-[#061524]/65 px-4 py-1.5 text-xs font-semibold tracking-wider text-white backdrop-blur-md">
             <Compass className="h-3.5 w-3.5 text-[#5EEAD4]" />
             <span>{messages.brand.name}</span>
           </div>
@@ -135,15 +131,15 @@ export function HeroSection() {
           <h1
             className={
               locale === "en"
-                ? "font-editorial mt-6 text-4xl font-bold tracking-tight text-white sm:text-6xl lg:text-[4.25rem] lg:leading-[1.08]"
-                : "mt-6 text-4xl font-bold tracking-tight text-white sm:text-6xl lg:text-[4.25rem] lg:leading-[1.15]"
+                ? "font-editorial mt-6 text-4xl font-bold tracking-tight text-white drop-shadow-[0_2px_14px_rgba(0,0,0,0.55)] sm:text-6xl lg:text-[4.25rem] lg:leading-[1.08]"
+                : "mt-6 text-4xl font-bold tracking-tight text-white drop-shadow-[0_2px_14px_rgba(0,0,0,0.55)] sm:text-6xl lg:text-[4.25rem] lg:leading-[1.15]"
             }
           >
             {messages.hero.title}
           </h1>
 
           {/* Concise Subtitle */}
-          <p className="mx-auto mt-5 max-w-2xl text-base leading-relaxed text-[#E2E8F0]/95 sm:text-lg">
+          <p className="mx-auto mt-5 max-w-2xl text-base leading-relaxed text-white/95 drop-shadow-[0_1px_8px_rgba(0,0,0,0.65)] sm:text-lg">
             {messages.hero.description}
           </p>
 
