@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef } from "react";
+import { drawRiggedFreediver } from "@/components/planner/freediverRig";
 
 interface OceanDepthBackdropProps {
   /** Active depth index: 0 (0m Surface) -> 1 (-12m Shallow) -> 2 (-45m Deep) -> 3 (-120m Abyss) */
@@ -12,8 +13,8 @@ interface OceanDepthBackdropProps {
 
 interface WaterParticle {
   x: number; // normalized 0..1
-  worldY: number; // 0..2700 ocean world units
-  z: number; // parallax depth factor 0.4..1.25
+  worldY: number; // 0..2400 ocean world units
+  z: number; // parallax depth factor
   size: number;
   alpha: number;
   vy: number;
@@ -23,17 +24,17 @@ interface WaterParticle {
 }
 
 interface OceanFish {
-  x: number; // normalized -0.15..1.15
-  worldY: number; // anchored world depth
+  x: number;
+  worldY: number;
   z: number;
   scale: number;
-  speed: number; // normalized units/sec (+ right, - left)
+  speed: number;
   phase: number;
   opacity: number;
 }
 
-interface ExhaustBubble {
-  x: number; // screen/world fractional x
+interface BreathBubble {
+  x: number;
   worldY: number;
   r: number;
   vy: number;
@@ -42,8 +43,13 @@ interface ExhaustBubble {
   maxLife: number;
 }
 
-const TOTAL_WORLD_HEIGHT = 2500;
-const STEP_DEPTH_WORLD_Y = [150, 760, 1460, 2140] as const;
+const TOTAL_WORLD_DEPTH = 2100;
+// World Y coordinate of diver's hip center at each step (waterline = 0):
+// Step 0 (44): hip 44px below waterline -> head/shoulders above water, waist/legs submerged!
+// Step 1 (580): submerged shallow head-first dive
+// Step 2 (1260): deeper pelagic swimming strokes
+// Step 3 (1960): deep-sea descent
+const STEP_DEPTH_WORLD_Y = [44, 580, 1260, 1960] as const;
 
 function lerp(a: number, b: number, t: number): number {
   return a + (b - a) * t;
@@ -65,30 +71,42 @@ function lerpColor(
   return `rgb(${r}, ${g}, ${b})`;
 }
 
-// Color stops calibrated to real Beer-Lambert seawater absorption (red absorbs first -> slate-teal -> deep blue -> abyss)
 function sampleWaterTopColor(depthNorm: number): string {
   if (depthNorm < 0.34) {
-    return lerpColor([20, 82, 102], [22, 92, 118], depthNorm / 0.34);
+    return lerpColor([22, 86, 108], [20, 88, 114], depthNorm / 0.34);
   }
   if (depthNorm < 0.68) {
-    return lerpColor([22, 92, 118], [10, 44, 72], (depthNorm - 0.34) / 0.34);
+    return lerpColor([20, 88, 114], [10, 42, 70], (depthNorm - 0.34) / 0.34);
   }
-  return lerpColor([10, 44, 72], [3, 13, 25], (depthNorm - 0.68) / 0.32);
+  return lerpColor([10, 42, 70], [3, 12, 24], (depthNorm - 0.68) / 0.32);
 }
 
 function sampleWaterBottomColor(depthNorm: number): string {
   if (depthNorm < 0.34) {
-    return lerpColor([14, 62, 82], [11, 52, 74], depthNorm / 0.34);
+    return lerpColor([14, 62, 82], [11, 50, 72], depthNorm / 0.34);
   }
   if (depthNorm < 0.68) {
-    return lerpColor([11, 52, 74], [5, 24, 44], (depthNorm - 0.34) / 0.34);
+    return lerpColor([11, 50, 72], [5, 22, 42], (depthNorm - 0.34) / 0.34);
   }
-  return lerpColor([5, 24, 44], [1, 5, 11], (depthNorm - 0.68) / 0.32);
+  return lerpColor([5, 22, 42], [1, 5, 11], (depthNorm - 0.68) / 0.32);
+}
+
+function depthYToPhase(wy: number): number {
+  if (wy <= STEP_DEPTH_WORLD_Y[0]) return 0;
+  if (wy <= STEP_DEPTH_WORLD_Y[1]) {
+    return (wy - STEP_DEPTH_WORLD_Y[0]) / (STEP_DEPTH_WORLD_Y[1] - STEP_DEPTH_WORLD_Y[0]);
+  }
+  if (wy <= STEP_DEPTH_WORLD_Y[2]) {
+    return 1 + (wy - STEP_DEPTH_WORLD_Y[1]) / (STEP_DEPTH_WORLD_Y[2] - STEP_DEPTH_WORLD_Y[1]);
+  }
+  if (wy <= STEP_DEPTH_WORLD_Y[3]) {
+    return 2 + (wy - STEP_DEPTH_WORLD_Y[2]) / (STEP_DEPTH_WORLD_Y[3] - STEP_DEPTH_WORLD_Y[2]);
+  }
+  return 3;
 }
 
 function createInitialParticles(): WaterParticle[] {
   const list: WaterParticle[] = [];
-  // Deterministic pseudo-random helper for consistent distribution without hydration warnings
   let seed = 4219;
   const rand = () => {
     seed = (seed * 16807) % 2147483647;
@@ -96,16 +114,16 @@ function createInitialParticles(): WaterParticle[] {
   };
 
   for (let i = 0; i < 145; i++) {
-    const wy = rand() * 2650;
-    const isShallowBubble = wy < 1050 && rand() < 0.28;
-    const isDeepBiolum = wy > 1680 && rand() < 0.34;
+    const wy = 15 + rand() * 2350;
+    const isShallowBubble = wy < 900 && rand() < 0.28;
+    const isDeepBiolum = wy > 1480 && rand() < 0.34;
     list.push({
       x: rand(),
       worldY: wy,
       z: 0.42 + rand() * 0.85,
-      size: isShallowBubble ? 1.8 + rand() * 3.4 : isDeepBiolum ? 1.6 + rand() * 2.4 : 0.9 + rand() * 2.0,
-      alpha: isShallowBubble ? 0.28 + rand() * 0.32 : isDeepBiolum ? 0.35 + rand() * 0.45 : 0.16 + rand() * 0.32,
-      vy: isShallowBubble ? -(14 + rand() * 22) : -(2 + rand() * 5),
+      size: isShallowBubble ? 1.7 + rand() * 3.2 : isDeepBiolum ? 1.6 + rand() * 2.4 : 0.9 + rand() * 1.9,
+      alpha: isShallowBubble ? 0.28 + rand() * 0.3 : isDeepBiolum ? 0.34 + rand() * 0.42 : 0.16 + rand() * 0.3,
+      vy: isShallowBubble ? -(14 + rand() * 22) : -(2 + rand() * 4.5),
       vx: (rand() - 0.5) * 0.004,
       kind: isShallowBubble ? "bubble" : isDeepBiolum ? "biolum" : "snow",
       phase: rand() * Math.PI * 2,
@@ -122,39 +140,39 @@ function createInitialFish(): OceanFish[] {
     return (seed - 1) / 2147483646;
   };
 
-  // Shallow schooling group (~620..920)
+  // Shallow schooling group (~380..760)
   for (let i = 0; i < 11; i++) {
     list.push({
       x: 0.05 + rand() * 0.9,
-      worldY: 540 + (i % 4) * 55 + rand() * 45,
-      z: 0.65 + rand() * 0.4,
-      scale: 0.45 + rand() * 0.38,
-      speed: (0.018 + rand() * 0.016) * (i < 6 ? 1 : -1),
+      worldY: 360 + (i % 4) * 52 + rand() * 42,
+      z: 0.65 + rand() * 0.38,
+      scale: 0.42 + rand() * 0.35,
+      speed: (0.018 + rand() * 0.015) * (i < 6 ? 1 : -1),
       phase: rand() * Math.PI * 2,
-      opacity: 0.24 + rand() * 0.22,
+      opacity: 0.22 + rand() * 0.2,
     });
   }
 
-  // Pelagic mid-water group (~1220..1620)
+  // Pelagic mid-water group (~1020..1460)
   for (let i = 0; i < 7; i++) {
     list.push({
       x: rand(),
-      worldY: 1220 + rand() * 420,
-      z: 0.5 + rand() * 0.45,
-      scale: 0.52 + rand() * 0.46,
+      worldY: 1020 + rand() * 420,
+      z: 0.52 + rand() * 0.42,
+      scale: 0.5 + rand() * 0.42,
       speed: (0.011 + rand() * 0.012) * (i % 2 === 0 ? -1 : 1),
       phase: rand() * Math.PI * 2,
-      opacity: 0.18 + rand() * 0.16,
+      opacity: 0.17 + rand() * 0.15,
     });
   }
 
-  // Sparse deep-sea dwellers (~1920..2280)
+  // Sparse deep-sea dwellers (~1740..2100)
   for (let i = 0; i < 3; i++) {
     list.push({
       x: rand(),
-      worldY: 1940 + rand() * 340,
+      worldY: 1740 + rand() * 340,
       z: 0.55 + rand() * 0.25,
-      scale: 0.65 + rand() * 0.35,
+      scale: 0.62 + rand() * 0.32,
       speed: (0.007 + rand() * 0.006) * (i % 2 === 0 ? 1 : -1),
       phase: rand() * Math.PI * 2,
       opacity: 0.14 + rand() * 0.1,
@@ -165,9 +183,8 @@ function createInitialFish(): OceanFish[] {
 }
 
 /**
- * Renders ONE persistent, uninterrupted underwater ocean world on a crisp HiDPI canvas.
- * The real photographic diver actively kicks, flexes along her spine, exhales regulator
- * bubbles, and descends/ascends through true world coordinates while the ocean camera follows.
+ * Renders ONE persistent underwater world paired with the articulated human freediver rig.
+ * Surface -> 90° head-first duck dive -> underwater swimming strokes -> deep descent.
  */
 export function OceanDepthBackdrop({
   stepIndex,
@@ -176,14 +193,27 @@ export function OceanDepthBackdrop({
 }: OceanDepthBackdropProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const targetStepRef = useRef(stepIndex);
+  const prevStepRef = useRef(stepIndex);
   const directionRef = useRef(direction);
   const reducedMotionRef = useRef(reducedMotion);
   const renderOnceRef = useRef<(() => void) | null>(null);
+  const duckEntryClockRef = useRef<number>(-1); // >= 0 during 0 -> 1 duck-dive sequence
 
   useEffect(() => {
-    targetStepRef.current = clamp(stepIndex, 0, 3);
+    const prev = prevStepRef.current;
+    const next = clamp(stepIndex, 0, 3);
+    prevStepRef.current = next;
+    targetStepRef.current = next;
     directionRef.current = direction;
     reducedMotionRef.current = reducedMotion;
+
+    // Trigger authentic 90° head-first duck-dive sequence when diving into water from Step 1
+    if (!reducedMotion && prev === 0 && next >= 1) {
+      duckEntryClockRef.current = 0;
+    } else if (next === 0) {
+      duckEntryClockRef.current = -1;
+    }
+
     if (reducedMotion) {
       renderOnceRef.current?.();
     }
@@ -195,14 +225,6 @@ export function OceanDepthBackdrop({
     const ctx = canvas.getContext("2d", { alpha: false });
     if (!ctx) return;
 
-    // Load photorealistic diver matte & sunlit coastal ocean photo once
-    const diverImg = new window.Image();
-    diverImg.src = "/images/scuba-diver.png";
-    let diverLoaded = false;
-    diverImg.onload = () => {
-      diverLoaded = true;
-    };
-
     const surfacePhoto = new window.Image();
     surfacePhoto.src = "/images/ocean-surface.jpg";
     let surfaceLoaded = false;
@@ -212,17 +234,15 @@ export function OceanDepthBackdrop({
 
     const particles = createInitialParticles();
     const fishes = createInitialFish();
-    const exhaustBubbles: ExhaustBubble[] = [];
+    const breathBubbles: BreathBubble[] = [];
 
-    // Continuous world-space physics state
     const initStep = clamp(targetStepRef.current, 0, 3);
     let diverWorldY = STEP_DEPTH_WORLD_Y[initStep];
     let diverVelY = 0;
     let cameraY = STEP_DEPTH_WORLD_Y[initStep];
     let cameraVelY = 0;
-    let diverAngle = initStep === 0 ? 0.08 : 0.16;
     let simTime = 0;
-    let kickPhase = 0;
+    let swimClock = 0;
     let bubbleTimer = 0;
     let lastTimestamp = performance.now();
     let rafId = 0;
@@ -258,7 +278,6 @@ export function OceanDepthBackdrop({
       const wag = Math.sin(phase) * 3.8;
       const tailWag = Math.sin(phase - 0.9) * 6.5;
 
-      // Color attenuates naturally with water depth
       const fill =
         depthNorm < 0.45
           ? `rgba(10, 44, 62, ${opacity})`
@@ -279,118 +298,6 @@ export function OceanDepthBackdrop({
       ctx.quadraticCurveTo(11, 8, 22, 0);
       ctx.closePath();
       ctx.fill();
-
-      // Subtle dorsal light catch in sunlit upper water
-      if (depthNorm < 0.5) {
-        ctx.strokeStyle = `rgba(186, 224, 238, ${opacity * 0.35})`;
-        ctx.lineWidth = 0.9;
-        ctx.beginPath();
-        ctx.moveTo(18, -1.5);
-        ctx.quadraticCurveTo(6, -6.5, -8, -4 + wag * 0.2);
-        ctx.stroke();
-      }
-      ctx.restore();
-    };
-
-    const drawArticulatedDiver = (
-      screenX: number,
-      screenY: number,
-      diverWidth: number,
-      angle: number,
-      phase: number,
-      depthNorm: number
-    ) => {
-      if (!diverLoaded || diverImg.naturalWidth === 0) return;
-
-      const aspect = diverImg.naturalHeight / diverImg.naturalWidth;
-      const diverHeight = diverWidth * aspect;
-
-      ctx.save();
-      ctx.translate(screenX, screenY);
-      ctx.rotate(angle);
-
-      // Underwater flashlight/headlamp glow in deeper zones (depths 2 -> 3)
-      if (depthNorm > 0.48) {
-        const beamStrength = clamp((depthNorm - 0.48) / 0.48, 0, 1) * 0.34;
-        const maskX = diverWidth * 0.42;
-        const maskY = -diverHeight * 0.14;
-        const beamGrad = ctx.createRadialGradient(
-          maskX,
-          maskY,
-          4,
-          maskX + diverWidth * 0.9,
-          maskY + diverHeight * 0.08,
-          diverWidth * 1.15
-        );
-        beamGrad.addColorStop(0, `rgba(218, 240, 248, ${beamStrength})`);
-        beamGrad.addColorStop(0.45, `rgba(162, 212, 230, ${beamStrength * 0.32})`);
-        beamGrad.addColorStop(1, "rgba(162, 212, 230, 0)");
-        ctx.save();
-        ctx.fillStyle = beamGrad;
-        ctx.beginPath();
-        ctx.moveTo(maskX, maskY);
-        ctx.lineTo(maskX + diverWidth * 1.35, maskY - diverHeight * 0.42);
-        ctx.lineTo(maskX + diverWidth * 1.35, maskY + diverHeight * 0.52);
-        ctx.closePath();
-        ctx.fill();
-        ctx.restore();
-      }
-
-      // Draw articulated diver by smoothly flexing overlapping horizontal spine strips:
-      // Head & tank (nx: 0.48..1.0) remain stable while hips -> knees -> fins (nx: 0..0.48)
-      // execute a continuous traveling swimming wave! Plus gentle forearm stroke sway.
-      const slices = 30;
-      const srcW = diverImg.naturalWidth;
-      const srcH = diverImg.naturalHeight;
-      const sliceSrcW = srcW / slices;
-      const sliceDstW = diverWidth / slices;
-
-      for (let i = 0; i < slices; i++) {
-        const nx = (i + 0.5) / slices; // 0 = fin tips, 1 = mask/head
-        // Natural full-body swimming undulation propagating softly from torso (0.72) to fin tips (0.0)
-        const waveWeight = nx < 0.72 ? Math.pow((0.72 - nx) / 0.72, 1.55) : 0;
-        const spineWaveY =
-          waveWeight * diverHeight * 0.145 * Math.sin(phase - (0.72 - nx) * 3.4);
-
-        // Subtle counter-buoyancy micro-lift
-        const torsoBreathY = Math.sin(phase * 0.5) * diverHeight * 0.015;
-        const dy = spineWaveY + torsoBreathY;
-
-        const sx = i * sliceSrcW;
-        const sw = i === slices - 1 ? srcW - sx : sliceSrcW + 0.7;
-        const dx = -diverWidth * 0.5 + i * sliceDstW;
-        const dw = sliceDstW + 0.75;
-
-        ctx.drawImage(
-          diverImg,
-          sx,
-          0,
-          sw,
-          srcH,
-          dx,
-          -diverHeight * 0.5 + dy,
-          dw,
-          diverHeight
-        );
-      }
-
-      // Realistic Beer-Lambert optical seawater tint glaze over the diver as she goes deeper
-      if (depthNorm > 0.16) {
-        const waterGlazeAlpha = clamp((depthNorm - 0.16) * 0.52, 0, 0.54);
-        ctx.globalCompositeOperation = "source-atop";
-        ctx.fillStyle =
-          depthNorm < 0.62
-            ? `rgba(14, 66, 90, ${waterGlazeAlpha})`
-            : `rgba(4, 22, 40, ${waterGlazeAlpha})`;
-        ctx.fillRect(
-          -diverWidth * 0.55,
-          -diverHeight * 0.65,
-          diverWidth * 1.1,
-          diverHeight * 1.3
-        );
-        ctx.globalCompositeOperation = "source-over";
-      }
-
       ctx.restore();
     };
 
@@ -406,80 +313,71 @@ export function OceanDepthBackdrop({
         return;
       }
 
-      const targetY = STEP_DEPTH_WORLD_Y[targetStepRef.current];
+      const rawTargetY = STEP_DEPTH_WORLD_Y[targetStepRef.current];
+      let duckDiveT = 0;
 
       if (isReduced) {
-        diverWorldY = targetY;
-        cameraY = targetY;
+        diverWorldY = rawTargetY;
+        cameraY = rawTargetY;
         diverVelY = 0;
         cameraVelY = 0;
-        diverAngle = targetStepRef.current === 0 ? 0.08 : 0.16;
+        duckDiveT = 0;
       } else {
         simTime += dt;
 
-        // 1. Diver spring physics (kicks briskly toward next depth)
-        const diverForce = (targetY - diverWorldY) * 14.5 - diverVelY * 6.2;
+        // Coordinate duck-dive timing on Step 1 -> Step 2 entry (~1.65s sequence):
+        // During first 0.55s, diver pauses near waterline to bend 90° head-first and lift legs up;
+        // then plunges straight down while camera follows right behind him into shallow water!
+        let diverGoalY: number = rawTargetY;
+        if (duckEntryClockRef.current >= 0) {
+          duckEntryClockRef.current += dt;
+          const tEntry = duckEntryClockRef.current / 1.65;
+          if (tEntry >= 1) {
+            duckEntryClockRef.current = -1;
+            duckDiveT = 0;
+          } else {
+            duckDiveT = tEntry;
+            // Delay vertical plunge briefly (0..0.34) so jackknife + leg-lift reads clearly at surface!
+            const plungeWeight = clamp((tEntry - 0.34) / 0.66, 0, 1);
+            const smoothPlunge = plungeWeight * plungeWeight * (3 - 2 * plungeWeight);
+            diverGoalY = lerp(STEP_DEPTH_WORLD_Y[0] + 18, rawTargetY, smoothPlunge);
+          }
+        }
+
+        // Diver spring leads cleanly; camera follows with slightly softer spring so dive trails naturally
+        const diverForce = (diverGoalY - diverWorldY) * 14.5 - diverVelY * 6.0;
         diverVelY += diverForce * dt;
         diverWorldY += diverVelY * dt;
 
-        // 2. Camera spring chases diver slightly behind so diver visibly leads downward/upward
-        const cameraForce = (diverWorldY - cameraY) * 8.2 - cameraVelY * 5.0;
+        const cameraForce = (diverWorldY - cameraY) * 7.8 - cameraVelY * 4.8;
         cameraVelY += cameraForce * dt;
         cameraY += cameraVelY * dt;
 
-        // 3. Natural pitch angle derived directly from swimming velocity
-        const settledPitch = targetY < 260 ? 0.08 : 0.17;
-        const speedPitch = clamp(diverVelY / 420, -0.58, 0.54);
-        diverAngle = lerp(diverAngle, settledPitch + speedPitch, clamp(dt * 8, 0, 1));
-
-        // 4. Kick speed increases naturally during active descents or ascents
-        const kickEffort = clamp(Math.abs(diverVelY) / 170, 0, 2.2);
-        kickPhase += dt * (3.1 + kickEffort * 3.8);
-
-        // 5. Regulator exhaled micro-bubbles emitted in world coordinates
-        bubbleTimer += dt * (1 + kickEffort * 1.4);
-        if (bubbleTimer > 0.24) {
-          bubbleTimer = 0;
-          const diverSizeW = w < 640 ? 155 : w < 1024 ? 210 : 250;
-          const diverAnchorX = w < 640 ? w * 0.24 : w < 1024 ? w * 0.22 : w * 0.21;
-          const regX = diverAnchorX + Math.cos(diverAngle) * (diverSizeW * 0.42);
-          const regWorldY =
-            diverWorldY + Math.sin(diverAngle) * (diverSizeW * 0.42);
-          exhaustBubbles.push({
-            x: regX / w,
-            worldY: regWorldY,
-            r: 1.6 + (exhaustBubbles.length % 3) * 0.9,
-            vy: -(48 + (exhaustBubbles.length % 4) * 14),
-            vx: 0.004 * Math.sin(simTime * 2),
-            life: 0,
-            maxLife: 4.5,
-          });
-          if (exhaustBubbles.length > 24) {
-            exhaustBubbles.shift();
-          }
-        }
+        // Active stroke rate speeds up smoothly with vertical swimming speed
+        const speedEffort = clamp(Math.abs(diverVelY) / 160, 0, 2.0);
+        swimClock += dt * (2.6 + speedEffort * 3.4);
       }
 
-      const depthNorm = clamp(cameraY / TOTAL_WORLD_HEIGHT, 0, 1);
+      const depthNorm = clamp(cameraY / TOTAL_WORLD_DEPTH, 0, 1);
+      const depthPhase = depthYToPhase(diverWorldY);
 
-      // Viewport world offset: cameraY stays anchored around 44% of screen height
-      const viewTopWorldY = cameraY - h * 0.44;
+      // Anchor cameraY around 44% viewport height so worldY = 0 sits at (h*0.44 - cameraY)
+      const waterlineScreenY = h * 0.44 - cameraY;
 
-      // 1. Continuous Seawater Depth Gradient Canvas
+      // 1. Continuous Seawater Depth Gradient
       const bgGrad = ctx.createLinearGradient(0, 0, 0, h);
       bgGrad.addColorStop(0, sampleWaterTopColor(depthNorm));
       bgGrad.addColorStop(1, sampleWaterBottomColor(depthNorm));
       ctx.fillStyle = bgGrad;
       ctx.fillRect(0, 0, w, h);
 
-      // 2. Real Ocean Surface Photo anchored at surface (y=0 when cameraY=150) receding overhead on dive
-      const surfaceTopScreenY = STEP_DEPTH_WORLD_Y[0] - cameraY;
-      const surfaceH = Math.max(h * 0.92, 620);
+      // 2. Real Ocean Surface Photo aligned to waterlineScreenY (~46% horizon height of photo)
+      const surfaceH = Math.max(h * 0.94, 620);
+      const surfaceTopScreenY = waterlineScreenY - surfaceH * 0.46;
       if (surfaceTopScreenY + surfaceH > -40 && surfaceLoaded && surfacePhoto.naturalWidth > 0) {
         ctx.save();
-        const surfaceAlpha = clamp(1 - depthNorm * 1.4, 0, 0.92);
+        const surfaceAlpha = clamp(1 - depthNorm * 1.45, 0, 0.95);
         ctx.globalAlpha = surfaceAlpha;
-        // Draw photographic ocean surface cover-scaled
         const imgAspect = surfacePhoto.naturalWidth / surfacePhoto.naturalHeight;
         const boxAspect = w / surfaceH;
         let dw = w;
@@ -498,7 +396,7 @@ export function OceanDepthBackdrop({
         // Feather bottom of surface photo naturally into continuous seawater column
         const fadeMask = ctx.createLinearGradient(
           0,
-          surfaceTopScreenY + surfaceH * 0.45,
+          surfaceTopScreenY + surfaceH * 0.48,
           0,
           surfaceTopScreenY + surfaceH
         );
@@ -506,45 +404,57 @@ export function OceanDepthBackdrop({
         fadeMask.addColorStop(1, sampleWaterTopColor(depthNorm));
         ctx.globalAlpha = 1;
         ctx.fillStyle = fadeMask;
-        ctx.fillRect(
-          0,
-          surfaceTopScreenY + surfaceH * 0.45,
-          w,
-          surfaceH * 0.56
-        );
+        ctx.fillRect(0, surfaceTopScreenY + surfaceH * 0.48, w, surfaceH * 0.53);
         ctx.restore();
       }
 
-      // 3. Natural Sunlight Rays anchored to the receding overhead ocean surface
+      // 3. Natural Sunlight Rays anchored to the receding ocean surface
       const rayStrength = clamp(1 - depthNorm * 1.25, 0, 1);
       if (rayStrength > 0.02) {
-        const sunOriginY = Math.min(80, Math.max(-220, 140 - viewTopWorldY));
-        const rayCount = 5;
+        const sunOriginY = clamp(waterlineScreenY, -240, h * 0.5);
         ctx.save();
         ctx.globalCompositeOperation = "screen";
-        for (let r = 0; r < rayCount; r++) {
-          const baseX = w * (0.15 + r * 0.17) + Math.sin(simTime * 0.45 + r) * 24;
-          const beamWidthTop = 36 + (r % 2) * 26;
-          const beamWidthBottom = 150 + r * 28;
-          const beamLen = h * (0.95 - depthNorm * 0.35);
-          const alpha = (0.085 - r * 0.008) * rayStrength;
+        for (let r = 0; r < 5; r++) {
+          const baseX = w * (0.14 + r * 0.17) + Math.sin(simTime * 0.45 + r) * 22;
+          const beamWidthTop = 34 + (r % 2) * 24;
+          const beamWidthBottom = 145 + r * 26;
+          const beamLen = h * (0.92 - depthNorm * 0.35);
+          const alpha = (0.08 - r * 0.008) * rayStrength;
           const grad = ctx.createLinearGradient(baseX, sunOriginY, baseX + 90, sunOriginY + beamLen);
-          grad.addColorStop(0, `rgba(255, 250, 236, ${alpha * 1.3})`);
-          grad.addColorStop(0.5, `rgba(202, 232, 242, ${alpha * 0.45})`);
+          grad.addColorStop(0, `rgba(255, 250, 236, ${alpha * 1.25})`);
+          grad.addColorStop(0.5, `rgba(202, 232, 242, ${alpha * 0.42})`);
           grad.addColorStop(1, "rgba(160, 210, 230, 0)");
           ctx.fillStyle = grad;
           ctx.beginPath();
           ctx.moveTo(baseX - beamWidthTop * 0.5, sunOriginY);
           ctx.lineTo(baseX + beamWidthTop * 0.5, sunOriginY);
-          ctx.lineTo(baseX + 110 + beamWidthBottom * 0.5, sunOriginY + beamLen);
-          ctx.lineTo(baseX + 110 - beamWidthBottom * 0.5, sunOriginY + beamLen);
+          ctx.lineTo(baseX + 105 + beamWidthBottom * 0.5, sunOriginY + beamLen);
+          ctx.lineTo(baseX + 105 - beamWidthBottom * 0.5, sunOriginY + beamLen);
           ctx.closePath();
           ctx.fill();
         }
         ctx.restore();
       }
 
-      // 4. Persistent Ocean Fish at true world depths
+      // 4. Subtle animated surface wave shimmer along waterline when surface is visible
+      if (waterlineScreenY > -40 && waterlineScreenY < h + 40) {
+        ctx.save();
+        ctx.strokeStyle = `rgba(232, 246, 252, ${0.32 * clamp(1 - depthNorm * 1.5, 0, 1)})`;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        for (let x = 0; x <= w; x += 24) {
+          const wy =
+            waterlineScreenY +
+            Math.sin(x * 0.018 + simTime * 2.1) * 4.2 +
+            Math.cos(x * 0.031 - simTime * 1.5) * 2.4;
+          if (x === 0) ctx.moveTo(x, wy);
+          else ctx.lineTo(x, wy);
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 5. Persistent Ocean Fish at true world depths
       for (const f of fishes) {
         if (!isReduced) {
           f.x += f.speed * dt;
@@ -564,18 +474,86 @@ export function OceanDepthBackdrop({
         );
       }
 
-      // 5. Continuous Floating Plankton, Bubbles & Deep-Sea Bioluminescent Organisms
+      // 6. Articulated Skeletal Freediver (partially submerged -> 90° head dive -> swim -> deep descent)
+      const diverScalePx = w < 640 ? 168 : w < 1024 ? 208 : 238;
+      const diverAnchorX =
+        (w < 640 ? w * 0.22 : w < 1024 ? w * 0.21 : w * 0.2) +
+        Math.sin(simTime * 0.65) * (isReduced ? 0 : 5);
+      const diverHipScreenY = h * 0.44 + (diverWorldY - cameraY);
+
+      const diverPoseResult = drawRiggedFreediver(ctx, {
+        diverWorldY,
+        diverVelY,
+        depthPhase,
+        duckDiveT,
+        swimClock,
+        depthNorm,
+        waterlineScreenY,
+        scalePx: diverScalePx,
+        screenX: diverAnchorX,
+        screenY: diverHipScreenY,
+        simTime,
+      });
+
+      // Soft dive beam in deep & abyssal waters projected from the diver's actual head pose
+      if (depthNorm > 0.5 && diverPoseResult.headPos.y > waterlineScreenY + 12) {
+        const beamStrength = clamp((depthNorm - 0.5) / 0.45, 0, 1) * 0.28;
+        const hx = diverPoseResult.headPos.x;
+        const hy = diverPoseResult.headPos.y;
+        const ha = diverPoseResult.headAngle + 0.15;
+        ctx.save();
+        ctx.translate(hx, hy);
+        ctx.rotate(ha);
+        const beamLen = diverScalePx * 1.15;
+        const beamGrad = ctx.createRadialGradient(8, 0, 4, beamLen * 0.65, 0, beamLen);
+        beamGrad.addColorStop(0, `rgba(218, 240, 248, ${beamStrength})`);
+        beamGrad.addColorStop(0.5, `rgba(162, 212, 230, ${beamStrength * 0.3})`);
+        beamGrad.addColorStop(1, "rgba(162, 212, 230, 0)");
+        ctx.fillStyle = beamGrad;
+        ctx.beginPath();
+        ctx.moveTo(4, -3);
+        ctx.lineTo(beamLen, -beamLen * 0.34);
+        ctx.lineTo(beamLen, beamLen * 0.38);
+        ctx.lineTo(4, 3);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Emit fine underwater bubbles only when the diver's head is actually submerged
+      if (!isReduced && diverPoseResult.headPos.y > waterlineScreenY + 16) {
+        const effort = clamp(Math.abs(diverVelY) / 160, 0, 2.0);
+        bubbleTimer += dt * (1 + effort * 1.3);
+        if (bubbleTimer > 0.26) {
+          bubbleTimer = 0;
+          const headWorldY = diverPoseResult.headPos.y - h * 0.44 + cameraY;
+          breathBubbles.push({
+            x: diverPoseResult.headPos.x / w,
+            worldY: headWorldY,
+            r: 1.5 + (breathBubbles.length % 3) * 0.85,
+            vy: -(44 + (breathBubbles.length % 4) * 14),
+            vx: 0.003 * Math.sin(simTime * 2),
+            life: 0,
+            maxLife: 4.2,
+          });
+          if (breathBubbles.length > 22) breathBubbles.shift();
+        }
+      }
+
+      // 7. Continuous Floating Plankton, Bubbles & Deep Bioluminescence
       for (const p of particles) {
         if (!isReduced) {
           p.worldY += p.vy * dt;
           p.x += p.vx * dt;
-          if (p.kind === "bubble" && p.worldY < 180) p.worldY = 1040;
+          if (p.kind === "bubble" && p.worldY < 20) p.worldY = 880;
           if (p.x < 0) p.x += 1;
           if (p.x > 1) p.x -= 1;
         }
 
         const screenY = (p.worldY - cameraY) * p.z + h * 0.44;
         if (screenY < -20 || screenY > h + 20) continue;
+        // Keep bubbles/plankton strictly underwater below waterline!
+        if (screenY < waterlineScreenY + 4) continue;
         const px = p.x * w + Math.sin(simTime * 0.8 + p.phase) * (p.kind === "bubble" ? 6 : 3);
 
         if (p.kind === "bubble") {
@@ -605,37 +583,20 @@ export function OceanDepthBackdrop({
         }
       }
 
-      // 6. Photorealistic Articulated Diver (physically moves through world space!)
-      const diverSizeW = w < 640 ? 155 : w < 1024 ? 210 : 250;
-      const diverScreenX =
-        (w < 640 ? w * 0.24 : w < 1024 ? w * 0.22 : w * 0.21) +
-        Math.sin(simTime * 0.7) * (isReduced ? 0 : 6);
-      // Diver screen Y reflects true relative displacement (diverWorldY - cameraY) + subtle depth descent offset
-      const depthStageBiasY = lerp(-h * 0.04, h * 0.08, depthNorm);
-      const diverScreenY = h * 0.44 + (diverWorldY - cameraY) + depthStageBiasY;
-
-      drawArticulatedDiver(
-        diverScreenX,
-        diverScreenY,
-        diverSizeW,
-        diverAngle,
-        kickPhase,
-        depthNorm
-      );
-
-      // 7. Diver Exhaled Regulator Bubbles rising naturally through world space
-      for (let i = exhaustBubbles.length - 1; i >= 0; i--) {
-        const b = exhaustBubbles[i];
+      // Diver's rising underwater bubbles
+      for (let i = breathBubbles.length - 1; i >= 0; i--) {
+        const b = breathBubbles[i];
         if (!isReduced) {
           b.life += dt;
           b.worldY += b.vy * dt;
           b.x += b.vx * dt;
         }
-        if (b.life >= b.maxLife || b.worldY < 130) {
-          exhaustBubbles.splice(i, 1);
+        if (b.life >= b.maxLife || b.worldY <= 6) {
+          breathBubbles.splice(i, 1);
           continue;
         }
-        const by = h * 0.44 + (b.worldY - cameraY) + depthStageBiasY;
+        const by = b.worldY - cameraY + h * 0.44;
+        if (by < waterlineScreenY + 2) continue;
         const bx = b.x * w + Math.sin(b.life * 3.5) * 5;
         const fade = (1 - b.life / b.maxLife) * 0.45;
         ctx.strokeStyle = `rgba(224, 244, 252, ${fade})`;
@@ -645,7 +606,7 @@ export function OceanDepthBackdrop({
         ctx.stroke();
       }
 
-      // 8. Soft Natural Underwater Edge Vignette
+      // 8. Optical Edge Vignette
       const vig = ctx.createRadialGradient(w * 0.5, h * 0.45, w * 0.22, w * 0.5, h * 0.45, Math.max(w, h) * 0.8);
       vig.addColorStop(0, "rgba(0,0,0,0)");
       vig.addColorStop(1, `rgba(1, 7, 14, ${0.22 + depthNorm * 0.38})`);
@@ -657,19 +618,16 @@ export function OceanDepthBackdrop({
       }
     };
 
-    // Draw initial frame immediately and start animation loop if motion is allowed
     renderOnceRef.current = () => tick(performance.now());
     tick(performance.now());
     const onAssetLoad = () => {
       if (reducedMotionRef.current) tick(performance.now());
     };
-    diverImg.addEventListener("load", onAssetLoad);
     surfacePhoto.addEventListener("load", onAssetLoad);
 
     return () => {
       cancelAnimationFrame(rafId);
       renderOnceRef.current = null;
-      diverImg.removeEventListener("load", onAssetLoad);
       surfacePhoto.removeEventListener("load", onAssetLoad);
       window.removeEventListener("resize", handleResize);
     };
