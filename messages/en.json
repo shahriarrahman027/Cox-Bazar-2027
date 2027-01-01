@@ -1,8 +1,8 @@
 {
   "brand": {
-    "name": "Cox's Bazar Planner",
-    "tagline": "Personalized Cox's Bazar Trip Planner",
-    "shortName": "Cox's Planner"
+    "name": "Amader Picnic",
+    "tagline": "Cox's Bazar Trip Planner",
+    "shortName": "Amader Picnic"
   },
   "nav": {
     "home": "Home",
@@ -41,13 +41,13 @@
     "en": "EN"
   },
   "hero": {
-    "eyebrow": "Personalized Cox's Bazar Trip Planner • Train, Bus or Plane",
-    "title": "Plan Your Cox's Bazar Trip, Tailored to You",
-    "tagline": "Choose your travel date, group size, transport, duration, budget, and hotel category.",
-    "description": "Whether you are planning a solo escape, couple getaway, friends tour, or family retreat, generate a completely independent Cox's Bazar workspace with custom schedules, budgets, hotel plans, and checklists.",
-    "primaryCta": "Plan My Trip",
-    "secondaryCta": "Open Active Workspace",
-    "scrollHint": "See how it works"
+    "eyebrow": "Amader Picnic • Cox's Bazar",
+    "title": "নিজের সফর, নিজেই সাজান",
+    "tagline": "Craft your own Cox's Bazar itinerary, budget, and stay.",
+    "description": "Pick your dates, travelers, transport, and hotel tier in seconds.",
+    "primaryCta": "Plan Your Trip",
+    "secondaryCta": "Open Workspace",
+    "scrollHint": "Explore destinations"
   },
   "countdown": {
     "heading": "Time Until Departure",
@@ -78,9 +78,9 @@
     ]
   },
   "destinations": {
-    "eyebrow": "Cox's Bazar Highlights",
-    "heading": "Coastline Experiences Ready to Plan",
-    "subheading": "From Inani's coral shoreline to Marine Drive and Himchari cliffs—automatically matched to your tour duration and interests.",
+    "eyebrow": "Cox's Bazar",
+    "heading": "Coastlines Ready for Your Trip",
+    "subheading": "Select your stops and build your plan.",
     "statusTentative": "Suggested Stop",
     "bestTimeLabel": "Best Time",
     "phaseNote": "Interactive OpenStreetMap via MapLibre GL JS connects in the map integration phase."

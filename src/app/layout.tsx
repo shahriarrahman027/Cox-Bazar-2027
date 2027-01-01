@@ -39,13 +39,13 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "কক্সবাজার প্ল্যানার — ব্যক্তিগত কক্সবাজার ট্রিপ প্ল্যানার | Cox's Bazar Planner",
+  title: "Amader Picnic — নিজের সফর, নিজেই সাজান",
   description:
-    "আপনার যাত্রার তারিখ, যাত্রী সংখ্যা, বাজেট, যাতায়াত ও হোটেল ক্যাটাগরি অনুযায়ী তৈরি করুন নিজস্ব কক্সবাজার ট্রিপ ওয়ার্কস্পেস।",
+    "Amader Picnic — কক্সবাজারের জন্য ব্যক্তিগত ট্রিপ প্ল্যানার। নিজের তারিখ, যাত্রী, বাজেট ও হোটেল অনুযায়ী সফর সাজান।",
   keywords: [
+    "Amader Picnic",
     "Cox's Bazar Trip Planner",
-    "কক্সবাজার ট্রিপ প্ল্যানার",
-    "Personalized Travel Workspace",
+    "নিজের সফর নিজেই সাজান",
   ],
 };
 
