@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useCallback, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   ArrowLeft,
@@ -76,6 +76,71 @@ const INITIAL_PLANNER_STATE: PlannerFormState = {
 
 const DEPTH_KEYS = ["surface", "shallow", "deep", "abyss"] as const;
 
+function validatePlannerStep(
+  data: PlannerFormState,
+  index: number,
+  validation: {
+    departureRequired: string;
+    returnRequired: string;
+    returnBeforeDeparture: string;
+    travelersRequired: string;
+    travelTypeRequired: string;
+    transportRequired: string;
+    hotelRequired: string;
+    budgetRequired: string;
+  }
+): StepErrors {
+  const nextErrors: StepErrors = {};
+
+  if (index === 0) {
+    if (!data.departureDate) {
+      nextErrors.departureDate = validation.departureRequired;
+    }
+    if (!data.returnDate) {
+      nextErrors.returnDate = validation.returnRequired;
+    } else if (data.departureDate && data.returnDate < data.departureDate) {
+      nextErrors.returnDate = validation.returnBeforeDeparture;
+    }
+  }
+
+  if (index === 1) {
+    const parsed = Number(data.travelersCount);
+    if (
+      !data.travelersCount.trim() ||
+      !Number.isInteger(parsed) ||
+      parsed < 1 ||
+      parsed > 30
+    ) {
+      nextErrors.travelersCount = validation.travelersRequired;
+    }
+    if (!data.travelType) {
+      nextErrors.travelType = validation.travelTypeRequired;
+    }
+  }
+
+  if (index === 2) {
+    if (!data.transport) {
+      nextErrors.transport = validation.transportRequired;
+    }
+    if (!data.hotelPreference) {
+      nextErrors.hotelPreference = validation.hotelRequired;
+    }
+  }
+
+  if (index === 3) {
+    const parsedBudget = Number(data.totalBudget);
+    if (
+      !data.totalBudget.trim() ||
+      !Number.isFinite(parsedBudget) ||
+      parsedBudget < 1000
+    ) {
+      nextErrors.totalBudget = validation.budgetRequired;
+    }
+  }
+
+  return nextErrors;
+}
+
 export function TripPlannerWizard() {
   const { locale, messages } = useLocale();
   const prefersReducedMotion = Boolean(useReducedMotion());
@@ -87,6 +152,8 @@ export function TripPlannerWizard() {
   const [accountNoticeVisible, setAccountNoticeVisible] = useState<boolean>(false);
   const [formData, setFormData] = useState<PlannerFormState>(INITIAL_PLANNER_STATE);
   const [errors, setErrors] = useState<StepErrors>({});
+  const touchStartRef = useRef<{ x: number; y: number; ignore: boolean } | null>(null);
+  const cardScrollRef = useRef<HTMLDivElement | null>(null);
 
   const isSurface = stepIndex === 0;
   const activeDepthKey = DEPTH_KEYS[stepIndex];
@@ -101,64 +168,9 @@ export function TripPlannerWizard() {
     });
   };
 
-  const validateCurrentStep = (index: number): StepErrors => {
-    const nextErrors: StepErrors = {};
-
-    if (index === 0) {
-      if (!formData.departureDate) {
-        nextErrors.departureDate = p.validation.departureRequired;
-      }
-      if (!formData.returnDate) {
-        nextErrors.returnDate = p.validation.returnRequired;
-      } else if (
-        formData.departureDate &&
-        formData.returnDate < formData.departureDate
-      ) {
-        nextErrors.returnDate = p.validation.returnBeforeDeparture;
-      }
-    }
-
-    if (index === 1) {
-      const parsed = Number(formData.travelersCount);
-      if (
-        !formData.travelersCount.trim() ||
-        !Number.isInteger(parsed) ||
-        parsed < 1 ||
-        parsed > 30
-      ) {
-        nextErrors.travelersCount = p.validation.travelersRequired;
-      }
-      if (!formData.travelType) {
-        nextErrors.travelType = p.validation.travelTypeRequired;
-      }
-    }
-
-    if (index === 2) {
-      if (!formData.transport) {
-        nextErrors.transport = p.validation.transportRequired;
-      }
-      if (!formData.hotelPreference) {
-        nextErrors.hotelPreference = p.validation.hotelRequired;
-      }
-    }
-
-    if (index === 3) {
-      const parsedBudget = Number(formData.totalBudget);
-      if (
-        !formData.totalBudget.trim() ||
-        !Number.isFinite(parsedBudget) ||
-        parsedBudget < 1000
-      ) {
-        nextErrors.totalBudget = p.validation.budgetRequired;
-      }
-    }
-
-    return nextErrors;
-  };
-
-  const handleContinue = (e: React.FormEvent) => {
-    e.preventDefault();
-    const stepErrors = validateCurrentStep(stepIndex);
+  const advanceStep = useCallback(() => {
+    if (showReview) return;
+    const stepErrors = validatePlannerStep(formData, stepIndex, p.validation);
     if (Object.keys(stepErrors).length > 0) {
       setErrors(stepErrors);
       return;
@@ -173,9 +185,14 @@ export function TripPlannerWizard() {
       setAccountNoticeVisible(false);
       setShowReview(true);
     }
+  }, [showReview, stepIndex, formData, p.validation]);
+
+  const handleContinue = (e: React.FormEvent) => {
+    e.preventDefault();
+    advanceStep();
   };
 
-  const handleBack = () => {
+  const handleBack = useCallback(() => {
     setErrors({});
     setDirection(-1);
     if (showReview) {
@@ -185,6 +202,49 @@ export function TripPlannerWizard() {
     }
     if (stepIndex > 0) {
       setStepIndex((prev) => prev - 1);
+    }
+  }, [showReview, stepIndex]);
+
+  const handleTouchStart = (e: React.TouchEvent<HTMLElement>) => {
+    const touch = e.touches[0];
+    if (!touch) return;
+    const target = e.target as HTMLElement | null;
+    const tag = target?.tagName;
+    const ignore =
+      tag === "INPUT" ||
+      tag === "TEXTAREA" ||
+      tag === "SELECT" ||
+      Boolean(target?.closest("input, textarea, select"));
+    touchStartRef.current = { x: touch.clientX, y: touch.clientY, ignore };
+  };
+
+  const handleTouchEnd = (e: React.TouchEvent<HTMLElement>) => {
+    const start = touchStartRef.current;
+    touchStartRef.current = null;
+    if (!start || start.ignore) return;
+    const touch = e.changedTouches[0];
+    if (!touch) return;
+
+    const deltaY = touch.clientY - start.y;
+    const deltaX = touch.clientX - start.x;
+
+    if (Math.abs(deltaY) < 64 || Math.abs(deltaY) <= Math.abs(deltaX) * 1.4) {
+      return;
+    }
+
+    const scroller = cardScrollRef.current;
+    if (scroller && scroller.scrollHeight > scroller.clientHeight + 4) {
+      const atTop = scroller.scrollTop <= 2;
+      const atBottom =
+        scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 2;
+      if (deltaY > 0 && !atTop) return;
+      if (deltaY < 0 && !atBottom) return;
+    }
+
+    if (deltaY < -64) {
+      handleBack();
+    } else if (deltaY > 64 && !showReview) {
+      advanceStep();
     }
   };
 
@@ -273,12 +333,12 @@ export function TripPlannerWizard() {
     enter: (dir: 1 | -1) =>
       prefersReducedMotion
         ? { opacity: 1, y: 0 }
-        : { opacity: 0, y: dir === 1 ? 26 : -26 },
+        : { opacity: 0, y: dir === 1 ? 36 : -36 },
     center: { opacity: 1, y: 0 },
     exit: (dir: 1 | -1) =>
       prefersReducedMotion
         ? { opacity: 1, y: 0 }
-        : { opacity: 0, y: dir === 1 ? -22 : 22 },
+        : { opacity: 0, y: dir === 1 ? -28 : 28 },
   };
 
   const travelTypeCards: {
@@ -311,20 +371,23 @@ export function TripPlannerWizard() {
   return (
     <section
       aria-label={p.pageTitle}
-      className="relative flex min-h-[calc(100vh-4.5rem)] flex-col justify-center overflow-hidden pt-24 pb-16 sm:pt-28 sm:pb-20"
+      onTouchStart={handleTouchStart}
+      onTouchEnd={handleTouchEnd}
+      className="relative flex h-dvh w-full flex-col justify-center overflow-hidden pt-20 pb-4 sm:pt-24 sm:pb-6"
     >
-      {/* Continuous 4-zone Ocean Depth Camera */}
+      {/* Continuous 4-zone Ocean Depth Camera + Scuba Diver */}
       <OceanDepthBackdrop
         stepIndex={stepIndex}
+        direction={direction}
         reducedMotion={prefersReducedMotion}
       />
 
       {/* Foreground Centered Content */}
-      <div className="relative z-10 mx-auto w-full max-w-3xl px-4 sm:px-6 lg:px-8">
+      <div className="relative z-10 mx-auto flex max-h-full w-full max-w-3xl flex-col px-4 sm:px-6 lg:px-8">
         {/* Depth & Step HUD */}
         <div
           className={cn(
-            "mb-5 rounded-2xl border px-4 py-3.5 backdrop-blur-lg transition-colors duration-500 sm:px-5",
+            "mb-4 shrink-0 rounded-2xl border px-4 py-3 backdrop-blur-lg transition-colors duration-500 sm:mb-5 sm:px-5 sm:py-3.5",
             isSurface
               ? "border-white/55 bg-white/56 text-[#071928] shadow-sm"
               : stepIndex === 1
@@ -444,8 +507,9 @@ export function TripPlannerWizard() {
 
         {/* Main Depth Form Card */}
         <div
+          ref={cardScrollRef}
           className={cn(
-            "rounded-3xl border p-6 backdrop-blur-md transition-colors duration-500 sm:p-8",
+            "max-h-[calc(100dvh-12rem)] overflow-y-auto rounded-3xl border p-5 backdrop-blur-lg transition-colors duration-500 sm:p-7",
             cardSurfaceClass
           )}
         >
@@ -461,7 +525,7 @@ export function TripPlannerWizard() {
                 transition={
                   prefersReducedMotion
                     ? { duration: 0.01 }
-                    : { duration: 0.42, ease: [0.22, 1, 0.36, 1] }
+                    : { duration: 0.56, ease: [0.22, 1, 0.36, 1] }
                 }
                 onSubmit={handleContinue}
                 noValidate
@@ -927,7 +991,7 @@ export function TripPlannerWizard() {
                 )}
 
                 {/* Navigation Controls */}
-                <div className="mt-8 flex items-center justify-between gap-3 border-t border-current/12 pt-5">
+                <div className="mt-6 flex items-center justify-between gap-3 border-t border-current/12 pt-4">
                   {stepIndex > 0 ? (
                     <button
                       type="button"
@@ -969,7 +1033,7 @@ export function TripPlannerWizard() {
                 transition={
                   prefersReducedMotion
                     ? { duration: 0.01 }
-                    : { duration: 0.42, ease: [0.22, 1, 0.36, 1] }
+                    : { duration: 0.56, ease: [0.22, 1, 0.36, 1] }
                 }
               >
                 <div className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/12 px-3 py-1 text-xs font-semibold text-[#D9EEF4]">
