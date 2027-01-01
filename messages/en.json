@@ -1,8 +1,8 @@
 {
   "brand": {
-    "name": "Amader Picnic",
-    "tagline": "Cox's Bazar Trip Planner",
-    "shortName": "Amader Picnic"
+    "name": "Our Tour",
+    "tagline": "Bangladesh Journey Planner",
+    "shortName": "Our Tour"
   },
   "nav": {
     "home": "Home",
@@ -20,6 +20,7 @@
     "map": "Map & Sharing",
     "notifications": "Notifications",
     "admin": "Coordinator",
+    "adminLogin": "Admin Login",
     "moreHub": "Workspace Tools",
     "groups": {
       "platform": "Platform",
@@ -41,13 +42,19 @@
     "en": "EN"
   },
   "hero": {
-    "eyebrow": "Amader Picnic • Cox's Bazar",
-    "title": "নিজের সফর, নিজেই সাজান",
-    "tagline": "Craft your own Cox's Bazar itinerary, budget, and stay.",
-    "description": "Pick your dates, travelers, transport, and hotel tier in seconds.",
+    "eyebrow": "Our Tour • Across Bangladesh",
+    "title": "Plan Your Own Journey",
+    "tagline": "Thoughtful travel planning across Bangladesh.",
+    "description": "From Cox's Bazar and Sajek Valley to the Sundarbans and Sylhet—shape every journey your way.",
     "primaryCta": "Plan Your Trip",
     "secondaryCta": "Open Workspace",
-    "scrollHint": "Explore destinations"
+    "scrollHint": "Explore destinations",
+    "destinations": {
+      "coxsBazar": "Cox's Bazar",
+      "sajek": "Sajek Valley",
+      "sundarbans": "Sundarbans",
+      "sylhet": "Sylhet"
+    }
   },
   "countdown": {
     "heading": "Time Until Departure",

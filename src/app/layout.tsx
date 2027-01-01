@@ -39,12 +39,13 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Amader Picnic — নিজের সফর, নিজেই সাজান",
+  title: "আমাদের পিকনিক — নিজের সফর, নিজেই সাজান | Our Tour",
   description:
-    "Amader Picnic — কক্সবাজারের জন্য ব্যক্তিগত ট্রিপ প্ল্যানার। নিজের তারিখ, যাত্রী, বাজেট ও হোটেল অনুযায়ী সফর সাজান।",
+    "আমাদের পিকনিক (Our Tour) — কক্সবাজার, সাজেক ভ্যালি, সুন্দরবন ও সিলেটসহ সমগ্র বাংলাদেশের জন্য আধুনিক ভ্রমণ পরিকল্পনা প্ল্যাটফর্ম।",
   keywords: [
-    "Amader Picnic",
-    "Cox's Bazar Trip Planner",
+    "আমাদের পিকনিক",
+    "Our Tour",
+    "Bangladesh Travel Planner",
     "নিজের সফর নিজেই সাজান",
   ],
 };

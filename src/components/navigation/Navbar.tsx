@@ -154,32 +154,7 @@ export function Navbar() {
           aria-label="Primary navigation"
           className="hidden items-center gap-1 lg:flex"
         >
-          {isHome ? (
-            <>
-              <a
-                href="#top"
-                className={cn(
-                  "rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors",
-                  solidNav
-                    ? "text-[#0B3C5D] hover:bg-[#0B3C5D]/6 dark:text-[#5EEAD4]"
-                    : "text-white hover:bg-white/12"
-                )}
-              >
-                {messages.nav.home}
-              </a>
-              <a
-                href="#destinations"
-                className={cn(
-                  "rounded-lg px-3 py-1.5 text-sm font-medium transition-colors",
-                  solidNav
-                    ? "text-[#33485E] hover:bg-[#0B3C5D]/6 hover:text-[#081B2E] dark:text-[#C4D3E2] dark:hover:bg-white/8 dark:hover:text-white"
-                    : "text-white/90 hover:bg-white/12 hover:text-white"
-                )}
-              >
-                {messages.destinations.eyebrow}
-              </a>
-            </>
-          ) : (
+          {!isHome && (
             <>
               {topLevelLinks.map((item) => {
                 const active = pathname === item.href;
@@ -302,7 +277,19 @@ export function Navbar() {
 
         {/* Controls */}
         <div className="flex items-center gap-2">
-          {!isHome && (
+          {isHome ? (
+            <Link
+              href="/admin"
+              className={cn(
+                "hidden rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors sm:inline-flex",
+                solidNav
+                  ? "border border-[#0B3C5D]/15 text-[#0B3C5D] hover:bg-[#0B3C5D]/6 dark:border-white/15 dark:text-[#7DD3FC] dark:hover:bg-white/8"
+                  : "border border-white/25 bg-white/10 text-white backdrop-blur-sm hover:bg-white/20"
+              )}
+            >
+              {messages.nav.adminLogin}
+            </Link>
+          ) : (
             <Link
               href="/plan"
               className="hidden items-center gap-1 rounded-full bg-[#E06D3B] px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#cc5d2d] sm:inline-flex"
@@ -400,7 +387,8 @@ export function Navbar() {
               mobileOpen ? messages.nav.closeMenuLabel : messages.nav.menuLabel
             }
             className={cn(
-              "flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl transition-colors lg:hidden",
+              "flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl transition-colors",
+              isHome ? "sm:hidden" : "lg:hidden",
               solidNav
                 ? "border border-[#0B3C5D]/12 bg-white text-[#081B2E] dark:border-white/15 dark:bg-[#0D1F31] dark:text-white"
                 : "border border-white/25 bg-[#081B2E]/45 text-white backdrop-blur-sm"
@@ -419,25 +407,21 @@ export function Navbar() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -12 }}
             transition={{ duration: 0.22 }}
-            className="max-h-[82vh] overflow-y-auto border-b border-[#0B3C5D]/10 bg-[#FAF8F4] px-4 pb-6 pt-3 shadow-lg dark:border-white/10 dark:bg-[#07131F] lg:hidden"
+            className={cn(
+              "max-h-[82vh] overflow-y-auto border-b border-[#0B3C5D]/10 bg-[#FAF8F4] px-4 pb-6 pt-3 shadow-lg dark:border-white/10 dark:bg-[#07131F]",
+              isHome ? "sm:hidden" : "lg:hidden"
+            )}
           >
             <nav aria-label="Mobile navigation" className="space-y-4">
               {isHome ? (
                 <div className="grid grid-cols-1 gap-1">
-                  <a
-                    href="#top"
+                  <Link
+                    href="/admin"
                     onClick={() => setMobileOpen(false)}
                     className="rounded-xl px-3.5 py-2.5 text-sm font-medium text-[#081B2E] transition-colors hover:bg-[#0B3C5D]/8 dark:text-[#F3F7FB] dark:hover:bg-white/8"
                   >
-                    {messages.nav.home}
-                  </a>
-                  <a
-                    href="#destinations"
-                    onClick={() => setMobileOpen(false)}
-                    className="rounded-xl px-3.5 py-2.5 text-sm font-medium text-[#081B2E] transition-colors hover:bg-[#0B3C5D]/8 dark:text-[#F3F7FB] dark:hover:bg-white/8"
-                  >
-                    {messages.destinations.eyebrow}
-                  </a>
+                    {messages.nav.adminLogin}
+                  </Link>
                 </div>
               ) : (
                 [

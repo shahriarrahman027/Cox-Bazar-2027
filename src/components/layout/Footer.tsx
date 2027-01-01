@@ -37,8 +37,9 @@ export function Footer() {
             </div>
           </div>
           <p className="text-xs text-[#8297ad]">
-            © 2027 {messages.brand.name} •{" "}
-            {locale === "bn" ? "কক্সবাজার, বাংলাদেশ" : "Cox's Bazar, Bangladesh"}
+            {locale === "bn"
+              ? `© ২০২৭ ${messages.brand.name} • বাংলাদেশ`
+              : `© 2027 ${messages.brand.name} • Bangladesh`}
           </p>
         </div>
       </footer>

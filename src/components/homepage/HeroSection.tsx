@@ -4,86 +4,150 @@ import React from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { motion } from "framer-motion";
-import {
-  ArrowRight,
-  Building2,
-  Calendar,
-  Compass,
-  Train,
-  Wallet,
-} from "lucide-react";
+import { ArrowRight, Compass, MapPin } from "lucide-react";
 import { useLocale } from "@/hooks/useLocale";
 
 export function HeroSection() {
   const { locale, messages } = useLocale();
 
-  const quickOptions = [
+  const collagePanels = [
     {
-      icon: Calendar,
-      label: locale === "bn" ? "তারিখ ও দিন" : "Dates & Duration",
+      id: "coxs-bazar",
+      src: "/images/hero-coxs-bazar.jpg",
+      label: messages.hero.destinations.coxsBazar,
+      alt:
+        locale === "bn"
+          ? "কক্সবাজার সমুদ্রসৈকতে সোনালি গোধূলি"
+          : "Cox's Bazar golden sunset shoreline",
+      gridClass: "lg:col-span-7",
+      labelPos: "left-4 bottom-4 sm:left-6 sm:bottom-6",
+      scaleDuration: 22,
     },
     {
-      icon: Train,
-      label: locale === "bn" ? "ট্রেন • বাস • বিমান" : "Train • Bus • Plane",
+      id: "sajek",
+      src: "/images/bd-sajek.jpg",
+      label: messages.hero.destinations.sajek,
+      alt:
+        locale === "bn"
+          ? "সাজেক ভ্যালির পাহাড় ও ভোরের মেঘ"
+          : "Sajek Valley mountain ridges above morning clouds",
+      gridClass: "lg:col-span-5",
+      labelPos: "right-4 bottom-4 sm:right-6 sm:bottom-6",
+      scaleDuration: 26,
     },
     {
-      icon: Wallet,
-      label: locale === "bn" ? "নমনীয় বাজেট" : "Flexible Budget",
+      id: "sundarbans",
+      src: "/images/bd-sundarbans.jpg",
+      label: messages.hero.destinations.sundarbans,
+      alt:
+        locale === "bn"
+          ? "সুন্দরবনের শান্ত নদী ও ম্যানগ্রোভ বন"
+          : "Sundarbans emerald river and mangrove forest",
+      gridClass: "lg:col-span-5",
+      labelPos: "left-4 bottom-4 sm:left-6 sm:bottom-6",
+      scaleDuration: 24,
     },
     {
-      icon: Building2,
-      label: locale === "bn" ? "হোটেল ক্যাটাগরি" : "Hotel Tiers",
+      id: "sylhet",
+      src: "/images/bd-sylhet.jpg",
+      label: messages.hero.destinations.sylhet,
+      alt:
+        locale === "bn"
+          ? "সিলেটের সবুজ চা বাগান ও পাহাড়"
+          : "Sylhet lush green terraced tea gardens",
+      gridClass: "lg:col-span-7",
+      labelPos: "right-4 bottom-4 sm:right-6 sm:bottom-6",
+      scaleDuration: 20,
     },
   ];
 
   return (
     <section
       id="top"
-      className="relative flex min-h-[86vh] items-center overflow-hidden bg-[#081B2E] pt-28 pb-16 sm:pt-32 sm:pb-20"
+      className="relative flex min-h-[calc(100vh-4.5rem)] items-center justify-center overflow-hidden bg-[#061524] pt-24 pb-16 sm:pt-28 sm:pb-20"
     >
-      <div className="absolute inset-0">
-        <Image
-          src="/images/hero-coxs-bazar.jpg"
-          alt={
-            locale === "bn"
-              ? "কক্সবাজার সমুদ্রসৈকতে সোনালি গোধূলির সূর্যাস্ত"
-              : "Golden hour sunset over Cox's Bazar sea beach"
-          }
-          fill
-          priority
-          sizes="100vw"
-          className="object-cover object-center"
-        />
-        <div className="absolute inset-0 bg-gradient-to-t from-[#061524]/92 via-[#081B2E]/58 to-[#061524]/55" />
+      {/* Cinematic 4-Destination Bangladesh Collage Background */}
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 grid grid-cols-2 grid-rows-2 gap-1 bg-[#061524] lg:grid-cols-12"
+      >
+        {collagePanels.map((panel, index) => (
+          <div
+            key={panel.id}
+            className={`relative overflow-hidden ${panel.gridClass}`}
+          >
+            <motion.div
+              initial={{ scale: 1.02 }}
+              animate={{ scale: [1.02, 1.07, 1.02] }}
+              transition={{
+                duration: panel.scaleDuration,
+                repeat: Infinity,
+                ease: "easeInOut",
+                delay: index * 1.2,
+              }}
+              className="relative h-full w-full"
+            >
+              <Image
+                src={panel.src}
+                alt={panel.alt}
+                fill
+                priority={index < 2}
+                sizes="(max-width: 1024px) 50vw, 58vw"
+                className="object-cover object-center"
+              />
+            </motion.div>
+
+            {/* Subtle edge tag identifying each Bangladeshi landscape */}
+            <span
+              className={`pointer-events-none absolute z-10 hidden items-center gap-1 rounded-full bg-[#061524]/65 px-2.5 py-1 text-[11px] font-medium tracking-wide text-white/90 backdrop-blur-xs sm:inline-flex ${panel.labelPos}`}
+            >
+              <MapPin className="h-3 w-3 text-[#5EEAD4]" />
+              <span>{panel.label}</span>
+            </span>
+          </div>
+        ))}
       </div>
 
-      <div className="relative z-10 mx-auto w-full max-w-5xl px-4 text-center sm:px-6 lg:px-8">
+      {/* Cohesive Readability Overlay */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 bg-[#061524]/50"
+        style={{
+          backgroundImage:
+            "radial-gradient(circle at center, rgba(6, 21, 36, 0.82) 0%, rgba(6, 21, 36, 0.56) 52%, rgba(6, 21, 36, 0.72) 100%)",
+        }}
+      />
+
+      {/* Centered Hero Content */}
+      <div className="relative z-10 mx-auto w-full max-w-4xl px-4 text-center sm:px-6 lg:px-8">
         <motion.div
-          initial={{ opacity: 0, y: 18 }}
+          initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
+          transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
         >
-          {/* Prominent Brand Pill */}
-          <div className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/12 px-4 py-1.5 text-xs font-semibold tracking-wider text-white backdrop-blur-md">
+          {/* Brand Name Pill */}
+          <div className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-[#061524]/55 px-4 py-1.5 text-xs font-semibold tracking-wider text-white backdrop-blur-md">
             <Compass className="h-3.5 w-3.5 text-[#5EEAD4]" />
             <span>{messages.brand.name}</span>
-            <span className="text-white/50">•</span>
-            <span className="text-[#F9AD7F]">
-              {locale === "bn" ? "কক্সবাজার" : "Cox's Bazar"}
-            </span>
           </div>
 
           {/* Main Heading */}
-          <h1 className="mt-6 text-4xl font-bold tracking-tight text-white sm:text-6xl lg:text-[4.25rem] lg:leading-[1.12]">
+          <h1
+            className={
+              locale === "en"
+                ? "font-editorial mt-6 text-4xl font-bold tracking-tight text-white sm:text-6xl lg:text-[4.25rem] lg:leading-[1.08]"
+                : "mt-6 text-4xl font-bold tracking-tight text-white sm:text-6xl lg:text-[4.25rem] lg:leading-[1.15]"
+            }
+          >
             {messages.hero.title}
           </h1>
 
-          {/* Concise One-line Subtitle */}
-          <p className="mx-auto mt-5 max-w-xl text-base text-[#E2E8F0]/90 sm:text-lg">
+          {/* Concise Subtitle */}
+          <p className="mx-auto mt-5 max-w-2xl text-base leading-relaxed text-[#E2E8F0]/95 sm:text-lg">
             {messages.hero.description}
           </p>
 
-          {/* Single Prominent CTA */}
+          {/* Single Primary CTA */}
           <div className="mt-9 flex justify-center">
             <Link
               href="/plan"
@@ -92,22 +156,6 @@ export function HeroSection() {
               <span>{messages.hero.primaryCta}</span>
               <ArrowRight className="h-4 w-4" />
             </Link>
-          </div>
-
-          {/* Static Visual Options Strip */}
-          <div className="mx-auto mt-14 grid max-w-3xl grid-cols-2 gap-3 sm:grid-cols-4">
-            {quickOptions.map((opt) => {
-              const Icon = opt.icon;
-              return (
-                <div
-                  key={opt.label}
-                  className="flex flex-col items-center gap-2 rounded-2xl border border-white/15 bg-white/8 px-3 py-4 text-white/90 backdrop-blur-sm"
-                >
-                  <Icon className="h-4 w-4 text-[#5EEAD4]" />
-                  <span className="text-xs font-medium">{opt.label}</span>
-                </div>
-              );
-            })}
           </div>
         </motion.div>
       </div>
