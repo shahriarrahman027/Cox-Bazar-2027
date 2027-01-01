@@ -20,6 +20,7 @@ export function HeroSection() {
           ? "কক্সবাজার সমুদ্রসৈকতে সোনালি গোধূলি"
           : "Cox's Bazar golden sunset shoreline",
       gridClass: "lg:col-span-7",
+      sizes: "(max-width: 1024px) 50vw, 59vw",
       labelPos: "left-4 bottom-4 sm:left-6 sm:bottom-6",
     },
     {
@@ -31,6 +32,7 @@ export function HeroSection() {
           ? "সাজেক ভ্যালির পাহাড় ও ভোরের মেঘ"
           : "Sajek Valley mountain ridges above morning clouds",
       gridClass: "lg:col-span-5",
+      sizes: "(max-width: 1024px) 50vw, 42vw",
       labelPos: "right-4 bottom-4 sm:right-6 sm:bottom-6",
     },
     {
@@ -42,6 +44,7 @@ export function HeroSection() {
           ? "সুন্দরবনের শান্ত নদী ও ম্যানগ্রোভ বন"
           : "Sundarbans emerald river and mangrove forest",
       gridClass: "lg:col-span-5",
+      sizes: "(max-width: 1024px) 50vw, 42vw",
       labelPos: "left-4 bottom-4 sm:left-6 sm:bottom-6",
     },
     {
@@ -53,6 +56,7 @@ export function HeroSection() {
           ? "সিলেটের সবুজ চা বাগান ও পাহাড়"
           : "Sylhet lush green terraced tea gardens",
       gridClass: "lg:col-span-7",
+      sizes: "(max-width: 1024px) 50vw, 59vw",
       labelPos: "right-4 bottom-4 sm:right-6 sm:bottom-6",
     },
   ];
@@ -88,7 +92,7 @@ export function HeroSection() {
                 fill
                 preload
                 quality={95}
-                sizes="100vw"
+                sizes={panel.sizes}
                 className="object-cover object-center"
               />
             </motion.div>
