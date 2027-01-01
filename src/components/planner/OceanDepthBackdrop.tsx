@@ -173,8 +173,9 @@ function DepthVideoScene({
 }
 
 /**
- * Consistent backlit scuba diver character gliding smoothly through the water column,
- * pitching into dives when continuing deeper and ascending when going back.
+ * Consistent photorealistic human scuba diver integrated with depth-adaptive
+ * seawater lighting, subtle dive beam in deep zones, downward dive on Continue,
+ * and upward swim on Back / upward swipe.
  */
 function ScubaDiver({
   stepIndex,
@@ -185,20 +186,29 @@ function ScubaDiver({
   direction: 1 | -1;
   reducedMotion: boolean;
 }) {
-  // Position diver in the sunlit water below the sky horizon on Step 1, then mid-water deeper down
   const verticalTop =
     stepIndex === 0
       ? "58%"
       : stepIndex === 1
-        ? "36%"
+        ? "37%"
         : stepIndex === 2
-          ? "40%"
-          : "44%";
+          ? "41%"
+          : "45%";
 
-  const settledPitch = stepIndex === 0 ? 6 : 12;
-  const surgeY = stepIndex === 0 && direction === -1 ? -28 : direction === 1 ? 38 : -34;
-  const surgeRotate = direction === 1 ? 28 : -30;
-  const torchOpacity = stepIndex >= 2 ? (stepIndex === 3 ? 0.55 : 0.25) : 0;
+  const settledPitch = stepIndex === 0 ? 5 : 10;
+  const surgeY = stepIndex === 0 && direction === -1 ? -26 : direction === 1 ? 38 : -34;
+  const surgeRotate = direction === 1 ? 30 : -32;
+  const torchOpacity = stepIndex >= 2 ? (stepIndex === 3 ? 0.52 : 0.22) : 0;
+
+  // Progressive optical color/brightness attenuation matching seawater absorption per depth
+  const depthFilter =
+    stepIndex === 0
+      ? "brightness(0.98) contrast(1.04) saturate(0.92)"
+      : stepIndex === 1
+        ? "brightness(0.86) contrast(1.02) saturate(0.74) sepia(0.08) hue-rotate(165deg)"
+        : stepIndex === 2
+          ? "brightness(0.62) contrast(0.96) saturate(0.62) sepia(0.18) hue-rotate(172deg)"
+          : "brightness(0.4) contrast(1.05) saturate(0.45) sepia(0.24) hue-rotate(175deg)";
 
   return (
     <motion.div
@@ -209,21 +219,22 @@ function ScubaDiver({
           ? { duration: 0 }
           : { duration: 1.05, ease: [0.22, 1, 0.36, 1] }
       }
-      className="pointer-events-none fixed left-3 z-[5] origin-center scale-[0.68] sm:left-8 sm:scale-90 lg:left-[5%] xl:left-[8%] xl:scale-100"
+      className="pointer-events-none fixed left-1 z-[5] w-[150px] origin-center sm:left-5 sm:w-[205px] lg:left-[3%] lg:w-[235px] xl:left-[6%] xl:w-[255px]"
     >
-      {/* Subtle Dive Impulse (diver kicks ahead of camera follow) */}
+      {/* Dive / Ascent Thrust Motion */}
       <motion.div
         key={`dive-impulse-${stepIndex}-${direction}`}
         initial={
           reducedMotion
-            ? { y: 0, rotate: settledPitch }
-            : { y: direction === 1 ? -18 : 22, rotate: surgeRotate }
+            ? { x: 0, y: 0, rotate: settledPitch }
+            : { x: 0, y: direction === 1 ? -16 : 20, rotate: surgeRotate }
         }
         animate={
           reducedMotion
-            ? { y: 0, rotate: settledPitch }
+            ? { x: 0, y: 0, rotate: settledPitch }
             : {
-                y: [direction === 1 ? -18 : 22, surgeY, 0],
+                x: [0, 12, 0],
+                y: [direction === 1 ? -16 : 20, surgeY, 0],
                 rotate: [surgeRotate, settledPitch + (direction === 1 ? 6 : -6), settledPitch],
               }
         }
@@ -233,114 +244,48 @@ function ScubaDiver({
             : { duration: 1.1, times: [0, 0.38, 1], ease: [0.22, 1, 0.36, 1] }
         }
       >
-        {/* Gentle Underwater Neutral-Buoyancy Float */}
+        {/* Subtle Buoyancy Float & Natural Water Refraction */}
         <motion.div
           animate={
             reducedMotion
-              ? { y: 0, rotate: 0 }
-              : { y: [0, -7, 0], rotate: [0, -2, 0] }
+              ? { y: 0, rotate: 0, scaleY: 1 }
+              : { y: [0, -7, 0], rotate: [0, -1.8, 0], scaleY: [1, 1.015, 1] }
           }
           transition={
             reducedMotion
               ? { duration: 0 }
-              : { duration: 4.2, repeat: Infinity, ease: "easeInOut" }
+              : { duration: 4.4, repeat: Infinity, ease: "easeInOut" }
           }
           className="relative"
         >
-          {/* Natural water-diffused dive beam in deep & abyssal zones */}
+          {/* Diffused Underwater Dive Beam in Deep & Abyssal Stages */}
           <div
-            className="pointer-events-none absolute left-[76px] top-[14px] h-24 w-48 origin-left transition-opacity duration-700"
+            className="pointer-events-none absolute left-[82%] top-[24%] h-24 w-44 origin-left transition-opacity duration-700 sm:w-56"
             style={{
               opacity: torchOpacity,
               backgroundImage:
-                "linear-gradient(90deg, rgba(212,238,246,0.34) 0%, rgba(168,214,232,0.1) 48%, rgba(168,214,232,0) 100%)",
-              clipPath: "polygon(0% 38%, 100% 0%, 100% 100%, 0% 52%)",
-              filter: "blur(3px)",
+                "linear-gradient(90deg, rgba(214,238,246,0.34) 0%, rgba(166,214,232,0.1) 50%, rgba(166,214,232,0) 100%)",
+              clipPath: "polygon(0% 36%, 100% 0%, 100% 100%, 0% 54%)",
+              filter: "blur(4px)",
             }}
           />
 
-          {/* Photorealistic Backlit Diver Silhouette */}
-          <svg
-            width="108"
-            height="64"
-            viewBox="0 0 136 80"
-            fill="none"
-            className="drop-shadow-[0_6px_14px_rgba(0,0,0,0.45)]"
+          {/* Photorealistic Human Scuba Diver */}
+          <div
+            className="relative aspect-[640/304] w-full transition-[filter] duration-700"
+            style={{
+              filter: `${depthFilter} drop-shadow(0 10px 18px rgba(1, 8, 16, 0.45))`,
+            }}
           >
-            {/* Scuba Cylinder */}
-            <rect
-              x="44"
-              y="18"
-              width="34"
-              height="12"
-              rx="6"
-              transform="rotate(9 44 18)"
-              fill="#0C2233"
-              stroke="rgba(210,232,242,0.32)"
-              strokeWidth="1"
+            <Image
+              src="/images/scuba-diver.png"
+              alt="Human scuba diver gliding underwater"
+              fill
+              preload
+              sizes="(max-width: 640px) 150px, (max-width: 1024px) 205px, 255px"
+              className="object-contain select-none"
             />
-            {/* Tank Valve & Regulator Hose */}
-            <circle cx="80" cy="28" r="2.6" fill="#0F2D42" />
-            <path
-              d="M80 28 C88 26 94 27 97 32"
-              stroke="rgba(190,220,234,0.35)"
-              strokeWidth="1.4"
-              fill="none"
-            />
-            {/* Head, Hood & Dive Mask */}
-            <ellipse
-              cx="94"
-              cy="31"
-              rx="9"
-              ry="8"
-              fill="#071624"
-              stroke="rgba(210,232,242,0.28)"
-              strokeWidth="0.9"
-            />
-            <path
-              d="M99 28 L103 29.5 L102 33 L97.5 32.5 Z"
-              fill="rgba(186,225,240,0.45)"
-            />
-            {/* Streamlined Torso & Wetsuit */}
-            <path
-              d="M86 35 C77 32 61 30 48 34 C44 35.5 44 42 50 44 C64 46 77 45 87 40 Z"
-              fill="#071624"
-              stroke="rgba(210,232,242,0.22)"
-              strokeWidth="0.9"
-            />
-            {/* Tucked Forward Arm */}
-            <path
-              d="M83 41 C89 47 96 47 101 44"
-              stroke="#071624"
-              strokeWidth="4.5"
-              strokeLinecap="round"
-            />
-            {/* Upper & Lower Legs + Swim Fins */}
-            <path
-              d="M48 38 C37 40 27 42 19 46"
-              stroke="#071624"
-              strokeWidth="5.5"
-              strokeLinecap="round"
-            />
-            <path
-              d="M19 46 L4 52 L7 46 L19 44 Z"
-              fill="#091D2E"
-              stroke="rgba(210,232,242,0.2)"
-              strokeWidth="0.8"
-            />
-            <path
-              d="M50 42 C39 46 28 50 20 55"
-              stroke="#05111C"
-              strokeWidth="5"
-              strokeLinecap="round"
-            />
-            <path
-              d="M20 55 L4 63 L8 56 L20 53 Z"
-              fill="#061421"
-              stroke="rgba(210,232,242,0.16)"
-              strokeWidth="0.8"
-            />
-          </svg>
+          </div>
         </motion.div>
       </motion.div>
     </motion.div>
