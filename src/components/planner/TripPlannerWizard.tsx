@@ -326,20 +326,11 @@ export function TripPlannerWizard() {
     .replace("{current}", toLocaleDigits(stepIndex + 1, locale))
     .replace("{total}", toLocaleDigits(4, locale));
 
-  const cardSurfaceClass = isSurface
-    ? "border-white/55 bg-white/62 text-[#071928] shadow-[0_18px_48px_rgba(9,42,64,0.18)]"
-    : stepIndex === 1
-      ? "border-white/25 bg-[#052030]/54 text-white shadow-[0_20px_54px_rgba(3,18,28,0.38)]"
-      : stepIndex === 2
-        ? "border-white/20 bg-[#04182B]/48 text-white shadow-[0_20px_58px_rgba(2,12,22,0.46)]"
-        : "border-white/16 bg-[#020B16]/52 text-white shadow-[0_22px_62px_rgba(0,0,0,0.58)]";
-
-  const labelTextClass = isSurface ? "text-[#071928]" : "text-white";
-  const mutedTextClass = isSurface ? "text-[#294356]" : "text-[#C4D7E5]";
-  const errorTextClass = isSurface ? "text-[#B91C1C]" : "text-[#FCA5A5]";
-  const inputBaseClass = isSurface
-    ? "border-[#0B3C5D]/22 bg-white/68 text-[#071928] placeholder:text-[#475569] focus:border-[#0E6B7B] focus:ring-[#0E6B7B]/20"
-    : "border-white/22 bg-white/10 text-white placeholder:text-white/50 focus:border-[#8CC5D8] focus:ring-[#8CC5D8]/25";
+  const labelTextClass = "text-white drop-shadow-[0_1px_6px_rgba(0,0,0,0.45)]";
+  const mutedTextClass = "text-[#D4E6F1]";
+  const errorTextClass = "text-[#FCA5A5]";
+  const inputBaseClass =
+    "border-white/25 bg-[#031422]/45 text-white placeholder:text-white/55 backdrop-blur-md focus:border-[#9BD2E0] focus:ring-[#9BD2E0]/25";
 
   const slideVariants = {
     enter: (dir: 1 | -1) =>
@@ -477,61 +468,31 @@ export function TripPlannerWizard() {
         reducedMotion={prefersReducedMotion}
       />
 
-      {/* Foreground Centered Content */}
-      <div className="relative z-10 mx-auto flex max-h-full w-full max-w-3xl flex-col px-4 sm:px-6 lg:px-8">
-        {/* Depth & Step HUD */}
-        <div
-          className={cn(
-            "mb-4 shrink-0 rounded-2xl border px-4 py-3 backdrop-blur-lg transition-colors duration-500 sm:mb-5 sm:px-5 sm:py-3.5",
-            isSurface
-              ? "border-white/55 bg-white/56 text-[#071928] shadow-sm"
-              : stepIndex === 1
-                ? "border-white/20 bg-[#052030]/46 text-white shadow-md"
-                : stepIndex === 2
-                  ? "border-white/16 bg-[#04182B]/40 text-white shadow-md"
-                  : "border-white/14 bg-[#020B16]/44 text-white shadow-md"
-          )}
-        >
+      {/* Foreground Content Integrated Right of Diver Space */}
+      <div className="relative z-10 mx-auto flex max-h-full w-full max-w-lg flex-col px-4 sm:px-6 md:ml-auto md:mr-[6%] md:max-w-xl lg:mr-[9%]">
+        {/* Minimal Floating Depth Progress Rail (no heavy dashboard box) */}
+        <div className="mb-4 shrink-0 px-1 text-white drop-shadow-[0_1px_8px_rgba(1,8,16,0.6)] sm:mb-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
-              <span
-                className={cn(
-                  "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold",
-                  isSurface
-                    ? "bg-[#0F4C5C] text-white"
-                    : "bg-white/14 text-[#D9EEF4] ring-1 ring-white/22"
-                )}
-              >
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/22 bg-[#041524]/45 px-2.5 py-0.5 text-xs font-semibold text-[#D9EEF4] backdrop-blur-md">
                 <Waves className="h-3.5 w-3.5" />
                 <span className="font-mono-tabular">{depthInfo.depth}</span>
               </span>
-              <span
-                className={cn(
-                  "text-xs font-semibold sm:text-sm",
-                  isSurface ? "text-[#071928]" : "text-[#E6F1F7]"
-                )}
-              >
+              <span className="text-xs font-semibold text-white/95 sm:text-sm">
                 {depthInfo.label}
               </span>
             </div>
 
             <div className="flex items-center gap-2 text-xs font-semibold">
-              <span className={mutedTextClass}>{stepOfText}</span>
-              <span
-                className={cn(
-                  "rounded-full px-2 py-0.5 font-mono-tabular",
-                  isSurface
-                    ? "bg-[#0F4C5C]/12 text-[#0F4C5C]"
-                    : "bg-white/12 text-[#D9EEF4]"
-                )}
-              >
+              <span className="text-[#D4E6F1]">{stepOfText}</span>
+              <span className="rounded-full bg-white/14 px-2 py-0.5 font-mono-tabular text-[#D9EEF4] backdrop-blur-sm">
                 {toLocaleDigits(progressPercent, locale)}%
               </span>
             </div>
           </div>
 
-          {/* 4-Step Progress Bar & Depth Milestones */}
-          <div className="mt-3 grid grid-cols-4 gap-2">
+          {/* Sleek 4-Step Hairline Depth Track */}
+          <div className="mt-3 grid grid-cols-4 gap-2.5">
             {DEPTH_KEYS.map((key, idx) => {
               const isCompleted = idx < stepIndex || showReview;
               const isActive = idx === stepIndex && !showReview;
@@ -549,46 +510,26 @@ export function TripPlannerWizard() {
                     canClick ? "cursor-pointer" : "cursor-default"
                   )}
                 >
-                  <div
-                    className={cn(
-                      "h-1.5 w-full overflow-hidden rounded-full transition-colors duration-300",
-                      isSurface ? "bg-[#0B3C5D]/18" : "bg-white/16"
-                    )}
-                  >
+                  <div className="h-[3px] w-full overflow-hidden rounded-full bg-white/20">
                     <div
                       className={cn(
                         "h-full rounded-full transition-all duration-500",
-                        isActive || isCompleted
-                          ? isSurface
-                            ? "w-full bg-[#0F4C5C]"
-                            : "w-full bg-[#9BD2E0]"
-                          : "w-0"
+                        isActive || isCompleted ? "w-full bg-[#9BD2E0]" : "w-0"
                       )}
                     />
                   </div>
                   <div className="hidden items-center gap-1 text-[11px] font-medium sm:flex">
                     {isCompleted ? (
-                      <Check
-                        className={cn(
-                          "h-3 w-3 shrink-0",
-                          isSurface ? "text-[#0F4C5C]" : "text-[#B8DFE8]"
-                        )}
-                      />
+                      <Check className="h-3 w-3 shrink-0 text-[#B8DFE8]" />
                     ) : null}
                     <span
                       className={cn(
                         "truncate transition-colors",
                         isActive
-                          ? isSurface
-                            ? "font-semibold text-[#071928]"
-                            : "font-semibold text-white"
+                          ? "font-semibold text-white"
                           : isCompleted
-                            ? isSurface
-                              ? "text-[#0F4C5C]"
-                              : "text-[#D4E8F2]"
-                            : isSurface
-                              ? "text-[#415A6B]"
-                              : "text-white/55"
+                            ? "text-[#D4E8F2]"
+                            : "text-white/55"
                       )}
                     >
                       {p.depthZones[key].stepTitle}
@@ -600,13 +541,10 @@ export function TripPlannerWizard() {
           </div>
         </div>
 
-        {/* Main Depth Form Card */}
+        {/* Open Underwater Form Container (fluid translucent veil, no heavy dashboard box) */}
         <div
           ref={cardScrollRef}
-          className={cn(
-            "max-h-[calc(100dvh-12rem)] overflow-y-auto rounded-3xl border p-5 backdrop-blur-lg transition-colors duration-500 sm:p-7",
-            cardSurfaceClass
-          )}
+          className="max-h-[calc(100dvh-11.5rem)] overflow-y-auto rounded-2xl bg-[#031320]/32 p-5 text-white shadow-[0_12px_40px_rgba(1,8,16,0.28)] backdrop-blur-[6px] sm:p-6"
         >
           <AnimatePresence mode="wait" custom={direction}>
             {!showReview ? (
@@ -626,16 +564,11 @@ export function TripPlannerWizard() {
                 noValidate
               >
                 {/* Step Header */}
-                <div className="mb-6">
-                  <p
-                    className={cn(
-                      "text-xs font-semibold uppercase tracking-[0.16em]",
-                      isSurface ? "text-[#0F4C5C]" : "text-[#B8DFE8]"
-                    )}
-                  >
+                <div className="mb-5 drop-shadow-[0_1px_8px_rgba(1,8,16,0.55)]">
+                  <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#B8DFE8]">
                     {p.eyebrow} • {stepOfText}
                   </p>
-                  <h1 className="mt-1.5 text-2xl font-bold tracking-tight sm:text-3xl">
+                  <h1 className="mt-1.5 text-2xl font-bold tracking-tight text-white sm:text-3xl">
                     {depthInfo.stepTitle}
                   </h1>
                   <p className={cn("mt-1.5 text-sm leading-relaxed", mutedTextClass)}>
@@ -650,25 +583,25 @@ export function TripPlannerWizard() {
                       <span className={cn("block text-xs font-semibold", labelTextClass)}>
                         {p.step1.destinationLabel}
                       </span>
-                      <div className="mt-2 flex items-center justify-between gap-3 rounded-2xl border border-[#0F4C5C]/25 bg-white/52 px-4 py-3.5 text-[#071928]">
+                      <div className="mt-2 flex items-center justify-between gap-3 rounded-2xl border border-white/25 bg-[#031422]/42 px-4 py-3.5 text-white backdrop-blur-md">
                         <div className="flex items-center gap-3">
-                          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#0F4C5C] text-white">
+                          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#9BD2E0]/20 text-[#D9EEF4]">
                             <MapPin className="h-5 w-5" />
                           </span>
                           <div>
                             <p className="text-base font-bold">
                               {p.step1.destinationName}
                             </p>
-                            <p className="text-xs text-[#294356]">
+                            <p className="text-xs text-[#C4D7E5]">
                               {p.step1.destinationRegion}
                             </p>
                           </div>
                         </div>
-                        <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#0F4C5C] text-white">
+                        <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#9BD2E0]/25 text-[#D9EEF4]">
                           <Check className="h-3.5 w-3.5" />
                         </span>
                       </div>
-                      <p className="mt-1.5 text-xs text-[#294356]">
+                      <p className="mt-1.5 text-xs text-[#D4E6F1] drop-shadow-[0_1px_4px_rgba(0,0,0,0.45)]">
                         {p.step1.destinationOnlyNote}
                       </p>
                     </div>
@@ -680,10 +613,10 @@ export function TripPlannerWizard() {
                           className={cn("block text-xs font-semibold", labelTextClass)}
                         >
                           {p.step1.departureDateLabel}{" "}
-                          <span className="text-[#E06D3B]">*</span>
+                          <span className="text-[#F28C52]">*</span>
                         </label>
                         <div className="relative mt-1.5">
-                          <Calendar className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#0D9488]" />
+                          <Calendar className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#B8DFE8]" />
                           <input
                             id="departureDate"
                             type="date"
@@ -698,7 +631,7 @@ export function TripPlannerWizard() {
                                 departureDate: nextDeparture,
                               }));
                             }}
-                            style={{ colorScheme: "light" }}
+                            style={{ colorScheme: "dark" }}
                             className={cn(
                               "w-full rounded-xl border py-2.5 pl-10 pr-3.5 text-sm font-medium outline-none focus:ring-2",
                               inputBaseClass
@@ -718,10 +651,10 @@ export function TripPlannerWizard() {
                           className={cn("block text-xs font-semibold", labelTextClass)}
                         >
                           {p.step1.returnDateLabel}{" "}
-                          <span className="text-[#E06D3B]">*</span>
+                          <span className="text-[#F28C52]">*</span>
                         </label>
                         <div className="relative mt-1.5">
-                          <Calendar className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#0D9488]" />
+                          <Calendar className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#B8DFE8]" />
                           <input
                             id="returnDate"
                             type="date"
@@ -736,7 +669,7 @@ export function TripPlannerWizard() {
                                 returnDate: nextReturn,
                               }));
                             }}
-                            style={{ colorScheme: "light" }}
+                            style={{ colorScheme: "dark" }}
                             className={cn(
                               "w-full rounded-xl border py-2.5 pl-10 pr-3.5 text-sm font-medium outline-none focus:ring-2",
                               inputBaseClass
@@ -752,7 +685,7 @@ export function TripPlannerWizard() {
                     </div>
 
                     {durationDays !== null ? (
-                      <div className="rounded-xl border border-[#0F4C5C]/25 bg-white/48 px-4 py-2.5 text-xs font-semibold text-[#071928]">
+                      <div className="rounded-xl border border-white/22 bg-[#031422]/40 px-4 py-2.5 text-xs font-semibold text-[#D9EEF4] backdrop-blur-md">
                         {p.step1.durationPreview
                           .replace("{days}", toLocaleDigits(durationDays, locale))
                           .replace(
