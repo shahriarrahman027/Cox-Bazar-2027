@@ -308,12 +308,12 @@ export function drawPhotographicFreediver(
 
   const farThighAng = hipBaseAxis + legSwingFar;
   const farKnee = endPt(farHip, farThighAng, PART_SPECS["far-thigh"].boneLen * s);
-  const farShinAng = farThighAng - kneeBendFar;
+  const farShinAng = farThighAng + kneeBendFar;
   const farAnk = endPt(farKnee, farShinAng, PART_SPECS["far-shin"].boneLen * s);
 
   const nearThighAng = hipBaseAxis + legSwingNear;
   const nearKnee = endPt(nearHip, nearThighAng, PART_SPECS["near-thigh"].boneLen * s);
-  const nearShinAng = nearThighAng - kneeBendNear;
+  const nearShinAng = nearThighAng + kneeBendNear;
   const nearAnk = endPt(nearKnee, nearShinAng, PART_SPECS["near-shin"].boneLen * s);
 
   const drawPart = (key: PartKey, joint: { x: number; y: number }, angle: number) => {
