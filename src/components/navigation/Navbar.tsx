@@ -277,19 +277,7 @@ export function Navbar() {
 
         {/* Controls */}
         <div className="flex items-center gap-2">
-          {isHome ? (
-            <Link
-              href="/admin"
-              className={cn(
-                "hidden rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors sm:inline-flex",
-                solidNav
-                  ? "border border-[#0B3C5D]/15 text-[#0B3C5D] hover:bg-[#0B3C5D]/6 dark:border-white/15 dark:text-[#7DD3FC] dark:hover:bg-white/8"
-                  : "border border-white/25 bg-white/10 text-white backdrop-blur-sm hover:bg-white/20"
-              )}
-            >
-              {messages.nav.adminLogin}
-            </Link>
-          ) : (
+          {!isHome && (
             <Link
               href="/plan"
               className="hidden items-center gap-1 rounded-full bg-[#E06D3B] px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#cc5d2d] sm:inline-flex"
@@ -412,19 +400,9 @@ export function Navbar() {
               isHome ? "sm:hidden" : "lg:hidden"
             )}
           >
-            <nav aria-label="Mobile navigation" className="space-y-4">
-              {isHome ? (
-                <div className="grid grid-cols-1 gap-1">
-                  <Link
-                    href="/admin"
-                    onClick={() => setMobileOpen(false)}
-                    className="rounded-xl px-3.5 py-2.5 text-sm font-medium text-[#081B2E] transition-colors hover:bg-[#0B3C5D]/8 dark:text-[#F3F7FB] dark:hover:bg-white/8"
-                  >
-                    {messages.nav.adminLogin}
-                  </Link>
-                </div>
-              ) : (
-                [
+            {!isHome && (
+              <nav aria-label="Mobile navigation" className="space-y-4">
+                {[
                   { title: messages.nav.groups.platform, items: PLATFORM_NAV_ROUTES },
                   { title: messages.nav.groups.planning, items: PLANNING_NAV_ROUTES },
                   { title: messages.nav.groups.coordination, items: COORDINATION_NAV_ROUTES },
@@ -454,11 +432,17 @@ export function Navbar() {
                       })}
                     </div>
                   </div>
-                ))
-              )}
-            </nav>
+                ))}
+              </nav>
+            )}
 
-            <div className="mt-5 flex items-center justify-between border-t border-[#0B3C5D]/10 pt-4 dark:border-white/10 sm:hidden">
+            <div
+              className={cn(
+                "flex items-center justify-between sm:hidden",
+                !isHome &&
+                  "mt-5 border-t border-[#0B3C5D]/10 pt-4 dark:border-white/10"
+              )}
+            >
               <span className="text-xs font-medium text-[#43566B] dark:text-[#A6B8CA]">
                 {messages.theme.label}
               </span>
