@@ -1,28 +1,30 @@
 {
   "brand": {
-    "name": "Cox's Bazar 2027",
-    "tagline": "Seven Souls. One Destination.",
-    "shortName": "Cox's '27"
+    "name": "Jatrapoth",
+    "tagline": "Reusable Trip Planning Platform",
+    "shortName": "Jatrapoth"
   },
   "nav": {
     "home": "Home",
-    "dashboard": "Dashboard",
+    "plan": "Plan Your Trip",
+    "trips": "My Trips",
+    "dashboard": "Workspace",
     "itinerary": "Itinerary",
     "budget": "Budget",
     "destinations": "Destinations",
-    "hotel": "Hotel & Stay",
+    "hotel": "Accommodation",
     "transportation": "Transportation",
     "gallery": "Gallery",
-    "checklist": "Travel Checklist",
-    "members": "Family Members",
-    "gps": "GPS Sharing",
+    "checklist": "Checklist",
+    "members": "Travelers",
+    "map": "Map & Sharing",
     "notifications": "Notifications",
-    "admin": "Admin Panel",
-    "moreHub": "More Pages",
+    "admin": "Coordinator",
+    "moreHub": "Workspace Tools",
     "groups": {
-      "primary": "Core Plan",
-      "logistics": "Travel & Prep",
-      "family": "Family Hub"
+      "platform": "Platform",
+      "planning": "Trip Planning",
+      "coordination": "Tools & Coordination"
     },
     "menuLabel": "Open navigation menu",
     "closeMenuLabel": "Close navigation menu"
@@ -39,95 +41,80 @@
     "en": "EN"
   },
   "hero": {
-    "eyebrow": "Family Coastal Journey • Dhaka to Cox's Bazar",
-    "title": "Cox's Bazar 2027",
-    "tagline": "Seven Souls. One Destination.",
-    "description": "Our family's seven-member coastal gathering along the world's longest natural sea beach. Departing 27 January 2027 for unhurried mornings, ocean horizons, and shared memories.",
-    "dateLabel": "Trip Date",
-    "dateValue": "27 January 2027",
-    "departureLabel": "Departure",
-    "departureValue": "Dhaka, Bangladesh",
-    "membersLabel": "Travelers",
-    "membersValue": "7 Family Members",
-    "primaryCta": "View Itinerary",
-    "secondaryCta": "Trip Dashboard",
-    "scrollHint": "Scroll to explore"
+    "eyebrow": "Reusable Trip Planning Platform • First Destination: Cox's Bazar",
+    "title": "Plan Any Journey with Clarity and Calm",
+    "tagline": "Enter your dates, travelers, and budget—get a personalized trip workspace.",
+    "description": "Tell us where you're starting from, how many people are traveling, your dates, budget, and interests. Jatrapoth generates an organized workspace with day-by-day itineraries, budget splits, stays, checklists, and traveler tools.",
+    "primaryCta": "Plan Your Trip",
+    "secondaryCta": "Open Active Workspace",
+    "scrollHint": "See how it works"
   },
   "countdown": {
     "heading": "Time Until Departure",
-    "subheading": "27 January 2027 (Bangladesh Time)",
     "days": "Days",
     "hours": "Hours",
     "minutes": "Minutes",
     "seconds": "Seconds",
     "departedTitle": "Departure Day Has Arrived!",
-    "departedSubtitle": "Our seven-member journey to Cox's Bazar is underway.",
-    "syncing": "Calculating countdown..."
+    "departedSubtitle": "Your planned journey is ready to begin."
   },
-  "overview": {
-    "eyebrow": "Trip Foundation",
-    "heading": "The Journey at a Glance",
-    "subheading": "Key pillars of our planned winter coastal trip. Explore the dedicated pages below for detailed itineraries, budgets, stays, and family tools.",
-    "cards": {
-      "membersTitle": "7 Family Members",
-      "membersDesc": "Traveling and coordinating together as one group from Dhaka",
-      "dateTitle": "27 January 2027",
-      "dateDesc": "Target departure date for our coastal winter retreat",
-      "budgetTitle": "৳70,000 Target Budget",
-      "budgetDesc": "Estimated at ৳10,000 per person (target plan, not paid)",
-      "durationTitle": "4-Day Tentative Plan",
-      "durationDesc": "Overnight transit plus Himchari, Inani, and Marine Drive"
-    }
-  },
-  "homeDirectory": {
-    "eyebrow": "Explore the Platform",
-    "heading": "Dedicated Pages for Every Part of the Trip",
-    "subheading": "Keeping the homepage focused while giving itinerary, budget, transport, stay, and family coordination their own dedicated spaces.",
-    "openPage": "Open page"
+  "platformOverview": {
+    "eyebrow": "How It Works",
+    "heading": "From One Setup Form to a Full Workspace",
+    "subheading": "Create independent plans for families, friend groups, or solo escapes—each with its own dates, budget, travelers, and preferences.",
+    "steps": [
+      {
+        "title": "1. Configure Your Trip",
+        "desc": "Pick your destination, departure city, dates, group size, budget target, transport, stay tier, and travel interests."
+      },
+      {
+        "title": "2. Generate Your Workspace",
+        "desc": "We build a tailored multi-day itinerary, category budget split, accommodation plan, and packing checklist from your inputs."
+      },
+      {
+        "title": "3. Coordinate & Manage Trips",
+        "desc": "Customize travelers, explore attractions, switch between multiple saved trips, and track preparation locally."
+      }
+    ]
   },
   "destinations": {
-    "eyebrow": "Featured Coastline",
-    "heading": "Places Waiting for Us",
-    "subheading": "From volcanic coral shorelines to lush coastal hills—the curated stops on our tentative Cox's Bazar route.",
-    "statusTentative": "Tentative Stop",
+    "eyebrow": "Supported Destinations",
+    "heading": "Starting with Cox's Bazar, Built to Expand",
+    "subheading": "Cox's Bazar is fully available today, backed by an extensible destination catalog ready for future regions.",
+    "statusTentative": "Suggested Stop",
     "bestTimeLabel": "Best Time",
-    "phaseNote": "Interactive OpenStreetMap via MapLibre GL JS will be integrated in the map phase."
+    "phaseNote": "Interactive OpenStreetMap via MapLibre GL JS connects in the map integration phase."
   },
   "itinerary": {
-    "eyebrow": "Detailed Schedule",
-    "heading": "Day-by-Day Tentative Plan",
-    "subheading": "Designed so everyone—elders and younger travelers alike—has time to rest and enjoy. All timings remain tentative until bookings are confirmed.",
-    "statusBadge": "Tentative Draft",
-    "phaseNote": "Timings, train schedules, and hotel check-in details will update once bookings are confirmed."
+    "eyebrow": "Dynamic Schedule",
+    "heading": "Day-by-Day Trip Itinerary",
+    "subheading": "Generated dynamically from your travel dates, preferred transport mode, and selected interests.",
+    "statusBadge": "Draft Plan",
+    "phaseNote": "Timings and stops adapt as your bookings and preferences evolve."
   },
   "budget": {
     "eyebrow": "Financial Blueprint",
-    "heading": "Target Budget Breakdown",
-    "subheading": "Our shared goal is ৳70,000 total (৳10,000 per person) across seven travelers. All category splits below are estimated targets, not actual expenses.",
+    "heading": "Dynamic Budget Breakdown",
+    "subheading": "Calculated directly from your trip's traveler count, duration, and target budget preferences.",
     "totalLabel": "Total Target Budget",
     "perPersonLabel": "Per Person Target",
-    "disclaimer": "Note: Figures represent estimated mock planning data. No actual payments or bookings are recorded yet.",
+    "disclaimer": "Note: Figures are estimated allocations derived from your trip configuration, not recorded payments.",
     "estimatedTag": "Estimated"
   },
   "gallery": {
-    "eyebrow": "Coastal Atmosphere",
-    "heading": "Frames of What Awaits",
-    "subheading": "Curated placeholder photography capturing the warmth and quiet beauty of Cox's Bazar. After our trip, this space becomes our shared family album.",
-    "placeholderNotice": "Curated placeholder visuals • Family uploads arrive in later phases"
-  },
-  "highlights": {
-    "eyebrow": "Why This Trip Matters",
-    "heading": "Crafted for Seven Souls",
-    "subheading": "More than a checklist—a thoughtful, unified travel companion designed specifically for our family's comfort and joy."
+    "eyebrow": "Destination Visuals",
+    "heading": "Curated Destination Gallery",
+    "subheading": "Curated placeholder photography for the selected destination. Future phases will enable per-trip traveler uploads.",
+    "placeholderNotice": "Curated placeholder visuals • Per-trip uploads arrive in later phases"
   },
   "footer": {
-    "about": "A dedicated digital travel platform built for our seven-member family journey from Dhaka to Cox's Bazar in January 2027.",
+    "about": "Jatrapoth — a reusable trip planning platform for organizing itineraries, budgets, stays, and travelers, starting with Cox's Bazar.",
     "navigationTitle": "Trip Planning",
-    "coordinationTitle": "Family & Hub",
-    "tripSummaryTitle": "Trip Snapshot",
+    "coordinationTitle": "Workspace Tools",
+    "tripSummaryTitle": "Active Trip",
     "statusTitle": "Frontend Status",
-    "statusPhase": "Multi-Page Frontend (Mock Data)",
-    "statusNotice": "All itinerary, accommodation, budget, and location entries currently display clearly labeled frontend mock/demo data.",
-    "copyright": "© 2027 Cox's Bazar 2027 • Built with care for our family journey"
+    "statusPhase": "Multi-Trip Frontend (Local State)",
+    "statusNotice": "Trips and checklists persist locally in your browser. No backend or Supabase database is connected yet.",
+    "copyright": "© 2027 Jatrapoth • Reusable Trip Planning Platform"
   }
 }

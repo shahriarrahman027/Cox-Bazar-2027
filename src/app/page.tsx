@@ -1,15 +1,13 @@
-import { FamilyHighlights } from "@/components/homepage/FamilyHighlights";
+import { DestinationShowcase } from "@/components/homepage/DestinationShowcase";
 import { HeroSection } from "@/components/homepage/HeroSection";
-import { HomeDirectory } from "@/components/homepage/HomeDirectory";
-import { TripOverview } from "@/components/homepage/TripOverview";
+import { PlatformOverview } from "@/components/homepage/PlatformOverview";
 
 export default function HomePage() {
   return (
     <>
       <HeroSection />
-      <TripOverview />
-      <HomeDirectory />
-      <FamilyHighlights />
+      <PlatformOverview />
+      <DestinationShowcase />
     </>
   );
 }

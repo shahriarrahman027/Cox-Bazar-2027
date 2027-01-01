@@ -39,14 +39,14 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "কক্সবাজার ২০২৭ — সাতটি প্রাণ। একটি গন্তব্য। | Cox's Bazar 2027",
+  title: "যাত্রাপথ — ভ্রমণ পরিকল্পনা প্ল্যাটফর্ম | Jatrapoth Trip Planner",
   description:
-    "ঢাকা থেকে কক্সবাজার—পরিবারের সাত সদস্যের ২৭ জানুয়ারি ২০২৭ সালের সমুদ্রযাত্রার জন্য নির্মিত ডিজিটাল ভ্রমণ প্ল্যাটফর্ম।",
+    "গন্তব্য, তারিখ, যাত্রী সংখ্যা ও বাজেট দিয়ে তৈরি করুন আপনার ব্যক্তিগত ভ্রমণ ওয়ার্কস্পেস। কক্সবাজার দিয়ে শুরু।",
   keywords: [
-    "Cox's Bazar 2027",
-    "কক্সবাজার ২০২৭",
-    "Family Trip Bangladesh",
-    "Seven Souls One Destination",
+    "Trip Planning Platform",
+    "Cox's Bazar",
+    "Bangladesh Travel Planner",
+    "Jatrapoth",
   ],
 };
 

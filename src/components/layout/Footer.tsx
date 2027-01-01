@@ -3,16 +3,26 @@
 import React from "react";
 import Link from "next/link";
 import { Calendar, Compass, MapPin, Users, Wallet } from "lucide-react";
-import { TRIP_METADATA } from "@/data/mockTripData";
+import { getDestinationConfig } from "@/data/destinations";
 import { useLocale } from "@/hooks/useLocale";
-import { ALL_ROUTES } from "@/lib/navigation";
-import { formatBdt, pickText, toLocaleDigits } from "@/lib/utils";
+import { useTrips } from "@/hooks/useTrips";
+import {
+  COORDINATION_NAV_ROUTES,
+  PLANNING_NAV_ROUTES,
+  PLATFORM_NAV_ROUTES,
+} from "@/lib/navigation";
+import { formatBdt, formatTripDate, pickText, toLocaleDigits } from "@/lib/utils";
 
 export function Footer() {
   const { locale, messages } = useLocale();
+  const { activeTrip } = useTrips();
+  const dest = getDestinationConfig(activeTrip.destinationId);
 
-  const planningLinks = ALL_ROUTES.slice(0, 7);
-  const coordinationLinks = ALL_ROUTES.slice(7);
+  const planningLinks = [...PLATFORM_NAV_ROUTES, ...PLANNING_NAV_ROUTES.slice(0, 4)];
+  const coordinationLinks = [
+    ...PLANNING_NAV_ROUTES.slice(4),
+    ...COORDINATION_NAV_ROUTES,
+  ];
 
   return (
     <footer className="border-t border-[#0B3C5D]/10 bg-[#081B2E] text-[#E6EEF6] dark:border-white/10 dark:bg-[#040C14]">
@@ -74,7 +84,7 @@ export function Footer() {
             </ul>
           </div>
 
-          {/* Trip Snapshot */}
+          {/* Active Trip Snapshot */}
           <div className="lg:col-span-2">
             <h3 className="text-xs font-semibold uppercase tracking-[0.16em] text-[#5EEAD4]">
               {messages.footer.tripSummaryTitle}
@@ -83,32 +93,28 @@ export function Footer() {
               <li className="flex items-center gap-2.5">
                 <MapPin className="h-4 w-4 shrink-0 text-[#F28C52]" />
                 <span>
-                  {pickText(TRIP_METADATA.departureCity, locale)} →{" "}
-                  {pickText(TRIP_METADATA.destination, locale)}
+                  {activeTrip.departureCity} → {pickText(dest.name, locale)}
                 </span>
               </li>
               <li className="flex items-center gap-2.5">
                 <Calendar className="h-4 w-4 shrink-0 text-[#F28C52]" />
-                <span>{pickText(TRIP_METADATA.displayDate, locale)}</span>
+                <span>{formatTripDate(activeTrip.startDate, locale)}</span>
               </li>
               <li className="flex items-center gap-2.5">
                 <Users className="h-4 w-4 shrink-0 text-[#F28C52]" />
                 <span>
-                  {toLocaleDigits(TRIP_METADATA.memberCount, locale)}{" "}
-                  {locale === "bn" ? "জন সদস্য" : "Members"}
+                  {toLocaleDigits(activeTrip.travelerCount, locale)}{" "}
+                  {locale === "bn" ? "জন যাত্রী" : "Travelers"}
                 </span>
               </li>
               <li className="flex items-center gap-2.5">
                 <Wallet className="h-4 w-4 shrink-0 text-[#F28C52]" />
-                <span>
-                  {formatBdt(TRIP_METADATA.totalTargetBudgetBdt, locale)}{" "}
-                  {locale === "bn" ? "(লক্ষ্য)" : "(Target)"}
-                </span>
+                <span>{formatBdt(activeTrip.totalBudgetBdt, locale)}</span>
               </li>
             </ul>
           </div>
 
-          {/* Phase Status */}
+          {/* Status */}
           <div className="lg:col-span-3">
             <h3 className="text-xs font-semibold uppercase tracking-[0.16em] text-[#5EEAD4]">
               {messages.footer.statusTitle}
@@ -127,9 +133,7 @@ export function Footer() {
         <div className="mt-12 border-t border-white/10 pt-6 text-center text-xs text-[#8297ad] sm:flex sm:items-center sm:justify-between sm:text-left">
           <p>{messages.footer.copyright}</p>
           <p className="font-mono-tabular mt-2 sm:mt-0">
-            {locale === "bn"
-              ? "ঢাকা → কক্সবাজার • ২৭.০১.২০২৭"
-              : "DHAKA → COX'S BAZAR • 27.01.2027"}
+            {activeTrip.title}
           </p>
         </div>
       </div>

@@ -15,14 +15,45 @@ export function toLocaleDigits(value: number | string, locale: Locale): string {
 }
 
 export function formatBdt(amount: number, locale: Locale): string {
-  // Format with en-IN for consistent South Asian grouping across Node and browser ICU,
-  // then convert digits deterministically to avoid SSR/client hydration mismatches.
   const formatted = new Intl.NumberFormat("en-IN", {
     maximumFractionDigits: 0,
-  }).format(amount);
+  }).format(Math.round(amount));
   return `৳${toLocaleDigits(formatted, locale)}`;
 }
 
 export function pickText(text: LocalizedText, locale: Locale): string {
   return text[locale];
+}
+
+export function calculateDurationDays(startDate: string, endDate: string): number {
+  const start = new Date(`${startDate}T00:00:00`);
+  const end = new Date(`${endDate}T00:00:00`);
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return 1;
+  const diffDays = Math.round((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24));
+  return Math.max(1, diffDays + 1);
+}
+
+export function addDaysIso(startDate: string, offsetDays: number): string {
+  const base = new Date(`${startDate}T00:00:00`);
+  if (Number.isNaN(base.getTime())) return startDate;
+  base.setDate(base.getDate() + offsetDays);
+  const y = base.getFullYear();
+  const m = String(base.getMonth() + 1).padStart(2, "0");
+  const d = String(base.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+export function formatTripDate(isoDate: string, locale: Locale): string {
+  const date = new Date(`${isoDate}T00:00:00`);
+  if (Number.isNaN(date.getTime())) return isoDate;
+  const formatted = new Intl.DateTimeFormat(locale === "bn" ? "bn-BD" : "en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  }).format(date);
+  return locale === "bn" ? toLocaleDigits(formatted, "bn") : formatted;
+}
+
+export function toBdtIsoTimestamp(dateStr: string): string {
+  return `${dateStr}T00:00:00+06:00`;
 }

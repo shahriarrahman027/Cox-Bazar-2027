@@ -2,16 +2,22 @@
 
 import React from "react";
 import { Clock } from "lucide-react";
-import { TRIP_METADATA } from "@/data/mockTripData";
 import { useCountdown } from "@/hooks/useCountdown";
 import { useLocale } from "@/hooks/useLocale";
 import { toLocaleDigits } from "@/lib/utils";
 
-export function CountdownTimer() {
+interface CountdownTimerProps {
+  targetIsoDate: string;
+  subheading?: string;
+}
+
+export function CountdownTimer({
+  targetIsoDate,
+  subheading,
+}: CountdownTimerProps) {
   const { locale, messages } = useLocale();
-  const { ready, isDeparted, days, hours, minutes, seconds } = useCountdown(
-    TRIP_METADATA.departureIsoDate
-  );
+  const { ready, isDeparted, days, hours, minutes, seconds } =
+    useCountdown(targetIsoDate);
 
   const units = [
     { key: "days", value: days, label: messages.countdown.days },
@@ -21,15 +27,15 @@ export function CountdownTimer() {
   ];
 
   return (
-    <div className="rounded-3xl border border-white/20 bg-[#081B2E]/65 p-5 text-white shadow-2xl backdrop-blur-md sm:p-6">
+    <div className="rounded-3xl border border-white/20 bg-[#081B2E]/85 p-5 text-white shadow-xl backdrop-blur-md dark:border-white/12 dark:bg-[#0D1F31] sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/12 pb-3.5">
         <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.16em] text-[#5EEAD4]">
           <Clock className="h-3.5 w-3.5" />
           <span>{messages.countdown.heading}</span>
         </div>
-        <span className="text-xs text-white/75">
-          {messages.countdown.subheading}
-        </span>
+        {subheading ? (
+          <span className="text-xs text-white/75">{subheading}</span>
+        ) : null}
       </div>
 
       {isDeparted ? (

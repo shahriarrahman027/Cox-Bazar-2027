@@ -10,15 +10,16 @@ import {
   Menu,
   Monitor,
   Moon,
+  Plus,
   Sun,
   X,
 } from "lucide-react";
 import { useTheme } from "next-themes";
 import { useLocale } from "@/hooks/useLocale";
 import {
-  FAMILY_NAV_ROUTES,
-  LOGISTICS_NAV_ROUTES,
-  PRIMARY_NAV_ROUTES,
+  COORDINATION_NAV_ROUTES,
+  PLANNING_NAV_ROUTES,
+  PLATFORM_NAV_ROUTES,
 } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 
@@ -75,8 +76,20 @@ export function Navbar() {
     };
   }, []);
 
-  const moreActive = [...LOGISTICS_NAV_ROUTES, ...FAMILY_NAV_ROUTES].some(
-    (item) => pathname === item.href
+  const topLevelLinks = [
+    { href: "/", key: "home" as const },
+    { href: "/dashboard", key: "dashboard" as const },
+    { href: "/itinerary", key: "itinerary" as const },
+    { href: "/budget", key: "budget" as const },
+    { href: "/trips", key: "trips" as const },
+  ];
+
+  const workspaceDropdownRoutes = [
+    ...PLANNING_NAV_ROUTES,
+    ...COORDINATION_NAV_ROUTES,
+  ];
+  const moreActive = workspaceDropdownRoutes.some(
+    (item) => pathname === item.href && !topLevelLinks.some((t) => t.href === item.href)
   );
 
   const themeOptions = [
@@ -139,7 +152,7 @@ export function Navbar() {
           aria-label="Primary navigation"
           className="hidden items-center gap-1 lg:flex"
         >
-          {PRIMARY_NAV_ROUTES.map((item) => {
+          {topLevelLinks.map((item) => {
             const active = pathname === item.href;
             return (
               <Link
@@ -150,8 +163,8 @@ export function Navbar() {
                   "rounded-lg px-3 py-1.5 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0D9488]",
                   active
                     ? solidNav
-                      ? "bg-[#0B3C5D]/10 text-[#0B3C5D] font-semibold dark:bg-[#2DD4BF]/15 dark:text-[#5EEAD4]"
-                      : "bg-white/20 text-white font-semibold"
+                      ? "bg-[#0B3C5D]/10 font-semibold text-[#0B3C5D] dark:bg-[#2DD4BF]/15 dark:text-[#5EEAD4]"
+                      : "bg-white/20 font-semibold text-white"
                     : solidNav
                       ? "text-[#33485E] hover:bg-[#0B3C5D]/6 hover:text-[#081B2E] dark:text-[#C4D3E2] dark:hover:bg-white/8 dark:hover:text-white"
                       : "text-white/90 hover:bg-white/12 hover:text-white"
@@ -162,7 +175,7 @@ export function Navbar() {
             );
           })}
 
-          {/* More Hub Dropdown */}
+          {/* Workspace Modules Dropdown */}
           <div ref={dropdownRef} className="relative">
             <button
               type="button"
@@ -172,8 +185,8 @@ export function Navbar() {
                 "inline-flex cursor-pointer items-center gap-1 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0D9488]",
                 moreActive || moreOpen
                   ? solidNav
-                    ? "bg-[#0B3C5D]/10 text-[#0B3C5D] font-semibold dark:bg-[#2DD4BF]/15 dark:text-[#5EEAD4]"
-                    : "bg-white/20 text-white font-semibold"
+                    ? "bg-[#0B3C5D]/10 font-semibold text-[#0B3C5D] dark:bg-[#2DD4BF]/15 dark:text-[#5EEAD4]"
+                    : "bg-white/20 font-semibold text-white"
                   : solidNav
                     ? "text-[#33485E] hover:bg-[#0B3C5D]/6 hover:text-[#081B2E] dark:text-[#C4D3E2] dark:hover:bg-white/8 dark:hover:text-white"
                     : "text-white/90 hover:bg-white/12 hover:text-white"
@@ -195,15 +208,15 @@ export function Navbar() {
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: 6, scale: 0.98 }}
                   transition={{ duration: 0.16 }}
-                  className="absolute right-0 mt-2.5 w-[380px] rounded-2xl border border-[#0B3C5D]/12 bg-[#FAF8F4] p-4 shadow-xl dark:border-white/12 dark:bg-[#0D1F31]"
+                  className="absolute right-0 mt-2.5 w-[400px] rounded-2xl border border-[#0B3C5D]/12 bg-[#FAF8F4] p-4 shadow-xl dark:border-white/12 dark:bg-[#0D1F31]"
                 >
                   <div className="grid grid-cols-2 gap-4">
                     <div>
                       <p className="px-2.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#0D9488] dark:text-[#2DD4BF]">
-                        {messages.nav.groups.logistics}
+                        {messages.nav.groups.planning}
                       </p>
                       <div className="mt-2 space-y-1">
-                        {LOGISTICS_NAV_ROUTES.map((item) => {
+                        {PLANNING_NAV_ROUTES.map((item) => {
                           const active = pathname === item.href;
                           return (
                             <Link
@@ -226,10 +239,10 @@ export function Navbar() {
 
                     <div>
                       <p className="px-2.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#E06D3B] dark:text-[#F28C52]">
-                        {messages.nav.groups.family}
+                        {messages.nav.groups.coordination}
                       </p>
                       <div className="mt-2 space-y-1">
-                        {FAMILY_NAV_ROUTES.map((item) => {
+                        {COORDINATION_NAV_ROUTES.map((item) => {
                           const active = pathname === item.href;
                           return (
                             <Link
@@ -258,6 +271,14 @@ export function Navbar() {
 
         {/* Controls */}
         <div className="flex items-center gap-2">
+          <Link
+            href="/plan"
+            className="hidden items-center gap-1 rounded-full bg-[#E06D3B] px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#cc5d2d] sm:inline-flex"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            <span>{messages.nav.plan}</span>
+          </Link>
+
           {/* Language Switcher */}
           <div
             role="group"
@@ -301,7 +322,7 @@ export function Navbar() {
             </button>
           </div>
 
-          {/* Theme Switcher (Desktop) */}
+          {/* Theme Switcher */}
           <div
             role="group"
             aria-label={messages.theme.label}
@@ -369,9 +390,9 @@ export function Navbar() {
           >
             <nav aria-label="Mobile navigation" className="space-y-4">
               {[
-                { title: messages.nav.groups.primary, items: PRIMARY_NAV_ROUTES },
-                { title: messages.nav.groups.logistics, items: LOGISTICS_NAV_ROUTES },
-                { title: messages.nav.groups.family, items: FAMILY_NAV_ROUTES },
+                { title: messages.nav.groups.platform, items: PLATFORM_NAV_ROUTES },
+                { title: messages.nav.groups.planning, items: PLANNING_NAV_ROUTES },
+                { title: messages.nav.groups.coordination, items: COORDINATION_NAV_ROUTES },
               ].map((group) => (
                 <div key={group.title}>
                   <p className="px-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#0D9488] dark:text-[#2DD4BF]">
