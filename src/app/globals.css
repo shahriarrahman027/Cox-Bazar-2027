@@ -60,3 +60,131 @@ body {
   background-color: rgba(13, 148, 136, 0.22);
   color: inherit;
 }
+
+@keyframes ocean-wave-drift {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+@keyframes ocean-wave-drift-reverse {
+  0% {
+    transform: translate3d(-50%, 0, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes ocean-sun-glint {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scaleX(0.95);
+  }
+  50% {
+    opacity: 0.9;
+    transform: scaleX(1.06);
+  }
+}
+
+@keyframes ocean-caustic-sway {
+  0%,
+  100% {
+    transform: translate3d(-1.5%, 0, 0) skewX(-3deg);
+    opacity: 0.28;
+  }
+  50% {
+    transform: translate3d(1.5%, 4px, 0) skewX(3deg);
+    opacity: 0.5;
+  }
+}
+
+@keyframes ocean-bubble-rise {
+  0% {
+    transform: translate3d(0, 0, 0) scale(0.85);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.65;
+  }
+  85% {
+    opacity: 0.5;
+  }
+  100% {
+    transform: translate3d(var(--bubble-drift, 10px), -140px, 0) scale(1.05);
+    opacity: 0;
+  }
+}
+
+@keyframes ocean-particle-float {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+    opacity: 0.22;
+  }
+  50% {
+    transform: translate3d(var(--particle-dx, 14px), var(--particle-dy, -18px), 0);
+    opacity: 0.68;
+  }
+}
+
+@keyframes ocean-biolum-pulse {
+  0%,
+  100% {
+    transform: scale(0.88);
+    opacity: 0.2;
+  }
+  50% {
+    transform: scale(1.18);
+    opacity: 0.78;
+  }
+}
+
+.ocean-wave-slow {
+  animation: ocean-wave-drift 18s linear infinite;
+  will-change: transform;
+}
+
+.ocean-wave-fast {
+  animation: ocean-wave-drift-reverse 12s linear infinite;
+  will-change: transform;
+}
+
+.ocean-sun-glint {
+  animation: ocean-sun-glint 4.8s ease-in-out infinite;
+}
+
+.ocean-caustic-ray {
+  animation: ocean-caustic-sway 9s ease-in-out infinite;
+}
+
+.ocean-bubble {
+  animation: ocean-bubble-rise var(--bubble-duration, 7s) ease-in infinite;
+  animation-delay: var(--bubble-delay, 0s);
+}
+
+.ocean-particle {
+  animation: ocean-particle-float var(--particle-duration, 8s) ease-in-out infinite;
+  animation-delay: var(--particle-delay, 0s);
+}
+
+.ocean-biolum {
+  animation: ocean-biolum-pulse var(--biolum-duration, 5s) ease-in-out infinite;
+  animation-delay: var(--biolum-delay, 0s);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ocean-wave-slow,
+  .ocean-wave-fast,
+  .ocean-sun-glint,
+  .ocean-caustic-ray,
+  .ocean-bubble,
+  .ocean-particle,
+  .ocean-biolum {
+    animation: none !important;
+  }
+}

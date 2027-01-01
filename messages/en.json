@@ -123,5 +123,139 @@
     "statusPhase": "Personalized Workspaces (Local State)",
     "statusNotice": "Each trip is stored independently by unique trip ID. No backend or Supabase database is connected yet.",
     "copyright": "© 2027 Cox's Bazar Planner • Personalized Trip Planning Platform"
+  },
+  "planner": {
+    "eyebrow": "Trip Planner",
+    "pageTitle": "Shape Your Journey",
+    "pageSubtitle": "Set your journey step by step as you descend beneath the ocean surface.",
+    "stepOf": "Step {current} of {total}",
+    "progressLabel": "Complete",
+    "back": "Back",
+    "continue": "Continue",
+    "reviewAction": "Review Trip Plan",
+    "editAgain": "Edit Details",
+    "depthZones": {
+      "surface": {
+        "depth": "0m",
+        "label": "Ocean Surface & Sunlight",
+        "stepTitle": "Destination & Dates",
+        "stepSubtitle": "Choose your destination and set your departure and return dates."
+      },
+      "shallow": {
+        "depth": "-12m",
+        "label": "Shallow Turquoise Water",
+        "stepTitle": "Travelers",
+        "stepSubtitle": "Tell us how many people are traveling and the style of your trip."
+      },
+      "deep": {
+        "depth": "-45m",
+        "label": "Deep Blue & Light Rays",
+        "stepTitle": "Travel Preferences",
+        "stepSubtitle": "Pick your preferred transport mode and stay tier."
+      },
+      "abyss": {
+        "depth": "-120m",
+        "label": "Deep Ocean & Bioluminescence",
+        "stepTitle": "Budget & Notes",
+        "stepSubtitle": "Set your total trip budget and note any extra requirements."
+      }
+    },
+    "step1": {
+      "destinationLabel": "Destination",
+      "destinationName": "Cox's Bazar",
+      "destinationRegion": "Chattogram Division • Bangladesh",
+      "destinationOnlyNote": "Currently the only active destination • Sajek, Sundarbans & Sylhet arrive next",
+      "departureDateLabel": "Departure Date",
+      "returnDateLabel": "Return Date",
+      "durationPreview": "Trip duration: {days} Days • {nights} Nights"
+    },
+    "step2": {
+      "travelersLabel": "Number of Travelers",
+      "travelersPlaceholder": "e.g. 4",
+      "travelersUnit": "travelers",
+      "soloLockedHint": "Traveler count is set to 1 for a Solo journey.",
+      "travelTypeLabel": "Travel Type",
+      "travelTypes": {
+        "family": {
+          "title": "Family",
+          "desc": "Comfortable, coordinated trip for relatives"
+        },
+        "friends": {
+          "title": "Friends",
+          "desc": "Group getaway along the coast"
+        },
+        "solo": {
+          "title": "Solo",
+          "desc": "Unrushed personal coastal escape"
+        }
+      }
+    },
+    "step3": {
+      "transportLabel": "Transport",
+      "transports": {
+        "train": {
+          "title": "Train",
+          "desc": "Scenic railway journey"
+        },
+        "bus": {
+          "title": "Bus",
+          "desc": "Direct AC & sleeper coaches"
+        },
+        "plane": {
+          "title": "Plane",
+          "desc": "Fastest domestic flight"
+        }
+      },
+      "hotelLabel": "Hotel Preference",
+      "hotels": {
+        "budget": {
+          "title": "Budget",
+          "desc": "Clean, economical stay"
+        },
+        "standard": {
+          "title": "Standard",
+          "desc": "Well-rated, comfortable stay"
+        },
+        "premium": {
+          "title": "Premium",
+          "desc": "Beachfront resorts & top comfort"
+        }
+      }
+    },
+    "step4": {
+      "budgetLabel": "Total Trip Budget (BDT)",
+      "budgetPlaceholder": "e.g. 70000",
+      "perPersonEstimate": "Estimated per person: {amount}",
+      "notesLabel": "Additional Preferences or Requirements (Optional)",
+      "notesPlaceholder": "e.g. Sea-view rooms, elderly/child accessibility, dietary notes, specific stops..."
+    },
+    "validation": {
+      "departureRequired": "Please select a departure date.",
+      "returnRequired": "Please select a return date.",
+      "returnBeforeDeparture": "Return date cannot be earlier than departure date.",
+      "travelersRequired": "Please enter a traveler count between 1 and 30.",
+      "travelTypeRequired": "Please choose a travel type.",
+      "transportRequired": "Please select a mode of transport.",
+      "hotelRequired": "Please select a hotel preference.",
+      "budgetRequired": "Please enter a total budget of at least ৳1,000."
+    },
+    "review": {
+      "badge": "Review Ready • Frontend Preview",
+      "title": "Your Cox's Bazar Journey Summary",
+      "subtitle": "Review your selections before continuing to account sign-in or registration. You can step back at any time to adjust details.",
+      "destination": "Destination",
+      "dates": "Dates & Duration",
+      "travelers": "Travelers & Type",
+      "transport": "Transport",
+      "hotel": "Hotel Preference",
+      "budget": "Total Budget",
+      "perPerson": "Per Person Estimate",
+      "notes": "Additional Notes",
+      "noNotes": "No additional requirements noted",
+      "accountCardTitle": "Continue to Account Setup",
+      "accountCardBody": "Admin login and registration will connect here in the next phase so you can save this trip, invite travelers, and open your shared workspace.",
+      "continueToAccount": "Continue to Account",
+      "accountPendingNotice": "Account login and trip creation are not active yet in this frontend-only build. All of your entered selections remain preserved in this session."
+    }
   }
 }
