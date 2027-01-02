@@ -12,6 +12,10 @@ interface FreediverSceneCanvasProps {
   stepIndex: number;
   /** Navigation direction: 1 (dive deeper) or -1 (return upward) */
   direction: 1 | -1;
+  /** Active after completing Step 4: diver approaches vertical rope, grabs it, pulls upright, and holds. */
+  isFinalHold?: boolean;
+  /** Called once the RopeHoldEntry transition finishes and settles into RopeHoldIdle. */
+  onFinalHoldSettled?: () => void;
   reducedMotion: boolean;
 }
 
@@ -24,11 +28,19 @@ declare global {
 export function FreediverSceneCanvas({
   stepIndex,
   direction,
+  isFinalHold = false,
+  onFinalHoldSettled,
   reducedMotion,
 }: FreediverSceneCanvasProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const controllerRef = useRef<FreediverSceneController | null>(null);
-  const initialPropsRef = useRef({ stepIndex, reducedMotion });
+  const initialPropsRef = useRef({
+    stepIndex,
+    isFinalHold,
+    reducedMotion,
+  });
+  const onFinalHoldSettledRef = useRef(onFinalHoldSettled);
+  onFinalHoldSettledRef.current = onFinalHoldSettled;
 
   const [status, setStatus] = useState<FreediverSceneStatus>({
     ready: false,
@@ -50,8 +62,10 @@ export function FreediverSceneCanvas({
       modelUrl: "/models/freediver.glb",
       dracoPath: "/draco/",
       initialStepIndex: initialPropsRef.current.stepIndex,
+      initialFinalHold: initialPropsRef.current.isFinalHold,
       reducedMotion: initialPropsRef.current.reducedMotion,
       onStatusChange: (next) => setStatus(next),
+      onFinalHoldSettled: () => onFinalHoldSettledRef.current?.(),
     });
 
     controllerRef.current = controller;
@@ -73,6 +87,18 @@ export function FreediverSceneCanvas({
     controllerRef.current?.setStep(stepIndex, direction);
   }, [stepIndex, direction]);
 
+  // Trigger or release the Step 4 final rope-hold interaction cleanly without remounting
+  useEffect(() => {
+    controllerRef.current?.setFinalHold(isFinalHold);
+  }, [isFinalHold]);
+
+  // If WebGL falls back while entering final hold, immediately reveal summary
+  useEffect(() => {
+    if (isFinalHold && (!status.webglSupported || Boolean(status.error))) {
+      onFinalHoldSettledRef.current?.();
+    }
+  }, [isFinalHold, status.webglSupported, status.error]);
+
   // Sync reduced motion changes
   useEffect(() => {
     controllerRef.current?.setReducedMotion(reducedMotion);
@@ -88,6 +114,7 @@ export function FreediverSceneCanvas({
       data-loaded-clips={status.loadedClips.join(",")}
       data-bones={status.boneCount}
       data-triangles={status.triangleCount}
+      data-final-hold={isFinalHold ? "true" : "false"}
       className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#0d2433] select-none"
     >
       <div ref={containerRef} className="h-full w-full" />

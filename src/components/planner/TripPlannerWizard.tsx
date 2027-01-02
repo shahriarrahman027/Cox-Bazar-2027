@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useRef, useState, useSyncExternalStore } from "react";
+import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
@@ -176,12 +176,33 @@ export function TripPlannerWizard() {
 
   const [stepIndex, setStepIndex] = useState<number>(0);
   const [direction, setDirection] = useState<1 | -1>(1);
+  const [isFinalHold, setIsFinalHold] = useState<boolean>(false);
+  const [isSettlingRopeHold, setIsSettlingRopeHold] = useState<boolean>(false);
   const [showReview, setShowReview] = useState<boolean>(false);
   const [accountNoticeVisible, setAccountNoticeVisible] = useState<boolean>(false);
   const [formData, setFormData] = useState<PlannerFormState>(INITIAL_PLANNER_STATE);
   const [errors, setErrors] = useState<StepErrors>({});
   const touchStartRef = useRef<{ x: number; y: number; ignore: boolean } | null>(null);
   const cardScrollRef = useRef<HTMLDivElement | null>(null);
+  const settleTimerRef = useRef<number | null>(null);
+
+  const handleFinalHoldSettled = useCallback(() => {
+    if (settleTimerRef.current !== null) {
+      window.clearTimeout(settleTimerRef.current);
+      settleTimerRef.current = null;
+    }
+    setIsSettlingRopeHold(false);
+    setShowReview(true);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (settleTimerRef.current !== null) {
+        window.clearTimeout(settleTimerRef.current);
+        settleTimerRef.current = null;
+      }
+    };
+  }, []);
 
   const isSurface = stepIndex === 0;
   const activeDepthKey = DEPTH_KEYS[stepIndex];
@@ -197,7 +218,7 @@ export function TripPlannerWizard() {
   };
 
   const advanceStep = useCallback(() => {
-    if (showReview) return;
+    if (showReview || isSettlingRopeHold) return;
     const stepErrors = validatePlannerStep(formData, stepIndex, p.validation);
     if (Object.keys(stepErrors).length > 0) {
       setErrors(stepErrors);
@@ -208,12 +229,28 @@ export function TripPlannerWizard() {
     setDirection(1);
 
     if (stepIndex < 3) {
+      setIsFinalHold(false);
       setStepIndex((prev) => prev + 1);
     } else {
       setAccountNoticeVisible(false);
-      setShowReview(true);
+      setIsFinalHold(true);
+      if (prefersReducedMotion) {
+        setIsSettlingRopeHold(false);
+        setShowReview(true);
+      } else {
+        setIsSettlingRopeHold(true);
+        if (settleTimerRef.current !== null) {
+          window.clearTimeout(settleTimerRef.current);
+        }
+        // Fallback safety guard aligned with 3.2s RopeHoldEntry + crossfade
+        settleTimerRef.current = window.setTimeout(() => {
+          settleTimerRef.current = null;
+          setIsSettlingRopeHold(false);
+          setShowReview(true);
+        }, 4200);
+      }
     }
-  }, [showReview, stepIndex, formData, p.validation]);
+  }, [showReview, isSettlingRopeHold, stepIndex, formData, p.validation, prefersReducedMotion]);
 
   const handleContinue = (e: React.FormEvent) => {
     e.preventDefault();
@@ -223,7 +260,13 @@ export function TripPlannerWizard() {
   const handleBack = useCallback(() => {
     setErrors({});
     setDirection(-1);
-    if (showReview) {
+    if (settleTimerRef.current !== null) {
+      window.clearTimeout(settleTimerRef.current);
+      settleTimerRef.current = null;
+    }
+    if (showReview || isSettlingRopeHold || isFinalHold) {
+      setIsSettlingRopeHold(false);
+      setIsFinalHold(false);
       setShowReview(false);
       setAccountNoticeVisible(false);
       return;
@@ -231,7 +274,7 @@ export function TripPlannerWizard() {
     if (stepIndex > 0) {
       setStepIndex((prev) => prev - 1);
     }
-  }, [showReview, stepIndex]);
+  }, [showReview, isSettlingRopeHold, isFinalHold, stepIndex]);
 
   const handleTouchStart = (e: React.TouchEvent<HTMLElement>) => {
     const touch = e.touches[0];
@@ -278,9 +321,15 @@ export function TripPlannerWizard() {
 
   const handleJumpToStep = (targetIndex: number) => {
     if (targetIndex > stepIndex && !showReview) return;
-    if (targetIndex === stepIndex && !showReview) return;
+    if (targetIndex === stepIndex && !showReview && !isSettlingRopeHold) return;
+    if (settleTimerRef.current !== null) {
+      window.clearTimeout(settleTimerRef.current);
+      settleTimerRef.current = null;
+    }
     setErrors({});
     setDirection(targetIndex < stepIndex || showReview ? -1 : 1);
+    setIsSettlingRopeHold(false);
+    setIsFinalHold(false);
     setShowReview(false);
     setAccountNoticeVisible(false);
     setStepIndex(targetIndex);
@@ -481,6 +530,8 @@ export function TripPlannerWizard() {
       <FreediverSceneCanvas
         stepIndex={stepIndex}
         direction={direction}
+        isFinalHold={isFinalHold}
+        onFinalHoldSettled={handleFinalHoldSettled}
         reducedMotion={prefersReducedMotion}
       />
 
@@ -1050,15 +1101,22 @@ export function TripPlannerWizard() {
 
                   <button
                     type="submit"
+                    disabled={isSettlingRopeHold}
                     className={cn(
-                      "inline-flex cursor-pointer items-center gap-2 rounded-full px-7 py-3 text-sm font-bold text-white shadow-lg transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F9AD7F]",
+                      "inline-flex cursor-pointer items-center gap-2 rounded-full px-7 py-3 text-sm font-bold text-white shadow-lg transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F9AD7F] disabled:cursor-wait disabled:opacity-75",
                       isSurface
                         ? "bg-[#E06D3B] hover:bg-[#cc5d2d]"
                         : "bg-[#156E84] hover:bg-[#11596B]"
                     )}
                   >
                     <span>
-                      {stepIndex === 3 ? p.reviewAction : p.continue}
+                      {isSettlingRopeHold
+                        ? locale === "bn"
+                          ? "গভীরে স্থির হচ্ছেন..."
+                          : "Holding the dive line..."
+                        : stepIndex === 3
+                          ? p.reviewAction
+                          : p.continue}
                     </span>
                     <ArrowRight className="h-4 w-4" />
                   </button>

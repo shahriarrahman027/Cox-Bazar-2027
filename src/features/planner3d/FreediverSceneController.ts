@@ -453,6 +453,10 @@ export class FreediverSceneController {
       this.ropeAnchorBlend = 1;
       this.crossfadeTo("RopeHoldIdle", 0.05, THREE.LoopRepeat, 1.0);
       this.syncModelRootPoseTransform(true);
+      if (this.pendingFinalSettle) {
+        this.pendingFinalSettle = false;
+        this.onFinalHoldSettled?.();
+      }
     }
 
     this.emitStatus({
@@ -508,6 +512,7 @@ export class FreediverSceneController {
 
   public setStep(stepIndex: number, direction: 1 | -1) {
     if (this.isDisposed) return;
+    if (this.isFinalHold && stepIndex === 3) return;
     if (this.isFinalHold && stepIndex < 3) {
       this.isFinalHold = false;
       this.pendingFinalSettle = false;
@@ -553,8 +558,8 @@ export class FreediverSceneController {
   public playClip(clipName: DiverClipName) {
     if (this.isDisposed || !this.mixer) return;
     this.pendingDuckFollowUp = null;
-    if (clipName === "DuckDive") {
-      this.crossfadeTo("DuckDive", 0.35, THREE.LoopOnce, 1.0, 0);
+    if (clipName === "DuckDive" || clipName === "RopeHoldEntry") {
+      this.crossfadeTo(clipName, 0.35, THREE.LoopOnce, 1.0, 0);
     } else {
       this.crossfadeTo(clipName, 0.45, THREE.LoopRepeat, 1.0, 0);
     }
