@@ -446,7 +446,7 @@ export function TripPlannerWizard() {
       aria-label={p.pageTitle}
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
-      className="relative flex h-dvh w-full flex-col justify-center overflow-hidden pt-16 pb-4 sm:pt-20 sm:pb-6"
+      className="relative flex h-dvh w-full flex-col justify-start overflow-x-hidden overflow-y-hidden pt-15 pb-3 sm:pt-18 sm:pb-5 md:justify-center"
     >
       {/* Minimal Floating Top Bar (Brand + Language + Theme only) */}
       <header className="pointer-events-none absolute inset-x-0 top-0 z-20 mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-3 sm:px-6 sm:py-4 lg:px-8">
@@ -534,8 +534,8 @@ export function TripPlannerWizard() {
         reducedMotion={prefersReducedMotion}
       />
 
-      {/* Foreground Content Integrated Right of Diver Space */}
-      <div className="relative z-10 mx-auto flex max-h-[calc(100dvh-5.5rem)] w-full max-w-lg flex-col px-4 sm:px-6 md:ml-auto md:mr-[6%] md:max-w-xl lg:mr-[9%]">
+      {/* Foreground Content Integrated Left on Desktop/Tablet, Stacked Top on Mobile */}
+      <div className="relative z-10 mx-auto flex max-h-[60dvh] w-full max-w-lg flex-col px-4 sm:max-h-[62dvh] sm:px-6 md:mr-auto md:ml-[4.5%] md:max-h-[calc(100dvh-5.5rem)] md:w-[min(50%,34rem)] md:max-w-xl lg:ml-[6.5%] lg:w-[min(45%,36rem)]">
         <div
           ref={cardScrollRef}
           className="overflow-y-auto rounded-3xl bg-[#041826]/44 p-5 text-white shadow-[0_16px_48px_rgba(1,8,16,0.34)] backdrop-blur-md sm:p-7"

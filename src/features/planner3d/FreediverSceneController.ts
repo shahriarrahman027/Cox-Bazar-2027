@@ -48,67 +48,67 @@ interface CameraGoal {
 
 const CAMERA_GOALS: Record<DiverClipName, CameraGoal> = {
   SurfaceFloat: {
-    offset: new THREE.Vector3(3.12, 0.78, 0.92),
-    lookShift: new THREE.Vector3(0, 0.02, 0.14),
-    fov: 36.0,
-    rightShift: 0.62,
-    mobileYShift: -0.18,
+    offset: new THREE.Vector3(3.52, 0.82, 0.86),
+    lookShift: new THREE.Vector3(0, 0.02, 0.02),
+    fov: 36.5,
+    rightShift: 0.56,
+    mobileYShift: 0.44,
   },
   DuckDive: {
-    offset: new THREE.Vector3(3.62, 0.32, 0.78),
-    lookShift: new THREE.Vector3(0, 0.02, 0.04),
+    offset: new THREE.Vector3(3.78, 0.34, 0.78),
+    lookShift: new THREE.Vector3(0, 0.02, 0.0),
     fov: 37.0,
-    rightShift: 0.62,
-    mobileYShift: -0.18,
+    rightShift: 0.64,
+    mobileYShift: 0.44,
   },
   UnderwaterSwim: {
-    offset: new THREE.Vector3(3.76, 0.14, 0.74),
-    lookShift: new THREE.Vector3(0, 0.16, 0.0),
+    offset: new THREE.Vector3(3.92, 0.14, 0.74),
+    lookShift: new THREE.Vector3(0, 0.14, -0.02),
     fov: 37.5,
-    rightShift: 0.62,
-    mobileYShift: -0.18,
+    rightShift: 0.68,
+    mobileYShift: 0.44,
   },
   DeepDescent: {
-    offset: new THREE.Vector3(3.88, -0.22, 0.74),
-    lookShift: new THREE.Vector3(0, 0.18, 0.0),
+    offset: new THREE.Vector3(3.98, -0.22, 0.74),
+    lookShift: new THREE.Vector3(0, 0.16, -0.02),
     fov: 38.0,
-    rightShift: 0.64,
-    mobileYShift: -0.18,
+    rightShift: 0.70,
+    mobileYShift: 0.44,
   },
   RopeHoldEntry: {
-    offset: new THREE.Vector3(4.55, -0.12, 0.84),
+    offset: new THREE.Vector3(4.58, -0.12, 0.84),
     lookShift: new THREE.Vector3(0, -0.26, 0.06),
     fov: 38.5,
-    rightShift: 0.72,
-    mobileYShift: -0.14,
+    rightShift: 0.80,
+    mobileYShift: 0.46,
   },
   RopeHoldIdle: {
     offset: new THREE.Vector3(4.65, -0.18, 0.86),
     lookShift: new THREE.Vector3(0, -0.34, 0.08),
     fov: 38.5,
-    rightShift: 0.72,
-    mobileYShift: -0.14,
+    rightShift: 0.82,
+    mobileYShift: 0.46,
   },
   UnderwaterAscent: {
-    offset: new THREE.Vector3(3.88, 0.30, 0.82),
-    lookShift: new THREE.Vector3(0, 0.08, 0.04),
+    offset: new THREE.Vector3(3.94, 0.28, 0.82),
+    lookShift: new THREE.Vector3(0, 0.08, 0.02),
     fov: 37.5,
-    rightShift: 0.62,
-    mobileYShift: -0.16,
+    rightShift: 0.68,
+    mobileYShift: 0.44,
   },
   AscentTurn: {
-    offset: new THREE.Vector3(3.86, 0.14, 0.78),
-    lookShift: new THREE.Vector3(0, 0.10, 0.02),
+    offset: new THREE.Vector3(3.92, 0.14, 0.78),
+    lookShift: new THREE.Vector3(0, 0.10, 0.0),
     fov: 37.5,
-    rightShift: 0.62,
-    mobileYShift: -0.18,
+    rightShift: 0.68,
+    mobileYShift: 0.44,
   },
   SurfaceReturn: {
-    offset: new THREE.Vector3(3.36, 0.62, 0.88),
-    lookShift: new THREE.Vector3(0, 0.04, 0.10),
+    offset: new THREE.Vector3(3.52, 0.64, 0.86),
+    lookShift: new THREE.Vector3(0, 0.04, 0.06),
     fov: 36.5,
-    rightShift: 0.62,
-    mobileYShift: -0.18,
+    rightShift: 0.58,
+    mobileYShift: 0.44,
   },
 };
 
@@ -225,8 +225,8 @@ export class FreediverSceneController {
   // Reusable scratch math objects (zero allocations inside rAF)
   private readonly smoothedBonePos = new THREE.Vector3();
   private readonly rawBonePos = new THREE.Vector3();
-  private readonly smoothedOffset = new THREE.Vector3(3.12, 0.78, 0.92);
-  private readonly smoothedLookShift = new THREE.Vector3(0, 0.02, 0.14);
+  private readonly smoothedOffset = new THREE.Vector3(3.52, 0.82, 0.86);
+  private readonly smoothedLookShift = new THREE.Vector3(0, 0.02, 0.02);
   private readonly cameraTargetPos = new THREE.Vector3();
   private readonly lookTargetPos = new THREE.Vector3();
   private readonly smoothedLookPos = new THREE.Vector3();
@@ -236,9 +236,9 @@ export class FreediverSceneController {
   private readonly targetLookMat = new THREE.Matrix4();
   private readonly worldUp = new THREE.Vector3(0, 1, 0);
   private readonly ropeAnchorXZ = new THREE.Vector2();
-  private smoothedRightShift = 0.62;
-  private smoothedMobileYShift = -0.18;
-  private smoothedFov = 36.0;
+  private smoothedRightShift = 0.56;
+  private smoothedMobileYShift = 0.44;
+  private smoothedFov = 36.5;
   private hasInitializedCamera = false;
 
   private status: FreediverSceneStatus = {
@@ -388,8 +388,8 @@ export class FreediverSceneController {
     scene.environment = this.envTexture;
     scene.environmentIntensity = 0.78;
 
-    const camera = new THREE.PerspectiveCamera(36, width / height, 0.08, 120);
-    camera.position.set(3.08, 0.78 - this.currentDepth, 0.90);
+    const camera = new THREE.PerspectiveCamera(36.5, width / height, 0.08, 120);
+    camera.position.set(3.52, 0.82 - this.currentDepth, 0.86);
     this.camera = camera;
 
     this.oceanEnv = new OceanEnvironment(scene);
@@ -895,14 +895,16 @@ export class FreediverSceneController {
       }
     }
 
-    // 4. Compute smoothed target orientation quaternion (responsive desktop vs mobile framing)
+    // 4. Compute smoothed target orientation quaternion (responsive desktop right-side diver vs mobile stacked bottom framing)
     const width = this.container.clientWidth || window.innerWidth;
     const isDesktopLayout = width >= 768;
     if (isDesktopLayout) {
       this.targetLookMat.lookAt(this.camera.position, this.smoothedLookPos, this.worldUp);
       this.rightVec.setFromMatrixColumn(this.targetLookMat, 0);
-      this.lookTargetPos.copy(this.smoothedLookPos).addScaledVector(this.rightVec, this.smoothedRightShift);
+      // Shift camera aim left so freediver, buoy & rope occupy the open right space beside the left info panel
+      this.lookTargetPos.copy(this.smoothedLookPos).addScaledVector(this.rightVec, -this.smoothedRightShift);
     } else {
+      // Shift camera aim slightly upward so diver sits cleanly beneath the stacked mobile panel
       this.lookTargetPos.copy(this.smoothedLookPos);
       this.lookTargetPos.y += this.smoothedMobileYShift;
     }
