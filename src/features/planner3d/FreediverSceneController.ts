@@ -33,6 +33,7 @@ export interface FreediverSceneOptions {
   dracoPath?: string;
   initialStepIndex: number;
   initialFinalHold?: boolean;
+  initialDarkMode?: boolean;
   reducedMotion: boolean;
   onStatusChange?: (status: FreediverSceneStatus) => void;
   onFinalHoldSettled?: () => void;
@@ -215,6 +216,7 @@ export class FreediverSceneController {
   private currentStepIndex: number;
   private currentDirection: 1 | -1 = 1;
   private reducedMotion: boolean;
+  private initialDarkMode = false;
   private pendingFollowUp: "toSwim" | "toFloat" | "toAscent" | null = null;
   private isFinalHold = false;
   private pendingFinalSettle = false;
@@ -323,6 +325,7 @@ export class FreediverSceneController {
     this.container = options.container;
     this.currentStepIndex = options.initialStepIndex;
     this.isFinalHold = Boolean(options.initialFinalHold);
+    this.initialDarkMode = Boolean(options.initialDarkMode);
     this.currentDepth = STEP_TARGET_DEPTHS[THREE.MathUtils.clamp(options.initialStepIndex, 0, 3)] ?? 0;
     this.targetDepth = this.currentDepth;
     this.reducedMotion = options.reducedMotion;
@@ -392,7 +395,7 @@ export class FreediverSceneController {
     camera.position.set(3.52, 0.82 - this.currentDepth, 0.86);
     this.camera = camera;
 
-    this.oceanEnv = new OceanEnvironment(scene);
+    this.oceanEnv = new OceanEnvironment(scene, this.initialDarkMode);
     this.oceanEnv.update(0, camera, this.currentDepth, this.reducedMotion);
 
     this.diveBuoyRig = new DiveBuoyRig(scene, this.oceanEnv);
@@ -608,6 +611,16 @@ export class FreediverSceneController {
     if (!this.mixer || this.actions.size === 0) return;
 
     this.applyStepPoseOrClip(stepIndex, direction, false);
+  }
+
+  public setDarkMode(isDark: boolean) {
+    if (this.isDisposed || !this.oceanEnv) return;
+    this.oceanEnv.setDarkMode(isDark, this.reducedMotion);
+    if (this.reducedMotion && this.camera) {
+      const envDepth = this.getEffectiveEnvironmentDepth();
+      this.oceanEnv.update(0, this.camera, envDepth, true);
+      this.renderOnce();
+    }
   }
 
   public setReducedMotion(reduced: boolean) {

@@ -164,13 +164,14 @@ function validatePlannerStep(
 
 export function TripPlannerWizard() {
   const { locale, messages, setLocale } = useLocale();
-  const { theme, setTheme } = useTheme();
+  const { theme, resolvedTheme, setTheme } = useTheme();
   const prefersReducedMotion = Boolean(useReducedMotion());
   const mounted = useSyncExternalStore(
     emptySubscribe,
     () => true,
     () => false
   );
+  const isDarkTheme = mounted && resolvedTheme === "dark";
   const p = messages.planner;
 
   const [stepIndex, setStepIndex] = useState<number>(0);
@@ -525,6 +526,7 @@ export function TripPlannerWizard() {
         direction={direction}
         isFinalHold={isFinalHold}
         onFinalHoldSettled={handleFinalHoldSettled}
+        isDark={isDarkTheme}
         reducedMotion={prefersReducedMotion}
       />
 

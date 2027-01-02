@@ -16,6 +16,8 @@ interface FreediverSceneCanvasProps {
   isFinalHold?: boolean;
   /** Called once the RopeHoldEntry transition finishes and settles into RopeHoldIdle. */
   onFinalHoldSettled?: () => void;
+  /** Current UI theme mode (true = dark/night, false = light/day). */
+  isDark?: boolean;
   reducedMotion: boolean;
 }
 
@@ -30,6 +32,7 @@ export function FreediverSceneCanvas({
   direction,
   isFinalHold = false,
   onFinalHoldSettled,
+  isDark = false,
   reducedMotion,
 }: FreediverSceneCanvasProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -37,6 +40,7 @@ export function FreediverSceneCanvas({
   const initialPropsRef = useRef({
     stepIndex,
     isFinalHold,
+    isDark,
     reducedMotion,
   });
   const onFinalHoldSettledRef = useRef(onFinalHoldSettled);
@@ -59,12 +63,17 @@ export function FreediverSceneCanvas({
     const container = containerRef.current;
     if (!container) return;
 
+    const initialDark =
+      initialPropsRef.current.isDark ||
+      document.documentElement.classList.contains("dark");
+
     const controller = new FreediverSceneController({
       container,
       modelUrl: "/models/freediver.glb",
       dracoPath: "/draco/",
       initialStepIndex: initialPropsRef.current.stepIndex,
       initialFinalHold: initialPropsRef.current.isFinalHold,
+      initialDarkMode: initialDark,
       reducedMotion: initialPropsRef.current.reducedMotion,
       onStatusChange: (next) => setStatus(next),
       onFinalHoldSettled: () => onFinalHoldSettledRef.current?.(),
@@ -105,6 +114,11 @@ export function FreediverSceneCanvas({
   useEffect(() => {
     controllerRef.current?.setReducedMotion(reducedMotion);
   }, [reducedMotion]);
+
+  // Sync light (day) / dark (night) theme immediately & smoothly
+  useEffect(() => {
+    controllerRef.current?.setDarkMode(isDark);
+  }, [isDark]);
 
   const showFallback = !status.webglSupported || Boolean(status.error);
 

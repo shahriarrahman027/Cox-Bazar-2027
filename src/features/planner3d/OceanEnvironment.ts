@@ -59,30 +59,32 @@ export interface OceanCausticsUniforms {
 
 // Coastal headland azimuth & silhouette evaluator shared between 3D terrain mesh and CPU normal derivation
 function evaluateHeadlandSilhouette(alpha: number, depthCross: number): { height: number; shoreShift: number } {
-  // Alpha increases rightward from straight ahead (-X) toward -Z; headland meets sea gently near +0.105 rad (~6 deg right)
   const startEnv = THREE.MathUtils.smoothstep(alpha, 0.095, 0.25);
   const farEnv = 1.0 - THREE.MathUtils.smoothstep(alpha, 1.18, 1.38);
   const mask = startEnv * farEnv;
 
-  // Undulating multi-frequency coastal ridge (Himchari / Marine Drive style rolling hills)
   const ridgeA = Math.sin((alpha - 0.10) * 5.2) * 0.5 + 0.5;
   const ridgeB = Math.sin((alpha - 0.10) * 11.4 + 0.9) * 0.5 + 0.5;
   const ridgeC = Math.sin((alpha - 0.10) * 23.0 + 2.1) * 0.5 + 0.5;
   const spur = Math.sin((alpha - 0.10) * 17.5 - 0.6) * 0.5 + 0.5;
 
-  // Fore-slope profile: beach/shore shelf -> steep green coastal escarpment -> rolling main ridge -> distant backdrop spur
   const foreRamp = THREE.MathUtils.smoothstep(depthCross, 0.06, 0.34);
   const midCrest = Math.exp(-Math.pow((depthCross - 0.46) / 0.26, 2.0));
   const backRidge = Math.exp(-Math.pow((depthCross - 0.80) / 0.20, 2.0));
 
   const mainHeight = (1.35 + 1.55 * ridgeA + 0.62 * ridgeB + 0.24 * ridgeC) * midCrest * foreRamp;
-  const backdropHeight = (1.95 + 1.65 * (1.0 - ridgeA * 0.65) + 0.72 * ridgeB) * backRidge * THREE.MathUtils.smoothstep(alpha, 0.16, 0.38);
-  const footSlope = (0.28 + 0.32 * spur) * THREE.MathUtils.smoothstep(depthCross, 0.03, 0.22) * (1.0 - THREE.MathUtils.smoothstep(depthCross, 0.32, 0.56));
+  const backdropHeight =
+    (1.95 + 1.65 * (1.0 - ridgeA * 0.65) + 0.72 * ridgeB) *
+    backRidge *
+    THREE.MathUtils.smoothstep(alpha, 0.16, 0.38);
+  const footSlope =
+    (0.28 + 0.32 * spur) *
+    THREE.MathUtils.smoothstep(depthCross, 0.03, 0.22) *
+    (1.0 - THREE.MathUtils.smoothstep(depthCross, 0.32, 0.56));
 
   const shoreShelf = THREE.MathUtils.lerp(-0.22, 0.05, THREE.MathUtils.smoothstep(depthCross, 0.0, 0.065));
   const rawElev = shoreShelf + (mainHeight + backdropHeight + footSlope) * mask;
 
-  // Organic curving cove shoreline indentation
   const shoreShift = (Math.sin(alpha * 7.8) * 1.15 + Math.cos(alpha * 15.2 + 0.6) * 0.48) * mask;
 
   return {
@@ -145,7 +147,6 @@ function createCoastalHeadlandGeometry(): THREE.BufferGeometry {
 
       tU.subVectors(pR, pL);
       tV.subVectors(pB, pF);
-      // Outward/sea-facing upward terrain normal (left = toward shore, right = rightward alpha, cross gives +Y sea-facing)
       nVec.crossVectors(tV, tU).normalize();
       if (nVec.y < 0) nVec.negate();
 
@@ -167,7 +168,6 @@ function createCoastalHeadlandGeometry(): THREE.BufferGeometry {
       const b = (i + 1) * rowStride + j;
       const c = (i + 1) * rowStride + (j + 1);
       const d = i * rowStride + (j + 1);
-      // Counter-clockwise winding facing upward & sea-facing toward (+X, +Y, +Z) camera
       indices.push(a, b, d);
       indices.push(b, c, d);
     }
@@ -182,7 +182,7 @@ function createCoastalHeadlandGeometry(): THREE.BufferGeometry {
   return geo;
 }
 
-const SKY_NOISE_GLSL = /* glsl */ `
+const SKY_SHARED_GLSL = /* glsl */ `
   float hash21(vec2 p) {
     p = fract(p * vec2(123.34, 456.21));
     p += dot(p, p + 45.32);
@@ -212,50 +212,125 @@ const SKY_NOISE_GLSL = /* glsl */ `
     return v;
   }
 
-  // Soft realistic coastal daytime sky + visible solar disc + wispy drifting clouds
-  vec3 evalCoastalDaySky(vec3 dir, vec3 skySunDir, vec3 skyHoriz, vec3 skyMid, vec3 skyZenith, float time, bool includeSunDisc) {
+  float evalStarLayer(vec2 sphereUv, float scale, float seedOffset, float threshold) {
+    vec2 grid = sphereUv * scale;
+    vec2 id = floor(grid);
+    vec2 gv = fract(grid) - 0.5;
+    float rnd = hash21(id + seedOffset);
+    if (rnd < threshold) return 0.0;
+    vec2 starOff = vec2(hash21(id + 11.7 + seedOffset), hash21(id + 37.3 + seedOffset)) - 0.5;
+    float d = length(gv - starOff * 0.62);
+    float core = exp(-d * d * 190.0);
+    float mag = smoothstep(threshold, 1.0, rnd);
+    return core * mag;
+  }
+
+  // Day (Light Mode: clear bright blue sky + glowing daytime sun + sparse soft white clouds)
+  // Night (Dark Mode: starry midnight indigo sky + crisp realistic moon with maria + silver halo)
+  vec3 evalThemeAboveSky(
+    vec3 dir,
+    vec3 celestialDir,
+    vec3 dayHoriz,
+    vec3 dayMid,
+    vec3 dayZenith,
+    vec3 nightHoriz,
+    vec3 nightMid,
+    vec3 nightZenith,
+    float nightMix,
+    float time,
+    bool includeDiscAndStars
+  ) {
     float yPos = max(dir.y, 0.0);
-    float skyLow = smoothstep(0.0, 0.032, yPos);
-    float skyHigh = pow(clamp(yPos * 5.2, 0.0, 1.0), 0.72);
-    vec3 skyCol = mix(skyHoriz, skyMid, skyLow);
-    skyCol = mix(skyCol, skyZenith, skyHigh);
+    float skyLow = smoothstep(0.0, 0.018, yPos);
+    float skyHigh = pow(clamp(yPos * 6.5, 0.0, 1.0), 0.72);
+    float celCos = max(dot(dir, celestialDir), 0.0);
 
-    // Rayleigh / Mie solar scattering halo around the visible daytime sun
-    float sunCos = max(dot(dir, skySunDir), 0.0);
-    float horizonHalo = smoothstep(-0.04, 0.25, dir.y);
-    skyCol += vec3(0.28, 0.25, 0.17) * pow(sunCos, 12.0) * horizonHalo;
-    skyCol += vec3(0.55, 0.48, 0.34) * pow(sunCos, 96.0) * horizonHalo;
-
-    // Subtle wispy coastal clouds projected in flat sky perspective
+    // 1. Sparse cloud density shared between day & night (very few, small, soft wisps)
+    float cloudMask = 0.0;
+    float cloudDetail = 0.0;
     if (yPos > 0.004) {
-      vec2 cloudUv = dir.xz / (yPos + 0.055);
-      vec2 windShift = vec2(time * 0.0028, time * 0.0014);
-      float cBase = fbm3(cloudUv * vec2(0.42, 0.96) + windShift + vec2(3.1, -1.7));
-      float cDetail = fbm3(cloudUv * vec2(0.92, 1.85) - windShift * 0.65 + vec2(-2.2, 4.4));
-      float density = cBase * 0.68 + cDetail * 0.32;
-
-      float cloudMask = smoothstep(0.555, 0.80, density);
-      float horizonFade = smoothstep(0.006, 0.038, yPos);
-      float sunNearSoft = 1.0 - smoothstep(0.996, 0.9997, sunCos) * 0.55;
-      float alpha = cloudMask * horizonFade * sunNearSoft * 0.62;
-
-      // Lit white cloud rims facing sun with soft azure-slate undersides
-      float topShade = clamp(cDetail * 1.15 - 0.15 + pow(sunCos, 6.0) * 0.35, 0.0, 1.0);
-      vec3 cloudDark = mix(vec3(0.68, 0.80, 0.90), skyHoriz, 0.22);
-      vec3 cloudBright = vec3(0.99, 0.99, 0.98) + vec3(0.16, 0.13, 0.06) * pow(sunCos, 20.0);
-      vec3 cloudCol = mix(cloudDark, cloudBright, topShade);
-      skyCol = mix(skyCol, cloudCol, alpha);
+      vec2 cloudUv = dir.xz / (yPos + 0.060);
+      vec2 windShift = vec2(time * 0.0026, time * 0.0012);
+      float cBase = fbm3(cloudUv * vec2(0.46, 1.02) + windShift + vec2(3.1, -1.7));
+      cloudDetail = fbm3(cloudUv * vec2(1.05, 1.95) - windShift * 0.60 + vec2(-2.2, 4.4));
+      float density = cBase * 0.70 + cloudDetail * 0.30;
+      float horizonFade = smoothstep(0.006, 0.036, yPos);
+      float nearCelClear = 1.0 - smoothstep(0.994, 0.9996, celCos) * 0.65;
+      cloudMask = smoothstep(0.665, 0.875, density) * horizonFade * nearCelClear;
     }
 
-    // Crisp limb-softened bright sun disc & corona
-    if (includeSunDisc) {
-      float aureole = pow(sunCos, 420.0) * 0.95;
-      float disc = smoothstep(0.99968, 0.99990, sunCos);
-      vec3 sunLight = vec3(1.18, 1.12, 0.96) * aureole + vec3(1.65, 1.56, 1.34) * disc;
-      skyCol += sunLight * smoothstep(-0.02, 0.015, dir.y);
+    // --- LIGHT MODE: BRIGHT SUNNY DAYTIME ---
+    vec3 dayCol = vec3(0.0);
+    if (nightMix < 0.999) {
+      dayCol = mix(dayHoriz, dayMid, skyLow);
+      dayCol = mix(dayCol, dayZenith, skyHigh);
+
+      // Crisp clean sunlit daylight bloom (zero orange/sunset warmth)
+      float skyMask = smoothstep(-0.02, 0.20, dir.y);
+      dayCol += vec3(0.16, 0.22, 0.24) * pow(celCos, 10.0) * skyMask;
+      dayCol += vec3(0.62, 0.66, 0.64) * pow(celCos, 110.0) * skyMask;
+
+      if (cloudMask > 0.001) {
+        float topLit = clamp(cloudDetail * 1.1 + 0.22, 0.0, 1.0);
+        vec3 cUnder = mix(vec3(0.84, 0.93, 0.99), dayMid, 0.14);
+        vec3 cBright = vec3(1.0, 1.0, 1.0);
+        dayCol = mix(dayCol, mix(cUnder, cBright, topLit), cloudMask * 0.68);
+      }
+
+      if (includeDiscAndStars) {
+        float innerCorona = pow(celCos, 460.0) * 1.15;
+        float sunDisc = smoothstep(0.99958, 0.99986, celCos);
+        vec3 sunRadiance = vec3(1.05, 1.04, 0.98) * innerCorona + vec3(1.95, 1.92, 1.76) * sunDisc;
+        dayCol += sunRadiance * smoothstep(-0.015, 0.015, dir.y);
+      }
     }
 
-    return skyCol;
+    // --- DARK MODE: REALISTIC MOONLIT NIGHT ---
+    vec3 nightCol = vec3(0.0);
+    if (nightMix > 0.001) {
+      nightCol = mix(nightHoriz, nightMid, skyLow);
+      nightCol = mix(nightCol, nightZenith, skyHigh);
+
+      // Subtle cool silver-blue moonlight atmospheric halo
+      float skyMask = smoothstep(-0.02, 0.18, dir.y);
+      nightCol += vec3(0.07, 0.12, 0.21) * pow(celCos, 24.0) * skyMask;
+      nightCol += vec3(0.24, 0.32, 0.44) * pow(celCos, 190.0) * skyMask;
+
+      if (includeDiscAndStars && yPos > 0.004) {
+        // Subtle pinpoint stars across clear sky (occluded near bright moon & clouds)
+        vec2 sphUv = vec2(atan(dir.z, dir.x), asin(clamp(dir.y, -1.0, 1.0)));
+        float s1 = evalStarLayer(sphUv, 82.0, 0.0, 0.80);
+        float s2 = evalStarLayer(sphUv, 54.0, 29.4, 0.88);
+        float twinkle = 0.82 + 0.18 * sin(time * 1.3 + sphUv.x * 19.0 + sphUv.y * 31.0);
+        float starHorizFade = smoothstep(0.005, 0.032, yPos);
+        float moonGlareDim = 1.0 - smoothstep(0.985, 0.999, celCos);
+        float starCloudDim = 1.0 - clamp(cloudMask * 1.25, 0.0, 1.0);
+        float starBright = (s1 * 0.52 + s2 * 0.92) * twinkle * starHorizFade * moonGlareDim * starCloudDim;
+        nightCol += vec3(0.84, 0.91, 1.0) * starBright;
+      }
+
+      if (cloudMask > 0.001) {
+        vec3 nCloud = mix(vec3(0.04, 0.07, 0.12), vec3(0.20, 0.28, 0.38), pow(celCos, 16.0));
+        nightCol = mix(nightCol, nCloud, cloudMask * 0.26);
+      }
+
+      if (includeDiscAndStars) {
+        // Crisp realistic moon disc with subtle lunar maria crater shading
+        float moonEdge = smoothstep(0.99974, 0.99982, celCos);
+        if (moonEdge > 0.001) {
+          vec3 moonRight = normalize(cross(vec3(0.0, 1.0, 0.0), celestialDir));
+          vec3 moonUp = normalize(cross(celestialDir, moonRight));
+          vec2 moonLocal = vec2(dot(dir, moonRight), dot(dir, moonUp)) / 0.021;
+          float r2 = clamp(dot(moonLocal, moonLocal), 0.0, 1.0);
+          float limb = mix(0.66, 1.0, sqrt(max(0.0, 1.0 - r2)));
+          float maria = fbm3(moonLocal * 2.4 + vec2(1.4, -0.8));
+          vec3 moonSurface = mix(vec3(0.62, 0.68, 0.78), vec3(0.96, 0.98, 1.0), smoothstep(0.32, 0.72, maria));
+          nightCol = mix(nightCol, moonSurface * limb * 1.18, moonEdge * smoothstep(-0.01, 0.015, dir.y));
+        }
+      }
+    }
+
+    return mix(dayCol, nightCol, nightMix);
   }
 `;
 
@@ -267,7 +342,6 @@ const WATER_VERTEX_SHADER = /* glsl */ `
   varying vec3 vWaveNormal;
   varying float vCrest;
 
-  // Gerstner-inspired subtle directional coastal swell (gentle amplitude so SurfaceFloat waterline stays true)
   vec3 evalSwell(vec2 p, out vec3 nOut) {
     vec2 d1 = normalize(vec2(0.86, 0.51));
     vec2 d2 = normalize(vec2(-0.54, 0.84));
@@ -293,7 +367,6 @@ const WATER_VERTEX_SHADER = /* glsl */ `
       a3 * sin(ph3) +
       a4 * sin(ph4);
 
-    // Horizontal Gerstner pinch for sharper coastal crests & broad troughs
     vec2 xzShift =
       d1 * (a1 * 0.55 * cos(ph1)) +
       d2 * (a2 * 0.50 * cos(ph2)) +
@@ -328,11 +401,15 @@ const WATER_VERTEX_SHADER = /* glsl */ `
 
 const WATER_FRAGMENT_SHADER = /* glsl */ `
   uniform float uTime;
+  uniform float uNightMix;
   uniform vec3 uSunDir;
-  uniform vec3 uSkySunDir;
+  uniform vec3 uSkyCelestialDir;
   uniform vec3 uSkyHorizon;
   uniform vec3 uSkyMid;
   uniform vec3 uSkyZenith;
+  uniform vec3 uNightHorizon;
+  uniform vec3 uNightMid;
+  uniform vec3 uNightZenith;
   uniform vec3 uWaterShallow;
   uniform vec3 uWaterDeep;
   uniform vec3 uFogColor;
@@ -343,9 +420,8 @@ const WATER_FRAGMENT_SHADER = /* glsl */ `
   varying vec3 vWaveNormal;
   varying float vCrest;
 
-  ${SKY_NOISE_GLSL}
+  ${SKY_SHARED_GLSL}
 
-  // High-frequency analytical capillary ripples with distance fade to stay alias-free
   vec3 evalCapillaryNormal(vec2 p, float camDist) {
     float detailFade = 1.0 - smoothstep(5.5, 38.0, camDist);
     if (detailFade <= 0.001) return vec3(0.0, 1.0, 0.0);
@@ -370,14 +446,15 @@ const WATER_FRAGMENT_SHADER = /* glsl */ `
     return normalize(vec3(-grad.x, 1.0, -grad.y));
   }
 
-  // Fast analytical reflection approximation of the right-hand coastal hill on waves
   vec3 blendCoastalHillReflection(vec3 reflDir, vec3 skyRefl) {
     if (reflDir.x >= -0.05 || reflDir.y < 0.0) return skyRefl;
     float alpha = atan(-reflDir.z, -reflDir.x);
     float ridge = (0.038 + 0.018 * sin(alpha * 5.2)) * smoothstep(0.095, 0.25, alpha);
     if (ridge <= 0.001) return skyRefl;
     float hillMask = (1.0 - smoothstep(ridge * 0.45, ridge * 1.15, reflDir.y)) * smoothstep(0.09, 0.24, alpha);
-    vec3 hillReflCol = mix(vec3(0.16, 0.31, 0.21), uSkyHorizon * 0.72, 0.44);
+    vec3 dayHillRefl = mix(vec3(0.18, 0.39, 0.22), uSkyHorizon * 0.78, 0.34);
+    vec3 nightHillRefl = mix(vec3(0.02, 0.05, 0.06), uNightHorizon * 0.72, 0.40);
+    vec3 hillReflCol = mix(dayHillRefl, nightHillRefl, uNightMix);
     return mix(skyRefl, hillReflCol, clamp(hillMask * 0.76, 0.0, 1.0));
   }
 
@@ -391,64 +468,80 @@ const WATER_FRAGMENT_SHADER = /* glsl */ `
 
     bool aboveWater = cameraPosition.y > (uWaterY - 0.02);
     vec3 sunDir = normalize(uSunDir);
-    vec3 skySunDir = normalize(uSkySunDir);
+    vec3 celDir = normalize(uSkyCelestialDir);
 
     vec3 outColor;
     float outAlpha;
 
     if (aboveWater) {
-      // Looking from air down into sunlit coastal ocean water
       float NoV = clamp(dot(N, V), 0.001, 1.0);
       float fresnel = 0.02 + 0.98 * pow(1.0 - NoV, 5.0);
 
       vec3 R = reflect(-V, N);
       R.y = max(R.y, 0.002);
-      vec3 skyRefl = evalCoastalDaySky(normalize(R), skySunDir, uSkyHorizon, uSkyMid, uSkyZenith, uTime, false);
+      vec3 skyRefl = evalThemeAboveSky(
+        normalize(R),
+        celDir,
+        uSkyHorizon,
+        uSkyMid,
+        uSkyZenith,
+        uNightHorizon,
+        uNightMid,
+        uNightZenith,
+        uNightMix,
+        uTime,
+        false
+      );
       skyRefl = blendCoastalHillReflection(R, skyRefl);
 
-      // Subsurface sunlit turquoise water scatter + shallow caustic shimmer visible near camera
-      float scatter = pow(clamp(dot(V, -skySunDir) * 0.5 + 0.5, 0.0, 1.0), 2.0) * vCrest;
+      float scatter = pow(clamp(dot(V, -celDir) * 0.5 + 0.5, 0.0, 1.0), 2.0) * vCrest;
       float nearCaustic = 0.5 + 0.5 * sin(vWorldPos.x * 3.4 + uTime * 1.1) * cos(vWorldPos.z * 3.8 - uTime * 0.9);
       float nearMask = 1.0 - smoothstep(2.5, 11.0, camDist);
-      vec3 bodyWater = mix(uWaterDeep, uWaterShallow, clamp(0.38 + scatter * 0.48 + NoV * 0.28 + nearCaustic * nearMask * 0.14, 0.0, 1.0));
+      float causticBoost = mix(0.18, 0.04, uNightMix);
+      vec3 bodyWater = mix(
+        uWaterDeep,
+        uWaterShallow,
+        clamp(0.40 + scatter * 0.46 + NoV * 0.28 + nearCaustic * nearMask * causticBoost, 0.0, 1.0)
+      );
 
-      // Shimmering sunlight reflection path across wave swells from the daytime sun
-      vec3 Hsky = normalize(skySunDir + V);
-      float ndhSky = max(dot(N, Hsky), 0.0);
-      float sunTrailBroad = pow(ndhSky, 46.0) * 0.28;
-      float sunTrailMid = pow(ndhSky, 190.0) * 0.65;
-      float sunTrailCrisp = pow(ndhSky, 880.0) * 1.95;
+      // Day: bright sunlight glitter path | Night: cool silver-blue moonlight shimmer path
+      vec3 Hcel = normalize(celDir + V);
+      float ndhCel = max(dot(N, Hcel), 0.0);
+      float trailBroad = pow(ndhCel, 46.0) * mix(0.32, 0.16, uNightMix);
+      float trailMid = pow(ndhCel, 190.0) * mix(0.76, 0.36, uNightMix);
+      float trailCrisp = pow(ndhCel, 860.0) * mix(2.20, 1.05, uNightMix);
 
-      // Subtle overhead zenith wave glint near foreground diver
       vec3 Htop = normalize(sunDir + V);
-      float glintTop = pow(max(dot(N, Htop), 0.0), 420.0) * 0.42;
+      float glintTop = pow(max(dot(N, Htop), 0.0), 420.0) * mix(0.48, 0.16, uNightMix);
 
-      vec3 sunCol = vec3(1.0, 0.97, 0.89) * (sunTrailBroad + sunTrailMid + sunTrailCrisp + glintTop);
+      vec3 dayGlintCol = vec3(1.0, 0.99, 0.93);
+      vec3 nightGlintCol = vec3(0.72, 0.85, 1.0);
+      vec3 celGlint = mix(dayGlintCol, nightGlintCol, uNightMix) * (trailBroad + trailMid + trailCrisp + glintTop);
 
-      outColor = mix(bodyWater, skyRefl, clamp(fresnel * 0.92 + 0.05, 0.0, 1.0)) + sunCol;
-      // Clear near the diver when looking steeply down; smooth sky/sun reflection across distance
-      outAlpha = clamp(0.19 + fresnel * 0.81 + (sunTrailBroad + sunTrailMid + sunTrailCrisp) * 0.22, 0.19, 0.98);
+      outColor = mix(bodyWater, skyRefl, clamp(fresnel * 0.92 + 0.05, 0.0, 1.0)) + celGlint;
+      outAlpha = clamp(0.19 + fresnel * 0.81 + (trailBroad + trailMid + trailCrisp) * 0.20, 0.19, 0.98);
     } else {
-      // Looking upward from underwater toward sunlit surface (Snell's window + total internal reflection)
+      // Looking upward from underwater toward surface (Snell's window + total internal reflection)
       vec3 Ndown = -N;
       float cosTheta = clamp(dot(Ndown, V), 0.0, 1.0);
       float snellWindow = smoothstep(0.56, 0.84, cosTheta);
 
-      vec3 refractedSky = mix(uWaterShallow * 1.38, vec3(0.78, 0.95, 0.99), pow(snellWindow, 1.12));
+      vec3 daySnellTop = vec3(0.82, 0.97, 1.0);
+      vec3 nightSnellTop = vec3(0.20, 0.34, 0.48);
+      vec3 snellTop = mix(daySnellTop, nightSnellTop, uNightMix);
+
+      vec3 refractedSky = mix(uWaterShallow * mix(1.42, 1.12, uNightMix), snellTop, pow(snellWindow, 1.12));
       float depthFade = exp(-max(0.0, uWaterY - cameraPosition.y) * 0.105);
       refractedSky *= mix(0.28, 1.0, depthFade);
 
-      // Sun glitter dancing across the underside of ripples inside Snell's window
       vec3 H = normalize(vec3(sunDir.x, -sunDir.y, sunDir.z) + V);
-      float glitter = pow(max(dot(Ndown, H), 0.0), 150.0) * 0.72 * snellWindow * depthFade;
+      float glitter = pow(max(dot(Ndown, H), 0.0), 150.0) * mix(0.85, 0.32, uNightMix) * snellWindow * depthFade;
 
-      // Grazing angles outside Snell's window reflect the turquoise-blue water column seamlessly
       vec3 tirColor = mix(uWaterDeep * 0.88, uWaterShallow * 0.74, vCrest * 0.5);
-      outColor = mix(tirColor, refractedSky, snellWindow) + vec3(0.92, 0.99, 1.0) * glitter;
+      outColor = mix(tirColor, refractedSky, snellWindow) + mix(vec3(0.95, 0.99, 1.0), vec3(0.68, 0.82, 0.98), uNightMix) * glitter;
       outAlpha = mix(0.92, 0.60, snellWindow * depthFade);
     }
 
-    // Distance exponential fog + seamless far-horizon mist so ocean boundary melts invisibly into sky horizon
     float fogFactor = 1.0 - exp(-(uFogDensity * uFogDensity) * (camDist * camDist));
     if (aboveWater) {
       float horizonMelt = smoothstep(42.0, 68.0, camDist);
@@ -471,31 +564,45 @@ const BACKDROP_VERTEX_SHADER = /* glsl */ `
 
 const BACKDROP_FRAGMENT_SHADER = /* glsl */ `
   uniform float uTime;
+  uniform float uNightMix;
   uniform vec3 uSkyHorizon;
   uniform vec3 uSkyMid;
   uniform vec3 uSkyZenith;
+  uniform vec3 uNightHorizon;
+  uniform vec3 uNightMid;
+  uniform vec3 uNightZenith;
   uniform vec3 uColTop;
   uniform vec3 uColMid;
   uniform vec3 uColAbyss;
   uniform vec3 uSunDir;
-  uniform vec3 uSkySunDir;
+  uniform vec3 uSkyCelestialDir;
   uniform float uAboveWaterBlend;
 
   varying vec3 vWorldDir;
 
-  ${SKY_NOISE_GLSL}
+  ${SKY_SHARED_GLSL}
 
   void main() {
     vec3 dir = normalize(vWorldDir);
 
-    // Coastal above-water daytime sky, sun & subtle wispy clouds
-    vec3 skyCol = evalCoastalDaySky(dir, normalize(uSkySunDir), uSkyHorizon, uSkyMid, uSkyZenith, uTime, true);
+    vec3 skyCol = evalThemeAboveSky(
+      dir,
+      normalize(uSkyCelestialDir),
+      uSkyHorizon,
+      uSkyMid,
+      uSkyZenith,
+      uNightHorizon,
+      uNightMid,
+      uNightZenith,
+      uNightMix,
+      uTime,
+      true
+    );
 
-    // Underwater water-column depth gradient (bright sunlit top -> teal mid -> dark sapphire below)
     vec3 underCol = dir.y >= 0.0
       ? mix(uColMid, uColTop, pow(clamp(dir.y, 0.0, 1.0), 0.70))
       : mix(uColMid, uColAbyss, pow(clamp(-dir.y, 0.0, 1.0), 0.68));
-    underCol += uColTop * 0.28 * pow(max(dot(dir, normalize(uSunDir)), 0.0), 7.0) * smoothstep(-0.1, 0.62, dir.y);
+    underCol += uColTop * mix(0.32, 0.14, uNightMix) * pow(max(dot(dir, normalize(uSunDir)), 0.0), 7.0) * smoothstep(-0.1, 0.62, dir.y);
 
     vec3 finalCol = mix(underCol, skyCol, uAboveWaterBlend * smoothstep(-0.04, 0.04, dir.y));
     gl_FragColor = vec4(finalCol, 1.0);
@@ -521,75 +628,84 @@ const HILL_VERTEX_SHADER = /* glsl */ `
 const HILL_FRAGMENT_SHADER = /* glsl */ `
   uniform float uWaterY;
   uniform float uHillVisibility;
-  uniform vec3 uSkySunDir;
+  uniform float uNightMix;
+  uniform vec3 uSkyCelestialDir;
   uniform vec3 uSkyHorizon;
+  uniform vec3 uNightHorizon;
 
   varying vec3 vWorldPos;
   varying vec3 vNormal;
   varying float vDepthLayer;
 
-  ${SKY_NOISE_GLSL}
+  ${SKY_SHARED_GLSL}
 
   void main() {
     if (uHillVisibility <= 0.005) discard;
 
     float elev = vWorldPos.y - uWaterY;
-    // Clip cleanly beneath submerged waterline base
     float waterClip = smoothstep(-0.14, 0.04, elev);
     if (waterClip <= 0.005) discard;
 
-    vec3 sunDir = normalize(uSkySunDir);
+    vec3 celDir = normalize(uSkyCelestialDir);
     vec3 baseN = normalize(vNormal);
 
-    // Multi-scale canopy & hill ridge FBM detail (gives natural tropical tree clusters, never smooth plastic)
     vec2 canopyUvA = vWorldPos.xz * 0.34;
     vec2 canopyUvB = vWorldPos.xz * 1.15;
     float clumpMacro = fbm3(canopyUvA);
     float clumpMicro = fbm3(canopyUvB + vec2(clumpMacro * 1.7));
 
-    // Perturb terrain normal subtly with organic foliage crown bumps
     float gx = fbm3(canopyUvB + vec2(0.08, 0.0)) - clumpMicro;
     float gz = fbm3(canopyUvB + vec2(0.0, 0.08)) - clumpMicro;
     vec3 N = normalize(baseN + vec3(gx * 2.2, 0.14, gz * 2.2));
 
-    // Coastal vegetation vs exposed sandstone bluff vs shoreline beach sand
     float slopeSteep = 1.0 - clamp(baseN.y, 0.0, 1.0);
     float rockMask = smoothstep(0.18, 0.42, slopeSteep + clumpMacro * 0.14) * smoothstep(0.12, 0.45, elev);
     float beachMask = 1.0 - smoothstep(0.02, 0.34 + clumpMacro * 0.12, elev);
 
-    vec3 deepCanopy = vec3(0.09, 0.19, 0.09);
-    vec3 midCanopy = vec3(0.18, 0.32, 0.13);
-    vec3 sunlitCanopy = vec3(0.34, 0.48, 0.20);
-    vec3 vegColor = mix(deepCanopy, midCanopy, smoothstep(0.28, 0.58, clumpMacro));
-    vegColor = mix(vegColor, sunlitCanopy, smoothstep(0.55, 0.85, clumpMicro));
+    // Bright sunlit coastal foliage (Day)
+    vec3 deepCanopy = vec3(0.10, 0.27, 0.11);
+    vec3 midCanopy = vec3(0.21, 0.46, 0.17);
+    vec3 sunlitCanopy = vec3(0.40, 0.63, 0.24);
+    vec3 vegDay = mix(deepCanopy, midCanopy, smoothstep(0.26, 0.56, clumpMacro));
+    vegDay = mix(vegDay, sunlitCanopy, smoothstep(0.52, 0.84, clumpMicro));
 
-    vec3 bluffColor = vec3(0.38, 0.33, 0.26);
-    vec3 sandWet = vec3(0.34, 0.30, 0.24);
-    vec3 sandDry = vec3(0.62, 0.54, 0.41);
-    vec3 shoreColor = mix(sandWet, sandDry, smoothstep(0.0, 0.18, elev));
+    vec3 bluffDay = vec3(0.50, 0.44, 0.34);
+    vec3 sandDay = mix(vec3(0.44, 0.38, 0.30), vec3(0.76, 0.67, 0.51), smoothstep(0.0, 0.18, elev));
 
-    vec3 albedo = mix(vegColor, bluffColor, rockMask * 0.72);
-    albedo = mix(albedo, shoreColor, beachMask);
+    vec3 albedoDay = mix(vegDay, bluffDay, rockMask * 0.68);
+    albedoDay = mix(albedoDay, sandDay, beachMask);
 
-    // Sunlit coastal lighting + cool sky ambient in ravines
-    float ndl = max(dot(N, sunDir), 0.0);
-    float wrapSun = clamp(dot(N, sunDir) * 0.55 + 0.45, 0.0, 1.0);
-    float canopyAO = mix(0.56, 1.08, clumpMicro);
+    // Moonlit coastal hillside palette (Night)
+    vec3 vegNight = mix(vec3(0.018, 0.042, 0.036), vec3(0.055, 0.105, 0.095), clumpMacro);
+    vec3 sandNight = vec3(0.11, 0.13, 0.16);
+    vec3 albedoNight = mix(vegNight, sandNight, beachMask * 0.7);
 
-    vec3 sunTint = vec3(1.16, 1.08, 0.90) * (ndl * 0.92 + wrapSun * 0.28);
-    vec3 skyFill = vec3(0.26, 0.44, 0.64) * (0.48 + 0.22 * clamp(N.y, 0.0, 1.0));
-    vec3 litCol = albedo * (sunTint + skyFill) * canopyAO;
+    float ndl = max(dot(N, celDir), 0.0);
+    float wrapCel = clamp(dot(N, celDir) * 0.55 + 0.45, 0.0, 1.0);
+    float canopyAO = mix(0.62, 1.10, clumpMicro);
 
-    // Subtle ridge crevice ambient darkening on distant backdrop saddle
-    litCol *= mix(1.0, 0.84, smoothstep(0.42, 0.74, vDepthLayer));
+    // Day lighting: vivid daylight sun + bright blue sky fill
+    vec3 dayLight = vec3(1.26, 1.24, 1.14) * (ndl * 1.02 + wrapCel * 0.34)
+                  + vec3(0.34, 0.58, 0.85) * (0.56 + 0.24 * clamp(N.y, 0.0, 1.0));
+    vec3 litDay = albedoDay * dayLight * canopyAO;
 
-    // Authentic coastal aerial haze: lush crisp greens on near headland, soft atmospheric blue haze on distant back ridge
+    // Night lighting: soft cool moonlight rim + dim midnight sky bounce
+    vec3 nightLight = vec3(0.56, 0.70, 0.92) * (ndl * 0.88 + wrapCel * 0.28)
+                    + vec3(0.06, 0.11, 0.20) * (0.52 + 0.20 * clamp(N.y, 0.0, 1.0));
+    vec3 litNight = albedoNight * nightLight * canopyAO;
+
+    vec3 litCol = mix(litDay, litNight, uNightMix);
+    litCol *= mix(1.0, 0.86, smoothstep(0.42, 0.74, vDepthLayer));
+
     vec3 viewDir = normalize(vWorldPos - cameraPosition);
-    float sunHazeGlow = pow(max(dot(viewDir, sunDir), 0.0), 10.0);
-    vec3 hazeCol = uSkyHorizon + vec3(0.16, 0.14, 0.09) * sunHazeGlow;
-    float baseHaze = mix(0.14, 0.46, smoothstep(0.32, 0.88, vDepthLayer));
-    float lowMist = exp(-max(0.0, elev) * 1.95) * 0.18;
-    float aerialFactor = clamp(baseHaze + lowMist, 0.0, 0.72);
+    float celGlow = pow(max(dot(viewDir, celDir), 0.0), 10.0);
+    vec3 dayHazeCol = uSkyHorizon + vec3(0.14, 0.16, 0.14) * celGlow;
+    vec3 nightHazeCol = uNightHorizon + vec3(0.05, 0.08, 0.13) * celGlow;
+    vec3 hazeCol = mix(dayHazeCol, nightHazeCol, uNightMix);
+
+    float baseHaze = mix(mix(0.08, 0.18, uNightMix), mix(0.32, 0.48, uNightMix), smoothstep(0.32, 0.88, vDepthLayer));
+    float lowMist = exp(-max(0.0, elev) * 2.15) * mix(0.12, 0.18, uNightMix);
+    float aerialFactor = clamp(baseHaze + lowMist, 0.0, 0.68);
 
     vec3 finalCol = mix(litCol, hazeCol, aerialFactor);
     gl_FragColor = vec4(finalCol, waterClip * uHillVisibility);
@@ -617,27 +733,23 @@ const SHAFTS_FRAGMENT_SHADER = /* glsl */ `
   varying vec3 vWorldPos;
 
   void main() {
-    // Sunbeams originate cleanly beneath the water surface and never float above waves in air
-    float surfaceMask = smoothstep(uWaterY - 0.01, uWaterY - 0.18, vWorldPos.y);
+    float surfaceMask = smoothstep(uWaterY - 0.01, uWaterY - 0.16, vWorldPos.y);
     if (surfaceMask <= 0.002) discard;
 
-    // Soft lateral fade + upper/lower vertical taper
     float edgeX = sin(vUv.x * 3.14159265);
     float edgeY = smoothstep(0.0, 0.34, vUv.y) * (1.0 - smoothstep(0.84, 1.0, vUv.y));
 
-    // Multi-frequency organic sunbeams shimmering in tune with coastal wave motion
     float b1 = 0.5 + 0.5 * sin(vUv.x * 13.0 + uTime * 0.46 + vUv.y * 1.8);
     float b2 = 0.5 + 0.5 * sin(vUv.x * 23.0 - uTime * 0.62 - vUv.y * 1.3 + 1.1);
     float b3 = 0.5 + 0.5 * sin(vUv.x * 37.0 + uTime * 0.78 + vUv.y * 2.5 + 2.4);
-    float rays = pow(b1 * 0.48 + b2 * 0.34 + b3 * 0.18, 2.05);
+    float rays = pow(b1 * 0.48 + b2 * 0.34 + b3 * 0.18, 1.95);
 
-    // Distance fade near camera lens + natural Beer-Lambert vertical depth attenuation
     float camDist = length(vWorldPos - cameraPosition);
     float camNearFade = smoothstep(1.3, 3.0, camDist);
-    float depthFade = exp(-max(0.0, uWaterY - vWorldPos.y) * 0.125);
+    float depthFade = exp(-max(0.0, uWaterY - vWorldPos.y) * 0.118);
 
     float alpha = edgeX * edgeX * edgeY * rays * surfaceMask * camNearFade * depthFade * uOpacityScale;
-    gl_FragColor = vec4(uShaftColor, clamp(alpha, 0.0, 0.105));
+    gl_FragColor = vec4(uShaftColor, clamp(alpha, 0.0, 0.165));
   }
 `;
 
@@ -666,71 +778,105 @@ export class OceanEnvironment {
   private readonly rimLight: THREE.DirectionalLight;
   private readonly fog: THREE.FogExp2;
 
-  // Refracted underwater sun direction (bent steeply downward through air-water interface from front-left sun)
   public readonly causticsUniforms: OceanCausticsUniforms = {
     uTime: { value: 0 },
     uWaterY: { value: WATER_SURFACE_Y },
     uSunDir: { value: new THREE.Vector3(-0.34, 0.92, 0.14).normalize() },
-    uCausticStrength: { value: 0.42 },
+    uCausticStrength: { value: 0.54 },
     uCameraDepth: { value: 0.0 },
   };
 
-  // Visible Step 1 daytime coastal sun (in open sky between form card & right-hand coastal hill)
-  private readonly skySunDir = new THREE.Vector3(-0.9965, 0.0755, 0.025).normalize();
+  // Visible daytime sun / night moon celestial direction in open Step 1 sky
+  private readonly skyCelestialDir = new THREE.Vector3(-0.9958, 0.0885, 0.025).normalize();
 
-  // Calibrated coastal sky, sunny surface, turquoise shallow, pelagic mid, and deep sapphire tones
-  private readonly cSkyHoriz = new THREE.Color(0xc2e2f2);
-  private readonly cSkyMid = new THREE.Color(0x4f97cf);
-  private readonly cSkyZenith = new THREE.Color(0x1b5da8);
-  private readonly cShallowWater = new THREE.Color(0x1996a0);
-  private readonly cDeepWater = new THREE.Color(0x093e56);
+  // --- DAYTIME (LIGHT MODE) PALETTE ---
+  private readonly cDayHoriz = new THREE.Color(0xb4e3fc);
+  private readonly cDayMid = new THREE.Color(0x429ee8);
+  private readonly cDayZenith = new THREE.Color(0x1668cc);
+  private readonly cDayWaterShallow = new THREE.Color(0x17a1b3);
+  private readonly cDayWaterDeep = new THREE.Color(0x0a5373);
+  private readonly cDayAboveFog = new THREE.Color(0xb4e3fc);
+  private readonly cDayShallowFog = new THREE.Color(0x157888);
+  private readonly cDayMidFog = new THREE.Color(0x0c4f6e);
+  private readonly cDayAbyssFog = new THREE.Color(0x072942);
+  private readonly cDayTopShallow = new THREE.Color(0x32b2bc);
+  private readonly cDayTopDeep = new THREE.Color(0x135982);
+  private readonly cDayMidShallow = new THREE.Color(0x137082);
+  private readonly cDayMidDeep = new THREE.Color(0x0a3756);
+  private readonly cDayBotShallow = new THREE.Color(0x08384d);
+  private readonly cDayBotDeep = new THREE.Color(0x041a2b);
+  private readonly cDaySunSurface = new THREE.Color(0xfffef6);
+  private readonly cDaySunShallow = new THREE.Color(0xbcf3f5);
+  private readonly cDaySunDeep = new THREE.Color(0x529dc9);
+  private readonly cDayHemiSkySurface = new THREE.Color(0xe6f6ff);
+  private readonly cDayHemiGroundSurface = new THREE.Color(0x1b6d7c);
+  private readonly cDayHemiSkyShallow = new THREE.Color(0x78d6e2);
+  private readonly cDayHemiGroundShallow = new THREE.Color(0x0b3246);
+  private readonly cDayHemiSkyDeep = new THREE.Color(0x30749c);
+  private readonly cDayHemiGroundDeep = new THREE.Color(0x051828);
+  private readonly cDayRimShallow = new THREE.Color(0xb2ecfa);
+  private readonly cDayRimDeep = new THREE.Color(0x63add6);
+  private readonly cDayShaftShallow = new THREE.Color(0xd2fcf9);
+  private readonly cDayShaftDeep = new THREE.Color(0x5aaad4);
 
-  private readonly cAboveFog = new THREE.Color(0xc2e2f2);
-  private readonly cShallowFog = new THREE.Color(0x146d7a);
-  private readonly cMidFog = new THREE.Color(0x0b4764);
-  private readonly cAbyssFog = new THREE.Color(0x07263d);
-  private readonly workFog = new THREE.Color();
+  // --- NIGHTTIME (DARK MODE) PALETTE ---
+  private readonly cNightHoriz = new THREE.Color(0x0d1b2d);
+  private readonly cNightMid = new THREE.Color(0x061022);
+  private readonly cNightZenith = new THREE.Color(0x020612);
+  private readonly cNightWaterShallow = new THREE.Color(0x06293d);
+  private readonly cNightWaterDeep = new THREE.Color(0x02121f);
+  private readonly cNightAboveFog = new THREE.Color(0x0d1b2d);
+  private readonly cNightShallowFog = new THREE.Color(0x072638);
+  private readonly cNightMidFog = new THREE.Color(0x041727);
+  private readonly cNightAbyssFog = new THREE.Color(0x020b15);
+  private readonly cNightTopShallow = new THREE.Color(0x0d4259);
+  private readonly cNightTopDeep = new THREE.Color(0x062238);
+  private readonly cNightMidShallow = new THREE.Color(0x062639);
+  private readonly cNightMidDeep = new THREE.Color(0x031322);
+  private readonly cNightBotShallow = new THREE.Color(0x031521);
+  private readonly cNightBotDeep = new THREE.Color(0x010912);
+  private readonly cNightMoonSurface = new THREE.Color(0xa6c4e4);
+  private readonly cNightMoonShallow = new THREE.Color(0x5f8cb0);
+  private readonly cNightMoonDeep = new THREE.Color(0x2e5274);
+  private readonly cNightHemiSkySurface = new THREE.Color(0x3a5d82);
+  private readonly cNightHemiGroundSurface = new THREE.Color(0x082230);
+  private readonly cNightHemiSkyShallow = new THREE.Color(0x1f4964);
+  private readonly cNightHemiGroundShallow = new THREE.Color(0x041621);
+  private readonly cNightHemiSkyDeep = new THREE.Color(0x112b42);
+  private readonly cNightHemiGroundDeep = new THREE.Color(0x020a14);
+  private readonly cNightRimShallow = new THREE.Color(0x588eb4);
+  private readonly cNightRimDeep = new THREE.Color(0x2e5d84);
+  private readonly cNightShaftShallow = new THREE.Color(0x63a6c8);
+  private readonly cNightShaftDeep = new THREE.Color(0x2c5c82);
 
-  private readonly cTopShallow = new THREE.Color(0x2ca2ac);
-  private readonly cTopDeep = new THREE.Color(0x114f74);
-  private readonly cMidShallow = new THREE.Color(0x116676);
-  private readonly cMidDeep = new THREE.Color(0x09314d);
-  private readonly cBotShallow = new THREE.Color(0x083447);
-  private readonly cBotDeep = new THREE.Color(0x041828);
+  // Scratch Color buffers (zero allocations during update)
+  private readonly workFogDay = new THREE.Color();
+  private readonly workFogNight = new THREE.Color();
+  private readonly workDayCol = new THREE.Color();
+  private readonly workNightCol = new THREE.Color();
+  private readonly workDayGround = new THREE.Color();
+  private readonly workNightGround = new THREE.Color();
+  private readonly workWaterShallow = new THREE.Color();
+  private readonly workWaterDeep = new THREE.Color();
 
-  private readonly cSunSurface = new THREE.Color(0xfff7e6);
-  private readonly cSunShallow = new THREE.Color(0xb0ebef);
-  private readonly cSunDeep = new THREE.Color(0x4b93bf);
-
-  private readonly cHemiSkySurface = new THREE.Color(0xdcf0fb);
-  private readonly cHemiGroundSurface = new THREE.Color(0x196270);
-  private readonly cHemiSkyShallow = new THREE.Color(0x6ecad6);
-  private readonly cHemiGroundShallow = new THREE.Color(0x092c3e);
-  private readonly cHemiSkyDeep = new THREE.Color(0x2b6b91);
-  private readonly cHemiGroundDeep = new THREE.Color(0x041522);
-
-  private readonly cRimShallow = new THREE.Color(0xa6e5f2);
-  private readonly cRimDeep = new THREE.Color(0x5aa6d0);
-
-  private readonly cShaftShallow = new THREE.Color(0xb6f1f0);
-  private readonly cShaftDeep = new THREE.Color(0x4e9cc7);
-
-  private readonly sunPosSurface = new THREE.Vector3(-2.6, 7.6, 1.4);
+  private readonly sunPosSurface = new THREE.Vector3(-2.6, 7.8, 1.4);
   private readonly sunPosUnder = new THREE.Vector3(2.8, 8.4, -3.2);
   private readonly fillPosSurface = new THREE.Vector3(3.8, 2.2, 1.5);
   private readonly fillPosUnder = new THREE.Vector3(-3.2, 1.2, 2.6);
 
+  private nightMix: number;
+  private targetNightMix: number;
   private elapsedTime = 0;
 
-  constructor(scene: THREE.Scene) {
+  constructor(scene: THREE.Scene, initialDarkMode = false) {
     this.scene = scene;
+    this.nightMix = initialDarkMode ? 1.0 : 0.0;
+    this.targetNightMix = this.nightMix;
 
-    // 1. Coastal atmospheric fog (updated continuously with depth & waterline crossing)
-    this.fog = new THREE.FogExp2(0xb8dced, 0.011);
+    this.fog = new THREE.FogExp2(initialDarkMode ? 0x0d1b2d : 0xb4e3fc, 0.011);
     this.scene.fog = this.fog;
-    this.scene.background = this.cShallowFog.clone();
+    this.scene.background = (initialDarkMode ? this.cNightAboveFog : this.cDayAboveFog).clone();
 
-    // 2. Sunny Coastal Sky + Water-Column Backdrop Dome (tracks camera position)
     this.skyGeo = new THREE.SphereGeometry(72, 32, 20);
     this.skyMat = new THREE.ShaderMaterial({
       vertexShader: BACKDROP_VERTEX_SHADER,
@@ -740,14 +886,18 @@ export class OceanEnvironment {
       fog: false,
       uniforms: {
         uTime: { value: 0 },
-        uSkyHorizon: { value: this.cSkyHoriz },
-        uSkyMid: { value: this.cSkyMid },
-        uSkyZenith: { value: this.cSkyZenith },
-        uColTop: { value: this.cTopShallow.clone() },
-        uColMid: { value: this.cMidShallow.clone() },
-        uColAbyss: { value: this.cBotShallow.clone() },
+        uNightMix: { value: this.nightMix },
+        uSkyHorizon: { value: this.cDayHoriz },
+        uSkyMid: { value: this.cDayMid },
+        uSkyZenith: { value: this.cDayZenith },
+        uNightHorizon: { value: this.cNightHoriz },
+        uNightMid: { value: this.cNightMid },
+        uNightZenith: { value: this.cNightZenith },
+        uColTop: { value: this.cDayTopShallow.clone() },
+        uColMid: { value: this.cDayMidShallow.clone() },
+        uColAbyss: { value: this.cDayBotShallow.clone() },
         uSunDir: { value: this.causticsUniforms.uSunDir.value },
-        uSkySunDir: { value: this.skySunDir },
+        uSkyCelestialDir: { value: this.skyCelestialDir },
         uAboveWaterBlend: { value: 1.0 },
       },
     });
@@ -756,7 +906,6 @@ export class OceanEnvironment {
     this.skyMesh.renderOrder = -10;
     this.scene.add(this.skyMesh);
 
-    // 3. Natural Lush Green Coastal Headland along right-hand horizon (Step 1 surface only)
     this.hillGeo = createCoastalHeadlandGeometry();
     this.hillMat = new THREE.ShaderMaterial({
       vertexShader: HILL_VERTEX_SHADER,
@@ -768,8 +917,10 @@ export class OceanEnvironment {
       uniforms: {
         uWaterY: { value: WATER_SURFACE_Y },
         uHillVisibility: { value: 1.0 },
-        uSkySunDir: { value: this.skySunDir },
-        uSkyHorizon: { value: this.cSkyHoriz },
+        uNightMix: { value: this.nightMix },
+        uSkyCelestialDir: { value: this.skyCelestialDir },
+        uSkyHorizon: { value: this.cDayHoriz },
+        uNightHorizon: { value: this.cNightHoriz },
       },
     });
     this.hillMesh = new THREE.Mesh(this.hillGeo, this.hillMat);
@@ -777,7 +928,6 @@ export class OceanEnvironment {
     this.hillMesh.renderOrder = -2;
     this.scene.add(this.hillMesh);
 
-    // 4. Persistent Coastal Ocean Water Surface at y = WATER_SURFACE_Y
     this.waterGeo = new THREE.PlaneGeometry(140, 140, 140, 140);
     this.waterGeo.rotateX(-Math.PI * 0.5);
     this.waterMat = new THREE.ShaderMaterial({
@@ -790,15 +940,19 @@ export class OceanEnvironment {
       fog: false,
       uniforms: {
         uTime: { value: 0 },
+        uNightMix: { value: this.nightMix },
         uPatchCenterXZ: { value: new THREE.Vector2(0, 0) },
         uSunDir: { value: this.causticsUniforms.uSunDir.value },
-        uSkySunDir: { value: this.skySunDir },
-        uSkyHorizon: { value: this.cSkyHoriz },
-        uSkyMid: { value: this.cSkyMid },
-        uSkyZenith: { value: this.cSkyZenith },
-        uWaterShallow: { value: this.cShallowWater },
-        uWaterDeep: { value: this.cDeepWater },
-        uFogColor: { value: this.workFog },
+        uSkyCelestialDir: { value: this.skyCelestialDir },
+        uSkyHorizon: { value: this.cDayHoriz },
+        uSkyMid: { value: this.cDayMid },
+        uSkyZenith: { value: this.cDayZenith },
+        uNightHorizon: { value: this.cNightHoriz },
+        uNightMid: { value: this.cNightMid },
+        uNightZenith: { value: this.cNightZenith },
+        uWaterShallow: { value: this.workWaterShallow.copy(this.cDayWaterShallow) },
+        uWaterDeep: { value: this.workWaterDeep.copy(this.cDayWaterDeep) },
+        uFogColor: { value: this.fog.color },
         uFogDensity: { value: 0.011 },
         uWaterY: { value: WATER_SURFACE_Y },
       },
@@ -808,7 +962,6 @@ export class OceanEnvironment {
     this.waterMesh.renderOrder = 2;
     this.scene.add(this.waterMesh);
 
-    // 5. Soft Volumetric Sunlight Penetration Shafts (aligned with refracted sun ray direction)
     this.shaftGeo = new THREE.PlaneGeometry(7.8, 12.2, 1, 1);
     this.shaftMat = new THREE.ShaderMaterial({
       vertexShader: SHAFTS_VERTEX_SHADER,
@@ -821,8 +974,8 @@ export class OceanEnvironment {
       uniforms: {
         uTime: { value: 0 },
         uWaterY: { value: WATER_SURFACE_Y },
-        uOpacityScale: { value: 0.04 },
-        uShaftColor: { value: this.cShaftShallow.clone() },
+        uOpacityScale: { value: 0.05 },
+        uShaftColor: { value: this.cDayShaftShallow.clone() },
       },
     });
 
@@ -845,27 +998,30 @@ export class OceanEnvironment {
     }
     this.scene.add(this.shaftGroup);
 
-    // 6. Physically Grounded Sunny Coastal & Underwater Lighting
-    this.hemiLight = new THREE.HemisphereLight(0xdcf0fb, 0x196270, 0.98);
+    this.hemiLight = new THREE.HemisphereLight(0xe6f6ff, 0x1b6d7c, 1.08);
     this.scene.add(this.hemiLight);
 
-    this.sunLight = new THREE.DirectionalLight(0xfff7e6, 2.28);
+    this.sunLight = new THREE.DirectionalLight(0xfffef6, 2.48);
     this.sunLight.position.copy(this.sunPosSurface);
     this.scene.add(this.sunLight);
 
-    this.fillLight = new THREE.DirectionalLight(0x70c7d6, 0.98);
+    this.fillLight = new THREE.DirectionalLight(0x7ad2e2, 1.04);
     this.fillLight.position.copy(this.fillPosSurface);
     this.scene.add(this.fillLight);
 
-    this.rimLight = new THREE.DirectionalLight(0xa6e5f2, 1.15);
+    this.rimLight = new THREE.DirectionalLight(0xb2ecfa, 1.15);
     this.rimLight.position.set(-2.4, 2.8, 1.8);
     this.scene.add(this.rimLight);
   }
 
-  /**
-   * Inject subtle sunlight caustics + physical Beer-Lambert underwater attenuation onto PBR materials.
-   * Optional customVertexHook allows child props (e.g. vertical dive rope current sway) to modify `transformed` cleanly before world-pos projection.
-   */
+  /** Set light (daytime) vs dark (moonlit night) target mode. */
+  public setDarkMode(isDark: boolean, snap = false) {
+    this.targetNightMix = isDark ? 1.0 : 0.0;
+    if (snap) {
+      this.nightMix = this.targetNightMix;
+    }
+  }
+
   public applyUnderwaterShaderToMaterial(
     material: THREE.Material,
     options?: {
@@ -947,7 +1103,6 @@ export class OceanEnvironment {
            varying vec3 vOceanWorldPos;
            varying vec3 vOceanWorldNormal;
 
-           // Soft analytical cellular-wave caustic filament pattern (zero texture fetches)
            float sampleCausticField(vec2 p, float t) {
              vec2 a = p * 2.05 + vec2(t * 0.40, -t * 0.29);
              vec2 b = p * 3.15 + vec2(-t * 0.35, t * 0.46);
@@ -966,7 +1121,6 @@ export class OceanEnvironment {
              vec3 nrm = normalize(vOceanWorldNormal);
              float upFacing = smoothstep(-0.15, 0.72, dot(nrm, sDir));
 
-             // Project sun ray from surface to submerged mesh point
              vec2 cUv = vOceanWorldPos.xz - sDir.xz * (oceanSubDepth / max(0.25, sDir.y));
              float causticVal = sampleCausticField(cUv, uOceanTime);
              float depthDecay = exp(-oceanSubDepth * 0.105);
@@ -974,7 +1128,6 @@ export class OceanEnvironment {
              vec3 causticLight = vec3(0.46, 0.92, 0.94) * (causticVal * upFacing * depthDecay * uOceanCausticStrength);
              outgoingLight += causticLight * oceanSubMask;
 
-             // Realistic subtle coastal RGB color absorption (red attenuates faster than blue-green)
              vec3 absorb = exp(-vec3(0.11, 0.036, 0.016) * min(oceanSubDepth, 16.0) * 0.28);
              outgoingLight *= mix(vec3(1.0), absorb, oceanSubMask * 0.85);
            }
@@ -985,95 +1138,165 @@ export class OceanEnvironment {
     material.needsUpdate = true;
   }
 
-  /**
-   * Advance shader motion and smoothly adapt coastal surface lighting, fog, and attenuation with camera & diver depth.
-   */
   public update(dt: number, camera: THREE.PerspectiveCamera, diverDepthMeters: number, reducedMotion: boolean) {
     if (!reducedMotion) {
       this.elapsedTime += dt;
     }
 
+    if (reducedMotion || dt <= 0) {
+      this.nightMix = this.targetNightMix;
+    } else {
+      const mixAlpha = 1 - Math.exp(-7.0 * Math.min(dt, 0.08));
+      this.nightMix += (this.targetNightMix - this.nightMix) * mixAlpha;
+    }
+
+    const nm = THREE.MathUtils.clamp(this.nightMix, 0, 1);
     const t = this.elapsedTime;
     this.waterMat.uniforms.uTime.value = t;
+    this.waterMat.uniforms.uNightMix.value = nm;
     this.skyMat.uniforms.uTime.value = t;
+    this.skyMat.uniforms.uNightMix.value = nm;
+    this.hillMat.uniforms.uNightMix.value = nm;
     this.shaftMat.uniforms.uTime.value = t;
     this.causticsUniforms.uTime.value = t;
 
-    // Keep water plane centered beneath camera in XZ while staying pinned vertically at WATER_SURFACE_Y
     this.waterMesh.position.set(camera.position.x, 0, camera.position.z);
     (this.waterMat.uniforms.uPatchCenterXZ.value as THREE.Vector2).set(camera.position.x, camera.position.z);
-
-    // Center sky & water-column dome on camera
     this.skyMesh.position.copy(camera.position);
 
-    // Depth factor 0..1 across [0m surface .. 15.5m deep descent]
     const camSubDepth = Math.max(0.0, WATER_SURFACE_Y - camera.position.y);
     const depthNorm = THREE.MathUtils.clamp(diverDepthMeters / 15.5, 0.0, 1.0);
     const shallowToDeep = THREE.MathUtils.smoothstep(depthNorm, 0.14, 1.0);
     const aboveBlend = THREE.MathUtils.clamp((camera.position.y - (WATER_SURFACE_Y - 0.16)) / 0.30, 0.0, 1.0);
 
-    // Headland stays cleanly in Step 1 above-water scene and hides completely once underwater
     const hillVis = THREE.MathUtils.smoothstep(aboveBlend, 0.02, 0.42);
     this.hillMat.uniforms.uHillVisibility.value = hillVis;
     this.hillMesh.visible = hillVis > 0.005;
 
+    // Day: strong crisp caustics near surface | Night: soft subtle underwater moonlight caustics
     this.causticsUniforms.uCameraDepth.value = camSubDepth;
-    this.causticsUniforms.uCausticStrength.value = THREE.MathUtils.lerp(0.46, 0.06, shallowToDeep);
+    const dayCaustics = THREE.MathUtils.lerp(0.56, 0.07, shallowToDeep);
+    const nightCaustics = THREE.MathUtils.lerp(0.14, 0.015, shallowToDeep);
+    this.causticsUniforms.uCausticStrength.value = THREE.MathUtils.lerp(dayCaustics, nightCaustics, nm);
 
-    // Backdrop water column palette
-    (this.skyMat.uniforms.uColTop.value as THREE.Color).copy(this.cTopShallow).lerp(this.cTopDeep, shallowToDeep);
-    (this.skyMat.uniforms.uColMid.value as THREE.Color).copy(this.cMidShallow).lerp(this.cMidDeep, shallowToDeep);
-    (this.skyMat.uniforms.uColAbyss.value as THREE.Color).copy(this.cBotShallow).lerp(this.cBotDeep, shallowToDeep);
+    // Water surface shallow/deep body colors
+    this.workWaterShallow.copy(this.cDayWaterShallow).lerp(this.cNightWaterShallow, nm);
+    this.workWaterDeep.copy(this.cDayWaterDeep).lerp(this.cNightWaterDeep, nm);
+
+    // Sky/Water-column dome gradient
+    (this.skyMat.uniforms.uColTop.value as THREE.Color)
+      .copy(this.workDayCol.copy(this.cDayTopShallow).lerp(this.cDayTopDeep, shallowToDeep))
+      .lerp(this.workNightCol.copy(this.cNightTopShallow).lerp(this.cNightTopDeep, shallowToDeep), nm);
+
+    (this.skyMat.uniforms.uColMid.value as THREE.Color)
+      .copy(this.workDayCol.copy(this.cDayMidShallow).lerp(this.cDayMidDeep, shallowToDeep))
+      .lerp(this.workNightCol.copy(this.cNightMidShallow).lerp(this.cNightMidDeep, shallowToDeep), nm);
+
+    (this.skyMat.uniforms.uColAbyss.value as THREE.Color)
+      .copy(this.workDayCol.copy(this.cDayBotShallow).lerp(this.cDayBotDeep, shallowToDeep))
+      .lerp(this.workNightCol.copy(this.cNightBotShallow).lerp(this.cNightBotDeep, shallowToDeep), nm);
+
     this.skyMat.uniforms.uAboveWaterBlend.value = aboveBlend;
 
-    // Smoothly transition FogExp2 between clear coastal horizon haze (above surface) and turquoise -> cool blue -> deep sapphire
+    // Depth-calibrated fog blending Light (day) and Dark (night) seamlessly across waterline
     if (depthNorm < 0.56) {
       const k = THREE.MathUtils.clamp(depthNorm / 0.56, 0.0, 1.0);
-      this.workFog.copy(this.cShallowFog).lerp(this.cMidFog, k);
+      this.workFogDay.copy(this.cDayShallowFog).lerp(this.cDayMidFog, k);
+      this.workFogNight.copy(this.cNightShallowFog).lerp(this.cNightMidFog, k);
     } else {
       const k = THREE.MathUtils.clamp((depthNorm - 0.56) / 0.44, 0.0, 1.0);
-      this.workFog.copy(this.cMidFog).lerp(this.cAbyssFog, k);
+      this.workFogDay.copy(this.cDayMidFog).lerp(this.cDayAbyssFog, k);
+      this.workFogNight.copy(this.cNightMidFog).lerp(this.cNightAbyssFog, k);
     }
 
-    this.fog.color.copy(this.workFog).lerp(this.cAboveFog, aboveBlend);
-    const underFogDensity = THREE.MathUtils.lerp(0.028, 0.056, shallowToDeep);
+    this.workFogDay.lerp(this.cDayAboveFog, aboveBlend);
+    this.workFogNight.lerp(this.cNightAboveFog, aboveBlend);
+    this.fog.color.copy(this.workFogDay).lerp(this.workFogNight, nm);
+
+    const underFogDensity = THREE.MathUtils.lerp(0.026, 0.056, shallowToDeep);
     this.fog.density = THREE.MathUtils.lerp(underFogDensity, 0.0085, aboveBlend);
     this.waterMat.uniforms.uFogDensity.value = this.fog.density;
     (this.scene.background as THREE.Color).copy(this.fog.color);
 
-    // Volumetric sunlight rays: subtle near-surface water refraction at Step 1, strongest in sunlit shallow water, fading cleanly with depth
-    const underVisibility = THREE.MathUtils.lerp(1.0, 0.28, aboveBlend);
+    // Volumetric rays: strong natural sunlit rays in Day vs soft moonlight shafts at Night
+    const underVisibility = THREE.MathUtils.lerp(1.0, 0.34, aboveBlend);
     const shaftDepthFade = 1.0 - THREE.MathUtils.smoothstep(diverDepthMeters, 2.8, 13.8);
-    this.shaftMat.uniforms.uOpacityScale.value = underVisibility * (0.18 + 0.82 * shaftDepthFade) * (reducedMotion ? 0.085 : 0.115);
-    (this.shaftMat.uniforms.uShaftColor.value as THREE.Color).copy(this.cShaftShallow).lerp(this.cShaftDeep, shallowToDeep);
+    const modeShaftMult = THREE.MathUtils.lerp(reducedMotion ? 0.11 : 0.165, reducedMotion ? 0.032 : 0.048, nm);
+    this.shaftMat.uniforms.uOpacityScale.value = underVisibility * (0.20 + 0.80 * shaftDepthFade) * modeShaftMult;
+    (this.shaftMat.uniforms.uShaftColor.value as THREE.Color)
+      .copy(this.workDayCol.copy(this.cDayShaftShallow).lerp(this.cDayShaftDeep, shallowToDeep))
+      .lerp(this.workNightCol.copy(this.cNightShaftShallow).lerp(this.cNightShaftDeep, shallowToDeep), nm);
     this.shaftGroup.visible = this.shaftMat.uniforms.uOpacityScale.value > 0.003;
     this.shaftGroup.position.set(camera.position.x * 0.48, 0, camera.position.z * 0.38);
 
-    // Synchronize IBL reflection intensity + 3-point sunny coastal & underwater lighting
-    const underEnv = THREE.MathUtils.lerp(0.66, 0.36, shallowToDeep);
-    this.scene.environmentIntensity = THREE.MathUtils.lerp(underEnv, 0.94, aboveBlend);
+    // Synchronize IBL reflection intensity + 3-point lighting for Light (Day) vs Dark (Night)
+    const dayEnv = THREE.MathUtils.lerp(THREE.MathUtils.lerp(0.68, 0.38, shallowToDeep), 0.98, aboveBlend);
+    const nightEnv = THREE.MathUtils.lerp(THREE.MathUtils.lerp(0.36, 0.22, shallowToDeep), 0.48, aboveBlend);
+    this.scene.environmentIntensity = THREE.MathUtils.lerp(dayEnv, nightEnv, nm);
 
     this.sunLight.position.copy(this.sunPosUnder).lerp(this.sunPosSurface, aboveBlend);
     this.fillLight.position.copy(this.fillPosUnder).lerp(this.fillPosSurface, aboveBlend);
 
     if (aboveBlend > 0.05) {
-      this.sunLight.color.copy(this.cSunShallow).lerp(this.cSunSurface, aboveBlend);
-      this.sunLight.intensity = THREE.MathUtils.lerp(1.85, 2.28, aboveBlend);
-      this.hemiLight.color.copy(this.cHemiSkyShallow).lerp(this.cHemiSkySurface, aboveBlend);
-      this.hemiLight.groundColor.copy(this.cHemiGroundShallow).lerp(this.cHemiGroundSurface, aboveBlend);
-      this.hemiLight.intensity = THREE.MathUtils.lerp(0.86, 0.98, aboveBlend);
-      this.fillLight.intensity = THREE.MathUtils.lerp(0.76, 1.02, aboveBlend);
+      this.workDayCol.copy(this.cDaySunShallow).lerp(this.cDaySunSurface, aboveBlend);
+      this.workNightCol.copy(this.cNightMoonShallow).lerp(this.cNightMoonSurface, aboveBlend);
+      this.sunLight.color.copy(this.workDayCol).lerp(this.workNightCol, nm);
+      const daySunInt = THREE.MathUtils.lerp(1.96, 2.48, aboveBlend);
+      const nightSunInt = THREE.MathUtils.lerp(0.88, 1.18, aboveBlend);
+      this.sunLight.intensity = THREE.MathUtils.lerp(daySunInt, nightSunInt, nm);
+
+      this.workDayCol.copy(this.cDayHemiSkyShallow).lerp(this.cDayHemiSkySurface, aboveBlend);
+      this.workNightCol.copy(this.cNightHemiSkyShallow).lerp(this.cNightHemiSkySurface, aboveBlend);
+      this.hemiLight.color.copy(this.workDayCol).lerp(this.workNightCol, nm);
+
+      this.workDayGround.copy(this.cDayHemiGroundShallow).lerp(this.cDayHemiGroundSurface, aboveBlend);
+      this.workNightGround.copy(this.cNightHemiGroundShallow).lerp(this.cNightHemiGroundSurface, aboveBlend);
+      this.hemiLight.groundColor.copy(this.workDayGround).lerp(this.workNightGround, nm);
+
+      this.hemiLight.intensity = THREE.MathUtils.lerp(
+        THREE.MathUtils.lerp(0.90, 1.08, aboveBlend),
+        THREE.MathUtils.lerp(0.46, 0.58, aboveBlend),
+        nm
+      );
+      this.fillLight.intensity = THREE.MathUtils.lerp(
+        THREE.MathUtils.lerp(0.80, 1.06, aboveBlend),
+        THREE.MathUtils.lerp(0.44, 0.56, aboveBlend),
+        nm
+      );
     } else {
-      this.sunLight.color.copy(this.cSunShallow).lerp(this.cSunDeep, shallowToDeep);
-      this.sunLight.intensity = THREE.MathUtils.lerp(1.85, 1.14, shallowToDeep);
-      this.hemiLight.color.copy(this.cHemiSkyShallow).lerp(this.cHemiSkyDeep, shallowToDeep);
-      this.hemiLight.groundColor.copy(this.cHemiGroundShallow).lerp(this.cHemiGroundDeep, shallowToDeep);
-      this.hemiLight.intensity = THREE.MathUtils.lerp(0.86, 0.62, shallowToDeep);
-      this.fillLight.intensity = THREE.MathUtils.lerp(0.76, 0.54, shallowToDeep);
+      this.workDayCol.copy(this.cDaySunShallow).lerp(this.cDaySunDeep, shallowToDeep);
+      this.workNightCol.copy(this.cNightMoonShallow).lerp(this.cNightMoonDeep, shallowToDeep);
+      this.sunLight.color.copy(this.workDayCol).lerp(this.workNightCol, nm);
+      this.sunLight.intensity = THREE.MathUtils.lerp(
+        THREE.MathUtils.lerp(1.96, 1.20, shallowToDeep),
+        THREE.MathUtils.lerp(0.88, 0.58, shallowToDeep),
+        nm
+      );
+
+      this.workDayCol.copy(this.cDayHemiSkyShallow).lerp(this.cDayHemiSkyDeep, shallowToDeep);
+      this.workNightCol.copy(this.cNightHemiSkyShallow).lerp(this.cNightHemiSkyDeep, shallowToDeep);
+      this.hemiLight.color.copy(this.workDayCol).lerp(this.workNightCol, nm);
+
+      this.workDayGround.copy(this.cDayHemiGroundShallow).lerp(this.cDayHemiGroundDeep, shallowToDeep);
+      this.workNightGround.copy(this.cNightHemiGroundShallow).lerp(this.cNightHemiGroundDeep, shallowToDeep);
+      this.hemiLight.groundColor.copy(this.workDayGround).lerp(this.workNightGround, nm);
+
+      this.hemiLight.intensity = THREE.MathUtils.lerp(
+        THREE.MathUtils.lerp(0.90, 0.64, shallowToDeep),
+        THREE.MathUtils.lerp(0.46, 0.34, shallowToDeep),
+        nm
+      );
+      this.fillLight.intensity = THREE.MathUtils.lerp(
+        THREE.MathUtils.lerp(0.78, 0.56, shallowToDeep),
+        THREE.MathUtils.lerp(0.42, 0.32, shallowToDeep),
+        nm
+      );
     }
 
-    this.rimLight.color.copy(this.cRimShallow).lerp(this.cRimDeep, shallowToDeep);
-    this.rimLight.intensity = THREE.MathUtils.lerp(1.12, 1.18, shallowToDeep);
+    this.workDayCol.copy(this.cDayRimShallow).lerp(this.cDayRimDeep, shallowToDeep);
+    this.workNightCol.copy(this.cNightRimShallow).lerp(this.cNightRimDeep, shallowToDeep);
+    this.rimLight.color.copy(this.workDayCol).lerp(this.workNightCol, nm);
+    this.rimLight.intensity = THREE.MathUtils.lerp(1.16, 0.72, nm);
   }
 
   public getFogColor(): THREE.Color {
