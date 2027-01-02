@@ -841,7 +841,8 @@ export class FreediverSceneController {
 
   private getEffectiveEnvironmentDepth(): number {
     const boneSubDepth = Math.max(0, WATER_SURFACE_Y - this.rawBonePos.y);
-    return THREE.MathUtils.clamp(this.currentDepth * 0.72 + boneSubDepth * 0.28, 0, 15.5);
+    const camSubDepth = this.camera ? Math.max(0, WATER_SURFACE_Y - this.camera.position.y) : this.currentDepth;
+    return THREE.MathUtils.clamp(this.currentDepth * 0.52 + boneSubDepth * 0.28 + camSubDepth * 0.20, 0, 17.0);
   }
 
   private updateCamera(dt: number, snap = false) {

@@ -5,7 +5,7 @@ import type { OceanEnvironment } from "./OceanEnvironment";
 const COASTAL_FISH_COUNT = 8;
 const SARDINE_COUNT = 30;
 const MACKEREL_COUNT = 10;
-const JELLY_COUNT = 4;
+const JELLY_COUNT = 6;
 const DOLPHIN_COUNT = 2;
 const BARRACUDA_COUNT = 2;
 const STINGRAY_COUNT = 2;
@@ -38,14 +38,14 @@ interface SchoolMember {
 }
 
 const COASTAL_ORBITS: readonly FishOrbit[] = [
-  { cx: -3.2, cy: -3.55, cz: 0.7, rx: 1.05, rz: 0.85, speed: 0.40, phase: 0.2, bobAmp: 0.12, scale: 1.02 },
-  { cx: -3.4, cy: -3.82, cz: 0.9, rx: 1.15, rz: 0.78, speed: 0.37, phase: 0.75, bobAmp: 0.10, scale: 0.90 },
-  { cx: -3.0, cy: -4.05, cz: 0.45, rx: 0.95, rz: 0.95, speed: 0.43, phase: 1.35, bobAmp: 0.14, scale: 0.86 },
-  { cx: -3.7, cy: -4.30, cz: 1.05, rx: 1.25, rz: 0.90, speed: 0.34, phase: 2.1, bobAmp: 0.11, scale: 1.08 },
-  { cx: -3.5, cy: -4.55, cz: 0.60, rx: 1.00, rz: 1.05, speed: 0.38, phase: 2.85, bobAmp: 0.13, scale: 0.94 },
-  { cx: -2.8, cy: -3.38, cz: 1.20, rx: 0.88, rz: 0.82, speed: 0.42, phase: 3.6, bobAmp: 0.09, scale: 0.82 },
-  { cx: -3.9, cy: -4.78, cz: 0.80, rx: 1.20, rz: 1.00, speed: 0.33, phase: 4.35, bobAmp: 0.12, scale: 0.98 },
-  { cx: -3.3, cy: -4.96, cz: 0.35, rx: 1.08, rz: 0.88, speed: 0.36, phase: 5.15, bobAmp: 0.10, scale: 0.88 },
+  { cx: -3.2, cy: -2.85, cz: 0.7, rx: 1.05, rz: 0.85, speed: 0.40, phase: 0.2, bobAmp: 0.22, scale: 1.02 },
+  { cx: -3.4, cy: -3.45, cz: 0.9, rx: 1.15, rz: 0.78, speed: 0.37, phase: 0.75, bobAmp: 0.24, scale: 0.90 },
+  { cx: -3.0, cy: -4.10, cz: 0.45, rx: 0.95, rz: 0.95, speed: 0.43, phase: 1.35, bobAmp: 0.26, scale: 0.86 },
+  { cx: -3.7, cy: -4.85, cz: 1.05, rx: 1.25, rz: 0.90, speed: 0.34, phase: 2.1, bobAmp: 0.28, scale: 1.08 },
+  { cx: -3.5, cy: -5.45, cz: 0.60, rx: 1.00, rz: 1.05, speed: 0.38, phase: 2.85, bobAmp: 0.26, scale: 0.94 },
+  { cx: -2.8, cy: -3.15, cz: 1.20, rx: 0.88, rz: 0.82, speed: 0.42, phase: 3.6, bobAmp: 0.20, scale: 0.82 },
+  { cx: -3.9, cy: -6.10, cz: 0.80, rx: 1.20, rz: 1.00, speed: 0.33, phase: 4.35, bobAmp: 0.30, scale: 0.98 },
+  { cx: -3.3, cy: -6.65, cz: 0.35, rx: 1.08, rz: 0.88, speed: 0.36, phase: 5.15, bobAmp: 0.25, scale: 0.88 },
 ];
 
 // Deterministic Bay of Bengal coastal seabed sand contour
@@ -375,7 +375,7 @@ function createSeabedSandTexture(): THREE.CanvasTexture {
 
 function createSeabedGeometry(): THREE.BufferGeometry {
   const seg = 56;
-  const size = 44.0;
+  const size = 56.0;
   const geo = new THREE.PlaneGeometry(size, size, seg, seg);
   geo.rotateX(-Math.PI * 0.5);
   // Center seabed beneath coastal background (-X zone visible in Step 4)
@@ -994,15 +994,15 @@ export class MarineLifeSystem {
 
     const t = this.elapsedTime + 2.4;
 
-    // --- ZONE 1: UPPER WATER ---
+    // Overlapping vertical habitat trajectories across upper & transition depths
     if (this.turtleMesh) {
       const ang = t * 0.14;
       const x = -3.85 + Math.cos(ang) * 0.95;
       const z = 0.45 + Math.sin(ang) * 1.95;
-      const y = -4.95 + Math.sin(ang * 2.0 + 0.5) * 0.30;
+      const y = -5.45 + Math.sin(ang * 2.0 + 0.5) * 0.78;
       const angNext = ang + 0.04;
       this.turtleMesh.position.set(x, y, z);
-      this.dummyLook.set(-3.85 + Math.cos(angNext) * 0.95, -4.95 + Math.sin(angNext * 2.0 + 0.5) * 0.30, 0.45 + Math.sin(angNext) * 1.95);
+      this.dummyLook.set(-3.85 + Math.cos(angNext) * 0.95, -5.45 + Math.sin(angNext * 2.0 + 0.5) * 0.78, 0.45 + Math.sin(angNext) * 1.95);
       this.lookMatrix.lookAt(this.dummyLook, this.turtleMesh.position, this.worldUp);
       this.turtleMesh.quaternion.setFromRotationMatrix(this.lookMatrix);
       this.turtleMesh.rotateZ(Math.cos(ang) * 0.10);
@@ -1012,10 +1012,10 @@ export class MarineLifeSystem {
       const ang = t * 0.18 + 2.1;
       const x = -5.10 + Math.cos(ang) * 0.85;
       const z = -0.75 + Math.sin(ang) * 1.55;
-      const y = -2.35 + Math.sin(ang * 2.0) * 0.22;
+      const y = -2.65 + Math.sin(ang * 2.0) * 0.55;
       const angNext = ang + 0.04;
       this.youngTurtleMesh.position.set(x, y, z);
-      this.dummyLook.set(-5.10 + Math.cos(angNext) * 0.85, -2.35 + Math.sin(angNext * 2.0) * 0.22, -0.75 + Math.sin(angNext) * 1.55);
+      this.dummyLook.set(-5.10 + Math.cos(angNext) * 0.85, -2.65 + Math.sin(angNext * 2.0) * 0.55, -0.75 + Math.sin(angNext) * 1.55);
       this.lookMatrix.lookAt(this.dummyLook, this.youngTurtleMesh.position, this.worldUp);
       this.youngTurtleMesh.quaternion.setFromRotationMatrix(this.lookMatrix);
       this.youngTurtleMesh.rotateZ(Math.cos(ang) * 0.08);
@@ -1044,16 +1044,16 @@ export class MarineLifeSystem {
       this.fishSchool.instanceMatrix.needsUpdate = true;
     }
 
-    // Coordinated Sardine Schools silhouetted near sunlit surface & rays
+    // Coordinated Sardine Schools spanning upper sunlit water into mid transition (-1.6m .. -5.8m)
     if (this.sardineSchool) {
       for (let i = 0; i < SARDINE_COUNT; i++) {
         const m = SARDINE_MEMBERS[i];
         const isTop = m.schoolIdx === 0;
         const cx = isTop ? -3.6 : -4.4;
-        const cy = isTop ? -2.25 : -4.15;
+        const cy = isTop ? -2.35 : -5.05;
         const cz = isTop ? 0.55 : -0.35;
-        const rx = isTop ? 1.35 : 1.55;
-        const rz = isTop ? 1.75 : 1.95;
+        const rx = isTop ? 1.35 : 1.65;
+        const rz = isTop ? 1.75 : 2.05;
         const spd = isTop ? 0.34 : 0.29;
         const phaseBase = isTop ? 0.4 : 2.9;
 
@@ -1061,7 +1061,7 @@ export class MarineLifeSystem {
         const an = ang + 0.05;
         const sx = Math.cos(ang) * rx;
         const sz = Math.sin(ang) * rz;
-        const sy = Math.sin(ang * 2.0 + m.phaseJitter * 4.0) * 0.22;
+        const sy = Math.sin(ang * 2.0 + m.phaseJitter * 4.0) * (isTop ? 0.42 : 0.65);
 
         // Rotate formation offset subtly with tangent vector so school maintains shape around bends
         const tanX = -Math.sin(ang) * rx;
@@ -1097,7 +1097,7 @@ export class MarineLifeSystem {
       this.sardineSchool.instanceMatrix.needsUpdate = true;
     }
 
-    // --- ZONE 2: MID-WATER ---
+    // Indian Mackerel pods overlapping shallow sardines down into deeper pelagic blue (-5.4m .. -10.8m)
     if (this.mackerelPod) {
       for (let i = 0; i < MACKEREL_COUNT; i++) {
         const podIdx = i < 5 ? 0 : 1;
@@ -1106,14 +1106,14 @@ export class MarineLifeSystem {
         const ang = t * spd + (podIdx === 0 ? 0.6 : 3.2) - local * 0.14;
         const an = ang + 0.05;
         const cx = podIdx === 0 ? -4.1 : -5.4;
-        const cy = podIdx === 0 ? -7.85 : -9.45;
+        const cy = podIdx === 0 ? -6.35 : -9.85;
         const cz = podIdx === 0 ? 0.45 : 1.05;
         const rx = 1.75;
         const rz = 2.35;
         const lat = (local - 2) * 0.26;
         const x = cx + Math.cos(ang) * rx + lat * 0.45;
         const z = cz + Math.sin(ang) * rz + lat * 0.55;
-        const y = cy + Math.sin(ang * 2.0 + local * 0.3) * 0.26;
+        const y = cy + Math.sin(ang * 2.0 + local * 0.3) * 0.62;
         this.setOrientedInstance(
           this.mackerelPod,
           i,
@@ -1121,7 +1121,7 @@ export class MarineLifeSystem {
           y,
           z,
           cx + Math.cos(an) * rx + lat * 0.45,
-          cy + Math.sin(an * 2.0 + local * 0.3) * 0.26,
+          cy + Math.sin(an * 2.0 + local * 0.3) * 0.62,
           cz + Math.sin(an) * rz + lat * 0.55,
           0.95 + (i % 3) * 0.08,
           Math.cos(ang) * 0.12
@@ -1134,11 +1134,14 @@ export class MarineLifeSystem {
       this.jellyMat.uniforms.uFogColor.value.copy(this.oceanEnv.getFogColor());
       this.jellyMat.uniforms.uFogDensity.value = this.oceanEnv.getFogDensity();
 
+      // Gradual jellyfish distribution bridging shallow sunbeams through mid-water into deep twilight
       const jellySpots = [
-        [-2.7, -7.45, 1.35, 0.92, 0.0],
-        [-4.2, -8.75, -0.35, 1.08, 1.7],
-        [-3.2, -9.95, 1.85, 0.86, 3.4],
-        [-5.1, -8.05, 1.15, 0.96, 5.1],
+        [-3.1, -4.75, 1.15, 0.84, 0.0],
+        [-2.7, -6.55, 1.45, 0.94, 1.1],
+        [-4.2, -8.35, -0.35, 1.08, 2.2],
+        [-3.2, -9.95, 1.85, 0.90, 3.4],
+        [-5.1, -11.35, 1.05, 0.96, 4.6],
+        [-4.5, -12.95, -0.55, 0.88, 5.7],
       ] as const;
 
       for (let i = 0; i < JELLY_COUNT; i++) {
@@ -1164,7 +1167,7 @@ export class MarineLifeSystem {
         const lat = i === 0 ? 0.0 : -0.85;
         const x = -9.6 + Math.cos(ang) * 1.85 + lat * 0.45;
         const z = 0.6 + Math.sin(ang) * 4.4 + lat * 0.85;
-        const y = -8.45 - i * 0.38 + Math.sin(ang * 2.0) * 0.45;
+        const y = -8.45 - i * 0.38 + Math.sin(ang * 2.0) * 0.85;
         this.setOrientedInstance(
           this.dolphinPair,
           i,
@@ -1172,7 +1175,7 @@ export class MarineLifeSystem {
           y,
           z,
           -9.6 + Math.cos(an) * 1.85 + lat * 0.45,
-          -8.45 - i * 0.38 + Math.sin(an * 2.0) * 0.45,
+          -8.45 - i * 0.38 + Math.sin(an * 2.0) * 0.85,
           0.6 + Math.sin(an) * 4.4 + lat * 0.85,
           i === 0 ? 1.0 : 0.88,
           Math.cos(ang) * 0.14
@@ -1181,15 +1184,15 @@ export class MarineLifeSystem {
       this.dolphinPair.instanceMatrix.needsUpdate = true;
     }
 
-    // --- ZONE 3: DEEPER WATER ---
+    // --- DEEPER WATER GRADIENT ---
     if (this.mantaMesh) {
       const ang = t * 0.095 + 0.9;
       const x = -9.0 + Math.cos(ang) * 1.45;
       const z = 0.6 + Math.sin(ang) * 3.6;
-      const y = -12.4 + Math.sin(ang * 2.0) * 0.50;
+      const y = -12.6 + Math.sin(ang * 2.0) * 0.85;
       const an = ang + 0.03;
       this.mantaMesh.position.set(x, y, z);
-      this.dummyLook.set(-9.0 + Math.cos(an) * 1.45, -12.4 + Math.sin(an * 2.0) * 0.50, 0.6 + Math.sin(an) * 3.6);
+      this.dummyLook.set(-9.0 + Math.cos(an) * 1.45, -12.6 + Math.sin(an * 2.0) * 0.85, 0.6 + Math.sin(an) * 3.6);
       this.lookMatrix.lookAt(this.dummyLook, this.mantaMesh.position, this.worldUp);
       this.mantaMesh.quaternion.setFromRotationMatrix(this.lookMatrix);
       this.mantaMesh.rotateZ(Math.cos(ang) * 0.16);
@@ -1197,8 +1200,8 @@ export class MarineLifeSystem {
 
     if (this.barracudaPair) {
       const barConfigs = [
-        [-5.6, -13.3, 0.8, 1.35, 2.5, 0.11, 0.4, 0.96],
-        [-6.6, -15.4, -0.4, 1.55, 2.8, 0.095, 3.6, 1.08],
+        [-5.6, -11.9, 0.8, 1.35, 2.5, 0.11, 0.4, 0.96],
+        [-6.6, -15.2, -0.4, 1.55, 2.8, 0.095, 3.6, 1.08],
       ] as const;
       for (let i = 0; i < BARRACUDA_COUNT; i++) {
         const [cx, cy, cz, rx, rz, spd, ph, sc] = barConfigs[i];
@@ -1208,10 +1211,10 @@ export class MarineLifeSystem {
           this.barracudaPair,
           i,
           cx + Math.cos(ang) * rx,
-          cy + Math.sin(ang * 1.5) * 0.18,
+          cy + Math.sin(ang * 1.5) * 0.48,
           cz + Math.sin(ang) * rz,
           cx + Math.cos(an) * rx,
-          cy + Math.sin(an * 1.5) * 0.18,
+          cy + Math.sin(an * 1.5) * 0.48,
           cz + Math.sin(an) * rz,
           sc
         );
@@ -1219,9 +1222,9 @@ export class MarineLifeSystem {
       this.barracudaPair.instanceMatrix.needsUpdate = true;
     }
 
-    // --- ZONE 4: COASTAL SEABED & BENTHIC SPECIES ---
-    // Only evaluate & draw seabed/benthic animals when camera descends toward deep half (saves GPU near surface)
-    const showSeabed = cameraY < -8.5;
+    // --- SANDY SEABED & BENTHIC SPECIES ---
+    // Keep seabed active continuously whenever underwater so it emerges gradually out of real depth fog (zero -8.5m pop)
+    const showSeabed = cameraY < -0.5;
     this.seabedGroup.visible = showSeabed;
     if (!showSeabed) return;
 

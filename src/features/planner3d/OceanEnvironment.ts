@@ -732,23 +732,29 @@ const SHAFTS_FRAGMENT_SHADER = /* glsl */ `
   varying vec3 vWorldPos;
 
   void main() {
+    float subDepth = max(0.0, uWaterY - vWorldPos.y);
     float surfaceMask = smoothstep(uWaterY - 0.01, uWaterY - 0.16, vWorldPos.y);
     if (surfaceMask <= 0.002) discard;
 
-    float edgeX = sin(vUv.x * 3.14159265);
-    float edgeY = smoothstep(0.0, 0.34, vUv.y) * (1.0 - smoothstep(0.84, 1.0, vUv.y));
+    // Rays progressively thin, soften, and attenuate continuously as they penetrate deeper
+    float depthFrac = clamp(subDepth / 15.0, 0.0, 1.0);
+    float edgeSin = max(0.0, sin(vUv.x * 3.14159265));
+    float beamThinPower = mix(1.75, 4.4, depthFrac);
+    float edgeX = pow(edgeSin, beamThinPower);
+    float edgeY = smoothstep(0.0, 0.30, vUv.y) * (1.0 - smoothstep(0.86, 1.0, vUv.y));
 
     float b1 = 0.5 + 0.5 * sin(vUv.x * 13.0 + uTime * 0.46 + vUv.y * 1.8);
     float b2 = 0.5 + 0.5 * sin(vUv.x * 23.0 - uTime * 0.62 - vUv.y * 1.3 + 1.1);
     float b3 = 0.5 + 0.5 * sin(vUv.x * 37.0 + uTime * 0.78 + vUv.y * 2.5 + 2.4);
-    float rays = pow(b1 * 0.48 + b2 * 0.34 + b3 * 0.18, 1.95);
+    float raySharpness = mix(1.85, 0.85, depthFrac);
+    float rays = pow(b1 * 0.48 + b2 * 0.34 + b3 * 0.18, raySharpness);
 
     float camDist = length(vWorldPos - cameraPosition);
     float camNearFade = smoothstep(1.3, 3.0, camDist);
-    float depthFade = exp(-max(0.0, uWaterY - vWorldPos.y) * 0.118);
+    float depthFade = exp(-subDepth * 0.175);
 
-    float alpha = edgeX * edgeX * edgeY * rays * surfaceMask * camNearFade * depthFade * uOpacityScale;
-    gl_FragColor = vec4(uShaftColor, clamp(alpha, 0.0, 0.165));
+    float alpha = edgeX * edgeY * rays * surfaceMask * camNearFade * depthFade * uOpacityScale;
+    gl_FragColor = vec4(uShaftColor, clamp(alpha, 0.0, 0.175));
   }
 `;
 
@@ -800,15 +806,16 @@ export class OceanEnvironment {
   private readonly cDayWaterShallow = new THREE.Color(0x12a4b0);
   private readonly cDayWaterDeep = new THREE.Color(0x074f78);
   private readonly cDayAboveFog = new THREE.Color(0xb2dff7);
-  private readonly cDayShallowFog = new THREE.Color(0x157888);
-  private readonly cDayMidFog = new THREE.Color(0x0c4f6e);
-  private readonly cDayAbyssFog = new THREE.Color(0x072942);
+  private readonly cDayShallowFog = new THREE.Color(0x168d98);
+  private readonly cDayMidFog = new THREE.Color(0x0c557a);
+  private readonly cDayDeepFog = new THREE.Color(0x063154);
+  private readonly cDayAbyssFog = new THREE.Color(0x021426);
   private readonly cDayTopShallow = new THREE.Color(0x32b2bc);
-  private readonly cDayTopDeep = new THREE.Color(0x135982);
+  private readonly cDayTopDeep = new THREE.Color(0x0a3e63);
   private readonly cDayMidShallow = new THREE.Color(0x137082);
-  private readonly cDayMidDeep = new THREE.Color(0x0a3756);
+  private readonly cDayMidDeep = new THREE.Color(0x062540);
   private readonly cDayBotShallow = new THREE.Color(0x08384d);
-  private readonly cDayBotDeep = new THREE.Color(0x041a2b);
+  private readonly cDayBotDeep = new THREE.Color(0x021120);
   private readonly cDaySunSurface = new THREE.Color(0xffefbf);
   private readonly cDaySunShallow = new THREE.Color(0xdaf5d4);
   private readonly cDaySunDeep = new THREE.Color(0x529dc9);
@@ -835,7 +842,8 @@ export class OceanEnvironment {
   private readonly cNightAboveFog = new THREE.Color(0x0d1b2d);
   private readonly cNightShallowFog = new THREE.Color(0x072638);
   private readonly cNightMidFog = new THREE.Color(0x041727);
-  private readonly cNightAbyssFog = new THREE.Color(0x020b15);
+  private readonly cNightDeepFog = new THREE.Color(0x02101d);
+  private readonly cNightAbyssFog = new THREE.Color(0x010811);
   private readonly cNightTopShallow = new THREE.Color(0x0d4259);
   private readonly cNightTopDeep = new THREE.Color(0x062238);
   private readonly cNightMidShallow = new THREE.Color(0x062639);
@@ -994,7 +1002,7 @@ export class OceanEnvironment {
       this.waterMat.uniforms.uHasBayTex.value = 1.0;
     });
 
-    this.shaftGeo = new THREE.PlaneGeometry(7.8, 12.2, 1, 1);
+    this.shaftGeo = new THREE.PlaneGeometry(7.8, 17.6, 1, 1);
     this.shaftMat = new THREE.ShaderMaterial({
       vertexShader: SHAFTS_VERTEX_SHADER,
       fragmentShader: SHAFTS_FRAGMENT_SHADER,
@@ -1013,12 +1021,12 @@ export class OceanEnvironment {
 
     this.shaftGroup = new THREE.Group();
     const shaftSpecs = [
-      { pos: [-1.1, WATER_SURFACE_Y - 5.6, -1.8], rotY: 0.28, rotZ: 0.30 },
-      { pos: [-2.4, WATER_SURFACE_Y - 5.8, 0.9], rotY: -0.42, rotZ: 0.28 },
-      { pos: [0.3, WATER_SURFACE_Y - 5.5, -2.9], rotY: 0.78, rotZ: 0.32 },
-      { pos: [-3.2, WATER_SURFACE_Y - 5.9, -1.4], rotY: -0.10, rotZ: 0.27 },
-      { pos: [-0.6, WATER_SURFACE_Y - 5.7, 1.8], rotY: 0.56, rotZ: 0.29 },
-      { pos: [-1.9, WATER_SURFACE_Y - 6.0, -3.5], rotY: -0.68, rotZ: 0.31 },
+      { pos: [-1.1, WATER_SURFACE_Y - 8.4, -1.8], rotY: 0.28, rotZ: 0.30 },
+      { pos: [-2.4, WATER_SURFACE_Y - 8.6, 0.9], rotY: -0.42, rotZ: 0.28 },
+      { pos: [0.3, WATER_SURFACE_Y - 8.3, -2.9], rotY: 0.78, rotZ: 0.32 },
+      { pos: [-3.2, WATER_SURFACE_Y - 8.7, -1.4], rotY: -0.10, rotZ: 0.27 },
+      { pos: [-0.6, WATER_SURFACE_Y - 8.5, 1.8], rotY: 0.56, rotZ: 0.29 },
+      { pos: [-1.9, WATER_SURFACE_Y - 8.8, -3.5], rotY: -0.68, rotZ: 0.31 },
     ] as const;
 
     for (const s of shaftSpecs) {
@@ -1069,7 +1077,7 @@ export class OceanEnvironment {
     const prevCacheKey = material.customProgramCacheKey?.bind(material);
     const suffix = options?.cacheKeySuffix ?? "base";
     material.customProgramCacheKey = () =>
-      `${prevCacheKey ? prevCacheKey() : ""}_ocean_caustics_v3_${suffix}`;
+      `${prevCacheKey ? prevCacheKey() : ""}_ocean_caustics_v4_${suffix}`;
 
     material.onBeforeCompile = (shader) => {
       shader.uniforms.uOceanTime = uniforms.uTime;
@@ -1161,8 +1169,12 @@ export class OceanEnvironment {
              vec3 causticLight = uOceanCausticColor * (causticVal * upFacing * depthDecay * uOceanCausticStrength);
              outgoingLight += causticLight * oceanSubMask;
 
-             vec3 absorb = exp(-vec3(0.11, 0.036, 0.016) * min(oceanSubDepth, 16.0) * 0.28);
-             outgoingLight *= mix(vec3(1.0), absorb, oceanSubMask * 0.85);
+             // Realistic Jerlov coastal wavelength absorption (red & orange attenuate rapidly; blue penetrates deepest)
+             vec3 spectralK = vec3(0.185, 0.058, 0.022);
+             vec3 absorb = exp(-spectralK * min(oceanSubDepth, 20.0));
+             float camProx = 1.0 - smoothstep(2.0, 6.8, length(vOceanWorldPos - cameraPosition));
+             vec3 finalAbsorb = mix(absorb, max(absorb, vec3(0.24, 0.56, 0.78)), camProx * 0.45);
+             outgoingLight *= mix(vec3(1.0), finalAbsorb, oceanSubMask * 0.90);
            }
            #include <opaque_fragment>`
         );
@@ -1197,8 +1209,11 @@ export class OceanEnvironment {
     this.skyMesh.position.copy(camera.position);
 
     const camSubDepth = Math.max(0.0, WATER_SURFACE_Y - camera.position.y);
-    const depthNorm = THREE.MathUtils.clamp(diverDepthMeters / 15.5, 0.0, 1.0);
-    const shallowToDeep = THREE.MathUtils.smoothstep(depthNorm, 0.14, 1.0);
+    const d = THREE.MathUtils.clamp(diverDepthMeters, 0.0, 18.5);
+    const tShallowMid = THREE.MathUtils.smoothstep(d, 0.0, 7.2);
+    const tMidDeep = THREE.MathUtils.smoothstep(d, 4.5, 13.0);
+    const tDeepAbyss = THREE.MathUtils.smoothstep(d, 10.2, 17.5);
+    const shallowToDeep = THREE.MathUtils.smoothstep(d, 1.5, 15.8);
     const aboveBlend = THREE.MathUtils.clamp((camera.position.y - (WATER_SURFACE_Y - 0.16)) / 0.30, 0.0, 1.0);
 
     // Light Mode uses photorealistic panorama bay; Dark Mode retains its moonlit headland horizon
@@ -1206,9 +1221,10 @@ export class OceanEnvironment {
     this.nightHillMat.uniforms.uNightHillVis.value = nightHillVis;
     this.nightHillMesh.visible = nightHillVis > 0.005;
 
+    // Continuous exponential Beer-Lambert caustic fade (never abruptly cut off)
     this.causticsUniforms.uCameraDepth.value = camSubDepth;
-    const dayCaustics = THREE.MathUtils.lerp(0.56, 0.07, shallowToDeep);
-    const nightCaustics = THREE.MathUtils.lerp(0.14, 0.015, shallowToDeep);
+    const dayCaustics = 0.58 * Math.exp(-d * 0.135);
+    const nightCaustics = 0.14 * Math.exp(-d * 0.155);
     this.causticsUniforms.uCausticStrength.value = THREE.MathUtils.lerp(dayCaustics, nightCaustics, nm);
     this.causticsUniforms.uCausticColor.value
       .copy(this.cDayCausticShallow)
@@ -1232,97 +1248,94 @@ export class OceanEnvironment {
 
     this.skyMat.uniforms.uAboveWaterBlend.value = aboveBlend;
 
-    if (depthNorm < 0.56) {
-      const k = THREE.MathUtils.clamp(depthNorm / 0.56, 0.0, 1.0);
-      this.workFogDay.copy(this.cDayShallowFog).lerp(this.cDayMidFog, k);
-      this.workFogNight.copy(this.cNightShallowFog).lerp(this.cNightMidFog, k);
-    } else {
-      const k = THREE.MathUtils.clamp((depthNorm - 0.56) / 0.44, 0.0, 1.0);
-      this.workFogDay.copy(this.cDayMidFog).lerp(this.cDayAbyssFog, k);
-      this.workFogNight.copy(this.cNightMidFog).lerp(this.cNightAbyssFog, k);
-    }
+    // Continuous C^1 multi-stop spectral water gradient: turquoise -> blue -> deep blue -> very dark abyssal blue
+    this.workFogDay
+      .copy(this.cDayShallowFog)
+      .lerp(this.cDayMidFog, tShallowMid)
+      .lerp(this.cDayDeepFog, tMidDeep)
+      .lerp(this.cDayAbyssFog, tDeepAbyss);
+    this.workFogNight
+      .copy(this.cNightShallowFog)
+      .lerp(this.cNightMidFog, tShallowMid)
+      .lerp(this.cNightDeepFog, tMidDeep)
+      .lerp(this.cNightAbyssFog, tDeepAbyss);
 
     this.workFogDay.lerp(this.cDayAboveFog, aboveBlend);
     this.workFogNight.lerp(this.cNightAboveFog, aboveBlend);
     this.fog.color.copy(this.workFogDay).lerp(this.workFogNight, nm);
 
-    const underFogDensity = THREE.MathUtils.lerp(0.026, 0.056, shallowToDeep);
+    // Smooth continuous exponential visibility decay with depth
+    const underFogDensity = 0.021 + 0.044 * (1.0 - Math.exp(-d * 0.135));
     this.fog.density = THREE.MathUtils.lerp(underFogDensity, 0.0085, aboveBlend);
     this.waterMat.uniforms.uFogDensity.value = this.fog.density;
     (this.scene.background as THREE.Color).copy(this.fog.color);
 
-    const underVisibility = THREE.MathUtils.lerp(1.0, 0.34, aboveBlend);
-    const shaftDepthFade = 1.0 - THREE.MathUtils.smoothstep(diverDepthMeters, 2.8, 13.8);
-    const modeShaftMult = THREE.MathUtils.lerp(reducedMotion ? 0.11 : 0.165, reducedMotion ? 0.032 : 0.048, nm);
-    this.shaftMat.uniforms.uOpacityScale.value = underVisibility * (0.20 + 0.80 * shaftDepthFade) * modeShaftMult;
+    // Volumetric sunlight shafts weaken smoothly with depth via Beer-Lambert attenuation (no abrupt step cutoff)
+    const underVisibility = THREE.MathUtils.lerp(1.0, 0.36, aboveBlend);
+    const shaftExpDecay = Math.exp(-Math.max(0.0, camSubDepth) * 0.068);
+    const modeShaftMult = THREE.MathUtils.lerp(reducedMotion ? 0.11 : 0.17, reducedMotion ? 0.032 : 0.048, nm);
+    this.shaftMat.uniforms.uOpacityScale.value = underVisibility * shaftExpDecay * modeShaftMult;
     (this.shaftMat.uniforms.uShaftColor.value as THREE.Color)
       .copy(this.workDayCol.copy(this.cDayShaftShallow).lerp(this.cDayShaftDeep, shallowToDeep))
       .lerp(this.workNightCol.copy(this.cNightShaftShallow).lerp(this.cNightShaftDeep, shallowToDeep), nm);
-    this.shaftGroup.visible = this.shaftMat.uniforms.uOpacityScale.value > 0.003;
+    this.shaftGroup.visible = this.shaftMat.uniforms.uOpacityScale.value > 0.002;
     this.shaftGroup.position.set(camera.position.x * 0.48, 0, camera.position.z * 0.38);
 
-    const dayEnv = THREE.MathUtils.lerp(THREE.MathUtils.lerp(0.68, 0.38, shallowToDeep), 0.98, aboveBlend);
-    const nightEnv = THREE.MathUtils.lerp(THREE.MathUtils.lerp(0.36, 0.22, shallowToDeep), 0.48, aboveBlend);
+    const dayEnv = THREE.MathUtils.lerp(THREE.MathUtils.lerp(0.70, 0.32, shallowToDeep), 0.98, aboveBlend);
+    const nightEnv = THREE.MathUtils.lerp(THREE.MathUtils.lerp(0.36, 0.20, shallowToDeep), 0.48, aboveBlend);
     this.scene.environmentIntensity = THREE.MathUtils.lerp(dayEnv, nightEnv, nm);
 
     this.sunLight.position.copy(this.sunPosUnder).lerp(this.sunPosSurface, aboveBlend);
     this.fillLight.position.copy(this.fillPosUnder).lerp(this.fillPosSurface, aboveBlend);
 
-    if (aboveBlend > 0.05) {
-      this.workDayCol.copy(this.cDaySunShallow).lerp(this.cDaySunSurface, aboveBlend);
-      this.workNightCol.copy(this.cNightMoonShallow).lerp(this.cNightMoonSurface, aboveBlend);
-      this.sunLight.color.copy(this.workDayCol).lerp(this.workNightCol, nm);
-      const daySunInt = THREE.MathUtils.lerp(1.96, 2.48, aboveBlend);
-      const nightSunInt = THREE.MathUtils.lerp(0.88, 1.18, aboveBlend);
-      this.sunLight.intensity = THREE.MathUtils.lerp(daySunInt, nightSunInt, nm);
+    // Continuous Beer-Lambert illumination across air-water boundary & full depth column (zero if/else discontinuities)
+    const sunDepthAtten = Math.exp(-d * 0.046);
+    this.workDayCol
+      .copy(this.cDaySunShallow)
+      .lerp(this.cDaySunDeep, shallowToDeep)
+      .lerp(this.cDaySunSurface, aboveBlend);
+    this.workNightCol
+      .copy(this.cNightMoonShallow)
+      .lerp(this.cNightMoonDeep, shallowToDeep)
+      .lerp(this.cNightMoonSurface, aboveBlend);
+    this.sunLight.color.copy(this.workDayCol).lerp(this.workNightCol, nm);
+    this.sunLight.intensity = THREE.MathUtils.lerp(
+      THREE.MathUtils.lerp(2.04 * sunDepthAtten, 2.48, aboveBlend),
+      THREE.MathUtils.lerp(0.92 * sunDepthAtten, 1.18, aboveBlend),
+      nm
+    );
 
-      this.workDayCol.copy(this.cDayHemiSkyShallow).lerp(this.cDayHemiSkySurface, aboveBlend);
-      this.workNightCol.copy(this.cNightHemiSkyShallow).lerp(this.cNightHemiSkySurface, aboveBlend);
-      this.hemiLight.color.copy(this.workDayCol).lerp(this.workNightCol, nm);
+    this.workDayCol
+      .copy(this.cDayHemiSkyShallow)
+      .lerp(this.cDayHemiSkyDeep, shallowToDeep)
+      .lerp(this.cDayHemiSkySurface, aboveBlend);
+    this.workNightCol
+      .copy(this.cNightHemiSkyShallow)
+      .lerp(this.cNightHemiSkyDeep, shallowToDeep)
+      .lerp(this.cNightHemiSkySurface, aboveBlend);
+    this.hemiLight.color.copy(this.workDayCol).lerp(this.workNightCol, nm);
 
-      this.workDayGround.copy(this.cDayHemiGroundShallow).lerp(this.cDayHemiGroundSurface, aboveBlend);
-      this.workNightGround.copy(this.cNightHemiGroundShallow).lerp(this.cNightHemiGroundSurface, aboveBlend);
-      this.hemiLight.groundColor.copy(this.workDayGround).lerp(this.workNightGround, nm);
+    this.workDayGround
+      .copy(this.cDayHemiGroundShallow)
+      .lerp(this.cDayHemiGroundDeep, shallowToDeep)
+      .lerp(this.cDayHemiGroundSurface, aboveBlend);
+    this.workNightGround
+      .copy(this.cNightHemiGroundShallow)
+      .lerp(this.cNightHemiGroundDeep, shallowToDeep)
+      .lerp(this.cNightHemiGroundSurface, aboveBlend);
+    this.hemiLight.groundColor.copy(this.workDayGround).lerp(this.workNightGround, nm);
 
-      this.hemiLight.intensity = THREE.MathUtils.lerp(
-        THREE.MathUtils.lerp(0.90, 1.08, aboveBlend),
-        THREE.MathUtils.lerp(0.46, 0.58, aboveBlend),
-        nm
-      );
-      this.fillLight.intensity = THREE.MathUtils.lerp(
-        THREE.MathUtils.lerp(0.80, 1.06, aboveBlend),
-        THREE.MathUtils.lerp(0.44, 0.56, aboveBlend),
-        nm
-      );
-    } else {
-      this.workDayCol.copy(this.cDaySunShallow).lerp(this.cDaySunDeep, shallowToDeep);
-      this.workNightCol.copy(this.cNightMoonShallow).lerp(this.cNightMoonDeep, shallowToDeep);
-      this.sunLight.color.copy(this.workDayCol).lerp(this.workNightCol, nm);
-      this.sunLight.intensity = THREE.MathUtils.lerp(
-        THREE.MathUtils.lerp(1.96, 1.20, shallowToDeep),
-        THREE.MathUtils.lerp(0.88, 0.58, shallowToDeep),
-        nm
-      );
-
-      this.workDayCol.copy(this.cDayHemiSkyShallow).lerp(this.cDayHemiSkyDeep, shallowToDeep);
-      this.workNightCol.copy(this.cNightHemiSkyShallow).lerp(this.cNightHemiSkyDeep, shallowToDeep);
-      this.hemiLight.color.copy(this.workDayCol).lerp(this.workNightCol, nm);
-
-      this.workDayGround.copy(this.cDayHemiGroundShallow).lerp(this.cDayHemiGroundDeep, shallowToDeep);
-      this.workNightGround.copy(this.cNightHemiGroundShallow).lerp(this.cNightHemiGroundDeep, shallowToDeep);
-      this.hemiLight.groundColor.copy(this.workDayGround).lerp(this.workNightGround, nm);
-
-      this.hemiLight.intensity = THREE.MathUtils.lerp(
-        THREE.MathUtils.lerp(0.90, 0.64, shallowToDeep),
-        THREE.MathUtils.lerp(0.46, 0.34, shallowToDeep),
-        nm
-      );
-      this.fillLight.intensity = THREE.MathUtils.lerp(
-        THREE.MathUtils.lerp(0.78, 0.56, shallowToDeep),
-        THREE.MathUtils.lerp(0.42, 0.32, shallowToDeep),
-        nm
-      );
-    }
+    const hemiAtten = THREE.MathUtils.lerp(0.92, 0.56, shallowToDeep);
+    this.hemiLight.intensity = THREE.MathUtils.lerp(
+      THREE.MathUtils.lerp(hemiAtten, 1.08, aboveBlend),
+      THREE.MathUtils.lerp(hemiAtten * 0.52, 0.58, aboveBlend),
+      nm
+    );
+    this.fillLight.intensity = THREE.MathUtils.lerp(
+      THREE.MathUtils.lerp(THREE.MathUtils.lerp(0.80, 0.54, shallowToDeep), 1.06, aboveBlend),
+      THREE.MathUtils.lerp(THREE.MathUtils.lerp(0.42, 0.30, shallowToDeep), 0.56, aboveBlend),
+      nm
+    );
 
     this.workDayCol.copy(this.cDayRimShallow).lerp(this.cDayRimDeep, shallowToDeep);
     this.workNightCol.copy(this.cNightRimShallow).lerp(this.cNightRimDeep, shallowToDeep);
