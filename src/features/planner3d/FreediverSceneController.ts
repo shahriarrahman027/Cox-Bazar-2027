@@ -568,7 +568,7 @@ export class FreediverSceneController {
       if (durationSec <= 0.05) {
         this.activeAction.stop();
       } else {
-        this.activeAction.crossFadeTo(nextAction, durationSec, true);
+        this.activeAction.crossFadeTo(nextAction, durationSec, false);
       }
     }
 
