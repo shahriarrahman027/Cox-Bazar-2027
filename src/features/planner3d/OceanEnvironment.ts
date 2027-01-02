@@ -272,24 +272,21 @@ const SKY_SHARED_GLSL = /* glsl */ `
         dayCol = analyticDay;
       }
 
-      // Gentle warm golden-amber atmospheric halo around the sun
-      float skyMask = smoothstep(-0.02, 0.18, dir.y);
-      float outerHalo = pow(celCos, 22.0) * skyMask;
-      float midHalo = pow(celCos, 125.0) * skyMask;
-      dayCol = mix(dayCol, vec3(1.0, 0.90, 0.56), clamp(outerHalo * 0.34, 0.0, 0.55));
-      dayCol = mix(dayCol, vec3(1.0, 0.80, 0.34), clamp(midHalo * 0.62, 0.0, 0.78));
+      // Continuous photographic atmospheric scattering around distant coastal sun (no hard circular border)
+      float ang2 = max(0.0, 1.0 - celCos) * 2.0;
+      float skyMask = smoothstep(-0.025, 0.16, dir.y);
+      float wideScatter = exp(-ang2 * 44.0) * skyMask;
+      float softHalo = exp(-ang2 * 380.0) * skyMask;
+
+      dayCol = mix(dayCol, vec3(0.96, 0.94, 0.84), clamp(wideScatter * 0.24, 0.0, 0.34));
+      dayCol = mix(dayCol, vec3(1.0, 0.95, 0.78), clamp(softHalo * 0.56, 0.0, 0.72));
 
       if (includeDiscAndStars) {
-        float innerGlow = pow(celCos, 480.0) * skyMask;
-        dayCol = mix(dayCol, vec3(1.0, 0.75, 0.22), clamp(innerGlow * 0.90, 0.0, 0.92));
-
-        float sunHorizonVis = smoothstep(-0.015, 0.015, dir.y);
-        float sunDisc = smoothstep(0.99958, 0.99980, celCos) * sunHorizonVis;
-        float sunCore = smoothstep(0.99978, 0.99996, celCos);
-        vec3 sunLimbCol = vec3(1.0, 0.78, 0.20);
-        vec3 sunCenterCol = vec3(1.0, 0.92, 0.44);
-        vec3 sunDiscCol = mix(sunLimbCol, sunCenterCol, sunCore);
-        dayCol = mix(dayCol, sunDiscCol, sunDisc);
+        float sunVis = smoothstep(-0.015, 0.025, dir.y);
+        float solarGlow = exp(-ang2 * 3800.0) * sunVis;
+        float solarHeart = exp(-ang2 * 22000.0) * sunVis;
+        dayCol = mix(dayCol, vec3(1.0, 0.955, 0.80), clamp(solarGlow * 0.82, 0.0, 0.90));
+        dayCol += vec3(0.24, 0.21, 0.13) * solarHeart;
       }
     }
 
@@ -536,7 +533,7 @@ const WATER_FRAGMENT_SHADER = /* glsl */ `
       vec3 Htop = normalize(sunDir + V);
       float glintTop = pow(max(dot(N, Htop), 0.0), 420.0) * mix(0.48, 0.16, uNightMix);
 
-      vec3 dayGlintCol = vec3(1.0, 0.85, 0.42);
+      vec3 dayGlintCol = vec3(1.0, 0.93, 0.76);
       vec3 nightGlintCol = vec3(0.72, 0.85, 1.0);
       vec3 celGlint = mix(dayGlintCol, nightGlintCol, uNightMix) * (trailBroad + trailMid + trailCrisp * 0.72 + glintTop);
 
@@ -787,7 +784,7 @@ export class OceanEnvironment {
   public readonly causticsUniforms: OceanCausticsUniforms = {
     uTime: { value: 0 },
     uWaterY: { value: WATER_SURFACE_Y },
-    uSunDir: { value: new THREE.Vector3(-0.34, 0.92, 0.14).normalize() },
+    uSunDir: { value: new THREE.Vector3(-0.36, 0.93, 0.016).normalize() },
     uCausticStrength: { value: 0.54 },
     uCameraDepth: { value: 0.0 },
     uCausticColor: { value: new THREE.Color(0xbef0be) },
