@@ -47,6 +47,7 @@ export interface FreediverSceneOptions {
   reducedMotion: boolean;
   onStatusChange?: (status: FreediverSceneStatus) => void;
   onTelemetry?: (telemetry: FreediverTelemetry) => void;
+  onScreenAnchor?: (x: number, y: number, visible: boolean) => void;
   onFinalHoldSettled?: () => void;
 }
 
@@ -202,6 +203,7 @@ export class FreediverSceneController {
   private readonly container: HTMLElement;
   private readonly onStatusChange?: (status: FreediverSceneStatus) => void;
   private readonly onTelemetry?: (telemetry: FreediverTelemetry) => void;
+  private readonly onScreenAnchor?: (x: number, y: number, visible: boolean) => void;
   private readonly onFinalHoldSettled?: () => void;
   private renderer: THREE.WebGLRenderer | null = null;
   private scene: THREE.Scene | null = null;
@@ -240,6 +242,10 @@ export class FreediverSceneController {
   // Reusable scratch math objects (zero allocations inside rAF)
   private readonly smoothedBonePos = new THREE.Vector3();
   private readonly rawBonePos = new THREE.Vector3();
+  private readonly projectedAnchor = new THREE.Vector3();
+  private lastAnchorX = -9999;
+  private lastAnchorY = -9999;
+  private lastAnchorVisible = false;
   private readonly smoothedOffset = new THREE.Vector3(3.52, 0.82, 0.86);
   private readonly smoothedLookShift = new THREE.Vector3(0, 0.02, 0.02);
   private readonly cameraTargetPos = new THREE.Vector3();
@@ -344,6 +350,7 @@ export class FreediverSceneController {
     this.reducedMotion = options.reducedMotion;
     this.onStatusChange = options.onStatusChange;
     this.onTelemetry = options.onTelemetry;
+    this.onScreenAnchor = options.onScreenAnchor;
     this.onFinalHoldSettled = options.onFinalHoldSettled;
 
     if (!isWebGLAvailable()) {
@@ -412,6 +419,46 @@ export class FreediverSceneController {
     this.onTelemetry(next);
   }
 
+  private maybeEmitScreenAnchor(force = false) {
+    if (!this.onScreenAnchor || this.isDisposed) return;
+
+    if (!this.camera || !this.renderer || !this.modelRoot || !this.status.ready) {
+      if (this.lastAnchorVisible || force) {
+        this.lastAnchorVisible = false;
+        this.onScreenAnchor(0, 0, false);
+      }
+      return;
+    }
+
+    const width = this.container.clientWidth || this.renderer.domElement.clientWidth || 1;
+    const height = this.container.clientHeight || this.renderer.domElement.clientHeight || 1;
+    this.projectedAnchor.copy(this.smoothedBonePos).project(this.camera);
+
+    const visible = this.projectedAnchor.z >= -1 && this.projectedAnchor.z <= 1;
+    const px = (this.projectedAnchor.x * 0.5 + 0.5) * width;
+    const py = (-this.projectedAnchor.y * 0.5 + 0.5) * height;
+
+    if (!visible) {
+      if (this.lastAnchorVisible || force) {
+        this.lastAnchorVisible = false;
+        this.onScreenAnchor(px, py, false);
+      }
+      return;
+    }
+
+    if (
+      force ||
+      !this.lastAnchorVisible ||
+      Math.abs(px - this.lastAnchorX) >= 0.25 ||
+      Math.abs(py - this.lastAnchorY) >= 0.25
+    ) {
+      this.lastAnchorX = px;
+      this.lastAnchorY = py;
+      this.lastAnchorVisible = true;
+      this.onScreenAnchor(px, py, true);
+    }
+  }
+
   private initThree(modelUrl: string, dracoPath: string) {
     const width = Math.max(1, this.container.clientWidth || window.innerWidth);
     const height = Math.max(1, this.container.clientHeight || window.innerHeight);
@@ -473,6 +520,7 @@ export class FreediverSceneController {
       this.renderer.setSize(w, h, false);
       this.camera.aspect = w / h;
       this.camera.updateProjectionMatrix();
+      this.maybeEmitScreenAnchor(true);
     });
     this.resizeObserver.observe(this.container);
     document.addEventListener("visibilitychange", this.handleVisibilityChange);
@@ -1022,6 +1070,7 @@ export class FreediverSceneController {
     }
     this.maybeEmitTelemetry(true);
     this.renderOnce();
+    this.maybeEmitScreenAnchor(true);
   }
 
   private syncModelRootPoseTransform(snap: boolean, dt = 0) {
@@ -1100,6 +1149,7 @@ export class FreediverSceneController {
         this.marineLife?.update(dt, this.reducedMotion, this.camera.position.y);
       }
       this.maybeEmitTelemetry(false);
+      this.maybeEmitScreenAnchor(false);
       this.renderOnce();
     };
 

@@ -28,6 +28,7 @@ import {
   Waves,
 } from "lucide-react";
 import { Step1DestinationDates } from "@/components/planner/Step1DestinationDates";
+import { CoastalStatusBar } from "@/components/planner/CoastalStatusBar";
 import {
   createTelemetryStore,
   UnderwaterHud,
@@ -525,6 +526,13 @@ export function TripPlannerWizard() {
         </div>
       </header>
 
+      {/* Top-Right Bangladesh Date/Time & Today's Live Weather */}
+      <CoastalStatusBar
+        destination={formData.destination || "coxs-bazar"}
+        locale={locale}
+        copy={p.coastalInfo}
+      />
+
       {/* Persistent Three.js Freediver Stage */}
       <FreediverSceneCanvas
         stepIndex={stepIndex}
@@ -532,6 +540,7 @@ export function TripPlannerWizard() {
         isFinalHold={isFinalHold}
         onFinalHoldSettled={handleFinalHoldSettled}
         onTelemetry={telemetryStore.update}
+        onScreenAnchor={telemetryStore.updateAnchor}
         isDark={isDarkTheme}
         reducedMotion={prefersReducedMotion}
       />

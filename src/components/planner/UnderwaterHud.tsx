@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useSyncExternalStore } from "react";
+import React, { useEffect, useRef, useSyncExternalStore } from "react";
+import { ArrowDown, Waves } from "lucide-react";
 import type { Locale } from "@/types/trip";
 import type {
   DiverClipName,
@@ -33,11 +34,20 @@ export interface UnderwaterHudCopy {
   };
 }
 
+export interface DiverAnchorPoint {
+  x: number;
+  y: number;
+  visible: boolean;
+}
+
 export interface TelemetryStore {
   subscribe: (listener: () => void) => () => void;
   getSnapshot: () => FreediverTelemetry;
   getServerSnapshot: () => FreediverTelemetry;
   update: (next: FreediverTelemetry) => void;
+  subscribeAnchor: (listener: (anchor: DiverAnchorPoint) => void) => () => void;
+  getAnchorSnapshot: () => DiverAnchorPoint;
+  updateAnchor: (x: number, y: number, visible: boolean) => void;
 }
 
 export const INITIAL_HUD_TELEMETRY: FreediverTelemetry = {
@@ -50,9 +60,18 @@ export const INITIAL_HUD_TELEMETRY: FreediverTelemetry = {
   isFinalHold: false,
 };
 
+const INITIAL_ANCHOR_POINT: DiverAnchorPoint = {
+  x: 0,
+  y: 0,
+  visible: false,
+};
+
 export function createTelemetryStore(): TelemetryStore {
   let snapshot: FreediverTelemetry = INITIAL_HUD_TELEMETRY;
+  let anchorSnapshot: DiverAnchorPoint = INITIAL_ANCHOR_POINT;
   const listeners = new Set<() => void>();
+  const anchorListeners = new Set<(anchor: DiverAnchorPoint) => void>();
+
   return {
     subscribe: (listener) => {
       listeners.add(listener);
@@ -66,19 +85,21 @@ export function createTelemetryStore(): TelemetryStore {
       snapshot = next;
       listeners.forEach((listener) => listener());
     },
+    subscribeAnchor: (listener) => {
+      anchorListeners.add(listener);
+      return () => {
+        anchorListeners.delete(listener);
+      };
+    },
+    getAnchorSnapshot: () => anchorSnapshot,
+    updateAnchor: (x, y, visible) => {
+      anchorSnapshot = { x, y, visible };
+      anchorListeners.forEach((listener) => listener(anchorSnapshot));
+    },
   };
 }
 
-type StageKey = keyof UnderwaterHudCopy["stages"];
 type StatusKey = keyof UnderwaterHudCopy["statuses"];
-
-const STAGE_ORDER: readonly StageKey[] = [
-  "surface",
-  "shallow",
-  "open",
-  "deep",
-  "complete",
-];
 
 const MAX_DIVE_DEPTH = STEP_TARGET_DEPTHS[3]; // 15.5m
 
@@ -90,7 +111,12 @@ function resolveJourneyStatusKey(
   isFinalHold: boolean,
   isSettlingRopeHold: boolean
 ): StatusKey {
-  if (isFinalHold || isSettlingRopeHold || activeClip === "RopeHoldEntry" || activeClip === "RopeHoldIdle") {
+  if (
+    isFinalHold ||
+    isSettlingRopeHold ||
+    activeClip === "RopeHoldEntry" ||
+    activeClip === "RopeHoldIdle"
+  ) {
     return "holdingRope";
   }
   if (activeClip === "SurfaceReturn") {
@@ -102,8 +128,13 @@ function resolveJourneyStatusKey(
   if (activeClip === "AscentTurn" || activeClip === "UnderwaterAscent") {
     return "ascending";
   }
-  if (activeClip === "DeepDescent" || (direction === 1 && targetDepthMeters - depthMeters > 0.35)) {
-    return Math.abs(targetDepthMeters - depthMeters) > 0.35 ? "descending" : "exploring";
+  if (
+    activeClip === "DeepDescent" ||
+    (direction === 1 && targetDepthMeters - depthMeters > 0.35)
+  ) {
+    return Math.abs(targetDepthMeters - depthMeters) > 0.35
+      ? "descending"
+      : "exploring";
   }
   if (activeClip === "UnderwaterSwim") {
     return "exploring";
@@ -112,40 +143,6 @@ function resolveJourneyStatusKey(
     return "preparing";
   }
   return direction === -1 ? "ascending" : "exploring";
-}
-
-function resolveStageIndex(
-  depthMeters: number,
-  stepIndex: number,
-  isFinalHold: boolean,
-  showReview: boolean
-): number {
-  if (showReview || (isFinalHold && depthMeters >= MAX_DIVE_DEPTH - 0.6)) {
-    return 4; // Journey Complete
-  }
-  if (depthMeters >= 11.8 || (stepIndex === 3 && depthMeters >= 10.5)) {
-    return 3; // Deep Water
-  }
-  if (depthMeters >= 6.4 || (stepIndex === 2 && depthMeters >= 5.5)) {
-    return 2; // Open Water
-  }
-  if (depthMeters >= 1.2 || stepIndex === 1) {
-    return 1; // Shallow Water
-  }
-  return 0; // Surface
-}
-
-function getDepthAccentGradient(depthMeters: number, isComplete: boolean): string {
-  if (isComplete) {
-    return "from-[#0E7490] via-[#0D9488] to-[#14B8A6] dark:from-[#38BDF8] dark:via-[#2DD4BF] dark:to-[#5EEAD4]";
-  }
-  if (depthMeters < 3.0) {
-    return "from-[#0891B2] to-[#06B6D4] dark:from-[#38BDF8] dark:to-[#67E8F9]";
-  }
-  if (depthMeters < 8.5) {
-    return "from-[#0891B2] to-[#0284C7] dark:from-[#38BDF8] dark:to-[#0EA5E9]";
-  }
-  return "from-[#0284C7] to-[#1D4ED8] dark:from-[#38BDF8] dark:to-[#60A5FA]";
 }
 
 function formatDepthDisplay(depthMeters: number, unit: string, locale: Locale): string {
@@ -187,7 +184,80 @@ export function UnderwaterHud({
     store.getServerSnapshot
   );
 
-  // Use live Three.js controller depth/visibility when active; sync cleanly with props if scene falls back
+  const hudRef = useRef<HTMLDivElement | null>(null);
+  const sizeRef = useRef({ w: 158, h: 64 });
+  const latestAnchorRef = useRef<DiverAnchorPoint>(INITIAL_ANCHOR_POINT);
+
+  useEffect(() => {
+    const el = hudRef.current;
+    if (!el || typeof window === "undefined") return;
+
+    const applyAnchorPosition = (anchor: DiverAnchorPoint) => {
+      latestAnchorRef.current = anchor;
+      if (!anchor.visible) {
+        el.style.opacity = "0";
+        return;
+      }
+
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const { w: hudW, h: hudH } = sizeRef.current;
+
+      let left: number;
+      let top: number;
+
+      if (vw >= 768) {
+        // Keep safely right of the compact left form panel and below top-right date/weather
+        const cardClearLeft = vw >= 1024 ? 388 : 374;
+        const offsetRight = Math.min(204, vw * 0.145);
+        const rawLeft = anchor.x - offsetRight - hudW;
+        const maxLeft = Math.max(20, vw - hudW - 24);
+        const minLeft = Math.min(cardClearLeft, maxLeft);
+        left = Math.max(minLeft, Math.min(maxLeft, rawLeft));
+
+        const rawTop = anchor.y - 140;
+        top = Math.max(108, Math.min(vh - hudH - 24, rawTop));
+      } else {
+        // Compact mobile offset beside/above diver without colliding with bottom coastal bar
+        const rawLeft = anchor.x - hudW - 14;
+        const maxLeft = Math.max(14, vw - hudW - 14);
+        left = Math.max(14, Math.min(maxLeft, rawLeft));
+
+        const rawTop = anchor.y - 104;
+        top = Math.max(92, Math.min(vh - hudH - 60, rawTop));
+      }
+
+      const xPx = Math.round(left * 10) / 10;
+      const yPx = Math.round(top * 10) / 10;
+      el.style.transform = `translate3d(${xPx}px, ${yPx}px, 0)`;
+      el.style.opacity = "1";
+    };
+
+    const measure = () => {
+      sizeRef.current = {
+        w: el.offsetWidth || 158,
+        h: el.offsetHeight || 64,
+      };
+      if (latestAnchorRef.current.visible) {
+        applyAnchorPosition(latestAnchorRef.current);
+      }
+    };
+
+    measure();
+    applyAnchorPosition(store.getAnchorSnapshot());
+
+    const unsubscribe = store.subscribeAnchor(applyAnchorPosition);
+    const resizeObserver = new ResizeObserver(measure);
+    resizeObserver.observe(el);
+    window.addEventListener("resize", measure, { passive: true });
+
+    return () => {
+      unsubscribe();
+      resizeObserver.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, [store]);
+
   const liveDepth = telemetry.depthMeters;
   const effectiveClip = telemetry.activeClip;
   const effectiveHold = isFinalHold || telemetry.isFinalHold;
@@ -202,31 +272,18 @@ export function UnderwaterHud({
     isSettlingRopeHold
   );
 
-  const stageIndex = resolveStageIndex(
-    liveDepth,
-    telemetry.stepIndex ?? stepIndex,
-    effectiveHold,
-    showReview
-  );
-  const stageKey = STAGE_ORDER[stageIndex];
-  const isComplete = stageIndex === 4;
-
+  const isComplete =
+    showReview || (effectiveHold && liveDepth >= MAX_DIVE_DEPTH - 0.6);
   const depthFraction = Math.max(0, Math.min(1, liveDepth / MAX_DIVE_DEPTH));
-  const depthPct = depthFraction * 100;
-
-  // 5-stage progress bar maps 0..15.5m across segments 0..3 (80%), reaching 100% upon Journey Complete
   const journeyPct = isComplete
     ? 100
-    : Math.max(6, Math.min(82, depthFraction * 80));
-
-  const depthDisplay = formatDepthDisplay(liveDepth, copy.depthUnit, locale);
-  const visibilityDisplay =
-    telemetry.visibilityMeters === null
-      ? copy.visibilityClear
-      : copy.visibilityRange.replace(
-          "{meters}",
-          toLocaleDigits(telemetry.visibilityMeters, locale)
-        );
+    : Math.max(
+        6,
+        Math.min(
+          94,
+          Math.max(depthFraction * 88, ((telemetry.stepIndex ?? stepIndex) / 3) * 84 + 6)
+        )
+      );
 
   const isActiveTransition =
     statusKey === "enteringWater" ||
@@ -234,195 +291,77 @@ export function UnderwaterHud({
     statusKey === "ascending" ||
     statusKey === "returningSurface";
 
-  const accentGradient = getDepthAccentGradient(liveDepth, isComplete);
-
   return (
-    <>
-      {/* Desktop & Tablet Compact Dive-Instrument HUD (negative space right of form, clear of diver) */}
-      <aside
-        aria-label={copy.depthLabel}
-        className={cn(
-          "pointer-events-none fixed bottom-5 z-20 hidden w-[15.25rem] select-none rounded-2xl border p-3 backdrop-blur-md md:flex lg:w-[16rem]",
-          "md:left-[24.25rem] lg:left-[26.1rem] xl:left-[27.25rem]",
-          "border-[#0B3C5D]/16 bg-white/70 text-[#082B42] shadow-[0_10px_28px_rgba(7,35,56,0.12)]",
-          "dark:border-white/14 dark:bg-[#041826]/62 dark:text-[#EDF7FA] dark:shadow-[0_12px_32px_rgba(1,8,16,0.36)]",
-          !reducedMotion && "transition-colors duration-300"
-        )}
-      >
-        <div className="flex w-full items-stretch gap-2.5">
-          {/* Left Vertical Depth Scale */}
-          <div className="flex w-7 shrink-0 items-stretch gap-1 py-0.5" aria-hidden="true">
-            <div className="flex flex-col justify-between text-right font-mono-tabular text-[9px] leading-none text-[#1C4D6B]/65 dark:text-[#B8DFE8]/55">
-              <span>{toLocaleDigits(0, locale)}</span>
-              <span>{toLocaleDigits(5, locale)}</span>
-              <span>{toLocaleDigits(10, locale)}</span>
-              <span>{toLocaleDigits(15, locale)}</span>
-            </div>
-
-            <div className="relative my-0.5 w-1.5 rounded-full bg-[#0B3C5D]/14 dark:bg-white/14">
-              <div
-                style={{ height: `${depthPct}%` }}
-                className={cn(
-                  "w-full rounded-full bg-gradient-to-b",
-                  accentGradient,
-                  !reducedMotion && "transition-[height] duration-150 ease-out"
-                )}
-              />
-              <span
-                style={{ top: `calc(${depthPct}% - 4px)` }}
-                className={cn(
-                  "absolute -left-[2.5px] h-2.5 w-2.5 rounded-full border border-white/90 bg-[#0E7490] shadow-xs dark:border-[#041826] dark:bg-[#7DD3FC]",
-                  isComplete && "bg-[#0D9488] dark:bg-[#5EEAD4]",
-                  !reducedMotion && "transition-[top] duration-150 ease-out"
-                )}
-              />
-            </div>
-          </div>
-
-          {/* Main Instrument Readouts */}
-          <div className="flex min-w-0 flex-1 flex-col justify-between gap-2">
-            {/* Contextual Journey Status */}
-            <div className="flex items-center justify-between gap-1.5">
-              <span className="inline-flex min-w-0 items-center gap-1.5 text-[10px] font-semibold tracking-tight text-[#0E5A75] dark:text-[#B8DFE8]">
-                <span
-                  className={cn(
-                    "h-1.5 w-1.5 shrink-0 rounded-full",
-                    isComplete
-                      ? "bg-[#0D9488] dark:bg-[#5EEAD4]"
-                      : isActiveTransition
-                        ? "bg-[#0284C7] dark:bg-[#7DD3FC]"
-                        : "bg-[#0891B2] dark:bg-[#67E8F9]",
-                    isActiveTransition && !reducedMotion && "animate-pulse"
-                  )}
-                />
-                <span className="truncate">{copy.statuses[statusKey]}</span>
-              </span>
-            </div>
-
-            {/* Live Current Depth + Simulated Visibility */}
-            <div className="flex items-end justify-between gap-2 border-y border-[#0B3C5D]/10 py-1.5 dark:border-white/10">
-              <div className="min-w-0">
-                <span className="block text-[9px] font-semibold uppercase tracking-wider text-[#1C4D6B]/68 dark:text-[#B8DFE8]/65">
-                  {copy.depthLabel}
-                </span>
-                <span
-                  data-hud-depth={liveDepth.toFixed(1)}
-                  className="font-mono-tabular block text-xl font-bold leading-tight tracking-tight text-[#082B42] dark:text-white"
-                >
-                  {depthDisplay}
-                </span>
-              </div>
-
-              <div className="shrink-0 text-right">
-                <span className="block text-[9px] font-medium text-[#1C4D6B]/65 dark:text-[#B8DFE8]/60">
-                  {copy.visibilityLabel}
-                </span>
-                <span className="font-mono-tabular block text-[11px] font-semibold text-[#0E7490] dark:text-[#7DD3FC]">
-                  {visibilityDisplay}
-                </span>
-              </div>
-            </div>
-
-            {/* 5-Stage Depth Journey Progress */}
-            <div>
-              <div className="mb-1 flex items-center justify-between gap-1.5 text-[10px]">
-                <span className="truncate font-semibold text-[#082B42]/90 dark:text-[#EDF7FA]/90">
-                  {copy.stages[stageKey]}
-                </span>
-                <span className="font-mono-tabular shrink-0 text-[9px] font-medium text-[#1C4D6B]/70 dark:text-[#B8DFE8]/65">
-                  {toLocaleDigits(stageIndex + 1, locale)}/{toLocaleDigits(5, locale)}
-                </span>
-              </div>
-
-              <div className="relative flex items-center justify-between">
-                <div className="absolute inset-x-0 top-1/2 h-[2px] -translate-y-1/2 rounded-full bg-[#0B3C5D]/14 dark:bg-white/14" />
-                <div
-                  style={{ width: `${journeyPct}%` }}
-                  className={cn(
-                    "absolute left-0 top-1/2 h-[2px] -translate-y-1/2 rounded-full bg-gradient-to-r",
-                    accentGradient,
-                    !reducedMotion && "transition-[width] duration-200 ease-out"
-                  )}
-                />
-                {STAGE_ORDER.map((sKey, idx) => {
-                  const passed = idx < stageIndex;
-                  const active = idx === stageIndex;
-                  return (
-                    <span
-                      key={sKey}
-                      title={copy.stages[sKey]}
-                      className={cn(
-                        "relative z-10 h-2 w-2 rounded-full border",
-                        !reducedMotion && "transition-all duration-200",
-                        active
-                          ? "scale-115 border-white bg-[#0E7490] shadow-xs dark:border-[#041826] dark:bg-[#7DD3FC]"
-                          : passed
-                            ? "border-[#0E7490] bg-[#0E7490] dark:border-[#7DD3FC] dark:bg-[#7DD3FC]"
-                            : "border-[#0B3C5D]/25 bg-white/80 dark:border-white/25 dark:bg-[#082234]"
-                      )}
-                    />
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-        </div>
-      </aside>
-
-      {/* Mobile Compact Bottom Strip (simplified readout without touching form or diver) */}
-      <aside
-        aria-label={copy.depthLabel}
-        className={cn(
-          "pointer-events-none fixed inset-x-3 bottom-2.5 z-20 mx-auto flex max-w-[23.5rem] select-none items-center justify-between gap-2.5 rounded-xl border px-3 py-1.5 backdrop-blur-md md:hidden",
-          "border-[#0B3C5D]/16 bg-white/75 text-[#082B42] shadow-[0_8px_22px_rgba(7,35,56,0.14)]",
-          "dark:border-white/14 dark:bg-[#041826]/68 dark:text-[#EDF7FA] dark:shadow-[0_8px_24px_rgba(1,8,16,0.36)]",
-          !reducedMotion && "transition-colors duration-300"
-        )}
-      >
-        <div className="flex items-center gap-2 min-w-0">
-          <span
+    <div
+      ref={hudRef}
+      role="status"
+      aria-live="polite"
+      aria-label={`${copy.depthLabel}: ${formatDepthDisplay(liveDepth, copy.depthUnit, locale)} · ${copy.statuses[statusKey]}`}
+      style={{ opacity: 0, transform: "translate3d(-9999px, -9999px, 0)" }}
+      className={cn(
+        "pointer-events-none fixed top-0 left-0 z-10 flex w-fit min-w-[132px] max-w-[184px] flex-col items-end text-right select-none will-change-transform",
+        "transition-opacity duration-300",
+        "[filter:drop-shadow(0_2px_10px_rgba(3,16,30,0.72))]"
+      )}
+    >
+      {/* Depth Metric */}
+      <div className="flex items-center justify-end gap-1.5">
+        {liveDepth < 0.25 ? (
+          <Waves className="h-3.5 w-3.5 shrink-0 text-[#BAE6FD]" />
+        ) : (
+          <ArrowDown
             className={cn(
-              "h-1.5 w-1.5 shrink-0 rounded-full",
-              isComplete
-                ? "bg-[#0D9488] dark:bg-[#5EEAD4]"
-                : isActiveTransition
-                  ? "bg-[#0284C7] dark:bg-[#7DD3FC]"
-                  : "bg-[#0891B2] dark:bg-[#67E8F9]",
-              isActiveTransition && !reducedMotion && "animate-pulse"
+              "h-3.5 w-3.5 shrink-0 text-[#7DD3FC] transition-transform duration-300",
+              statusKey === "ascending" || statusKey === "returningSurface"
+                ? "rotate-180 text-[#99F6E4]"
+                : ""
             )}
           />
-          <span
-            data-hud-depth-mobile={liveDepth.toFixed(1)}
-            className="font-mono-tabular shrink-0 text-xs font-bold"
-          >
-            {depthDisplay}
-          </span>
-          <span className="truncate text-[11px] font-medium text-[#1C4D6B]/85 dark:text-[#D4E6F1]">
-            {copy.statuses[statusKey]}
-          </span>
-        </div>
+        )}
+        <span className="text-[10px] font-medium tracking-wider text-[#BAE6FD]/85 uppercase">
+          {copy.depthLabel}
+        </span>
+        <span className="text-[17px] leading-none font-bold tabular-nums tracking-tight text-white sm:text-[19px]">
+          {formatDepthDisplay(liveDepth, copy.depthUnit, locale)}
+        </span>
+      </div>
 
-        <div className="flex shrink-0 items-center gap-1" aria-label={copy.stages[stageKey]}>
-          {STAGE_ORDER.map((sKey, idx) => {
-            const passed = idx < stageIndex;
-            const active = idx === stageIndex;
-            return (
-              <span
-                key={sKey}
-                className={cn(
-                  "h-1.5 rounded-full",
-                  active
-                    ? "w-3.5 bg-[#0E7490] dark:bg-[#7DD3FC]"
-                    : passed
-                      ? "w-1.5 bg-[#0E7490]/75 dark:bg-[#7DD3FC]/75"
-                      : "w-1.5 bg-[#0B3C5D]/20 dark:bg-white/20",
-                  !reducedMotion && "transition-all duration-200"
-                )}
-              />
-            );
-          })}
-        </div>
-      </aside>
-    </>
+      {/* Contextual Status */}
+      <div className="mt-1 flex items-center justify-end gap-1.5 text-[11px] font-medium text-white/90 sm:text-xs">
+        <span
+          aria-hidden="true"
+          className={cn(
+            "h-1.5 w-1.5 shrink-0 rounded-full",
+            statusKey === "holdingRope"
+              ? "bg-[#5EEAD4]"
+              : isActiveTransition
+                ? "bg-[#38BDF8]"
+                : "bg-[#BAE6FD]",
+            !reducedMotion && isActiveTransition ? "animate-pulse" : ""
+          )}
+        />
+        <span>{copy.statuses[statusKey]}</span>
+      </div>
+
+      {/* Very Slim Journey Progress Indicator */}
+      <div
+        role="progressbar"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={Math.round(journeyPct)}
+        aria-label={copy.statuses[statusKey]}
+        className="mt-1.5 h-[2.5px] w-28 overflow-hidden rounded-full bg-white/25 sm:w-32"
+      >
+        <div
+          style={{ width: `${journeyPct}%` }}
+          className={cn(
+            "h-full rounded-full bg-gradient-to-r from-[#7DD3FC] via-[#38BDF8] to-[#5EEAD4]",
+            reducedMotion
+              ? "transition-none"
+              : "transition-[width] duration-300 ease-out"
+          )}
+        />
+      </div>
+    </div>
   );
 }

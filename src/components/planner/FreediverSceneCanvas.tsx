@@ -20,6 +20,8 @@ interface FreediverSceneCanvasProps {
   onFinalHoldSettled?: () => void;
   /** Real-time telemetry updates synchronized to the Three.js scene loop (depth, clip, visibility). */
   onTelemetry?: (telemetry: FreediverTelemetry) => void;
+  /** High-frequency screen-space projection of the freediver anchor (direct DOM update, zero React rerenders). */
+  onScreenAnchor?: (x: number, y: number, visible: boolean) => void;
   /** Current UI theme mode (true = dark/night, false = light/day). */
   isDark?: boolean;
   reducedMotion: boolean;
@@ -37,6 +39,7 @@ export function FreediverSceneCanvas({
   isFinalHold = false,
   onFinalHoldSettled,
   onTelemetry,
+  onScreenAnchor,
   isDark = false,
   reducedMotion,
 }: FreediverSceneCanvasProps) {
@@ -50,12 +53,16 @@ export function FreediverSceneCanvas({
   });
   const onFinalHoldSettledRef = useRef(onFinalHoldSettled);
   const onTelemetryRef = useRef(onTelemetry);
+  const onScreenAnchorRef = useRef(onScreenAnchor);
   useEffect(() => {
     onFinalHoldSettledRef.current = onFinalHoldSettled;
   }, [onFinalHoldSettled]);
   useEffect(() => {
     onTelemetryRef.current = onTelemetry;
   }, [onTelemetry]);
+  useEffect(() => {
+    onScreenAnchorRef.current = onScreenAnchor;
+  }, [onScreenAnchor]);
 
   const [status, setStatus] = useState<FreediverSceneStatus>({
     ready: false,
@@ -86,6 +93,7 @@ export function FreediverSceneCanvas({
       reducedMotion: initialPropsRef.current.reducedMotion,
       onStatusChange: (next) => setStatus(next),
       onTelemetry: (next) => onTelemetryRef.current?.(next),
+      onScreenAnchor: (x, y, visible) => onScreenAnchorRef.current?.(x, y, visible),
       onFinalHoldSettled: () => onFinalHoldSettledRef.current?.(),
     });
 
@@ -133,6 +141,11 @@ export function FreediverSceneCanvas({
         direction,
         isFinalHold,
       });
+      onScreenAnchorRef.current?.(
+        Math.round(window.innerWidth * 0.72),
+        Math.round(window.innerHeight * 0.46),
+        true
+      );
       if (isFinalHold) {
         onFinalHoldSettledRef.current?.();
       }
