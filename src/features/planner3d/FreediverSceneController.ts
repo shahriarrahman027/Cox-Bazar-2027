@@ -1,0 +1,705 @@
+import * as THREE from "three";
+import { DRACOLoader } from "three/examples/jsm/loaders/DRACOLoader.js";
+import { GLTFLoader, type GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
+
+export type DiverClipName =
+  | "SurfaceFloat"
+  | "DuckDive"
+  | "UnderwaterSwim"
+  | "DeepDescent";
+
+export interface FreediverSceneStatus {
+  ready: boolean;
+  webglSupported: boolean;
+  error: string | null;
+  activeClip: DiverClipName | null;
+  loadedClips: DiverClipName[];
+  boneCount: number;
+  triangleCount: number;
+}
+
+export interface FreediverSceneOptions {
+  container: HTMLElement;
+  modelUrl?: string;
+  dracoPath?: string;
+  initialStepIndex: number;
+  reducedMotion: boolean;
+  onStatusChange?: (status: FreediverSceneStatus) => void;
+}
+
+interface CameraGoal {
+  offset: THREE.Vector3;
+  lookShift: THREE.Vector3;
+}
+
+const CAMERA_GOALS: Record<DiverClipName, CameraGoal> = {
+  SurfaceFloat: {
+    offset: new THREE.Vector3(3.15, 0.72, 0.88),
+    lookShift: new THREE.Vector3(0, 0.04, 0.14),
+  },
+  DuckDive: {
+    offset: new THREE.Vector3(3.65, 0.42, 0.78),
+    lookShift: new THREE.Vector3(0, 0.02, 0.04),
+  },
+  UnderwaterSwim: {
+    offset: new THREE.Vector3(3.75, 0.35, 0.75),
+    lookShift: new THREE.Vector3(0, 0.10, 0.0),
+  },
+  DeepDescent: {
+    offset: new THREE.Vector3(3.80, -0.15, 0.72),
+    lookShift: new THREE.Vector3(0, 0.12, 0.0),
+  },
+};
+
+const REDUCED_MOTION_NORM_TIME: Record<DiverClipName, number> = {
+  SurfaceFloat: 0.0,
+  DuckDive: 0.56,
+  UnderwaterSwim: 0.35,
+  DeepDescent: 0.15,
+};
+
+function createNeutralStudioEnvironment(renderer: THREE.WebGLRenderer): THREE.Texture {
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  pmrem.compileEquirectangularShader();
+
+  const envScene = new THREE.Scene();
+  envScene.background = new THREE.Color(0x1b2b36);
+
+  const topPanel = new THREE.Mesh(
+    new THREE.PlaneGeometry(14, 14),
+    new THREE.MeshBasicMaterial({ color: 0xe6f2f8, side: THREE.DoubleSide })
+  );
+  topPanel.position.set(0, 6, 0);
+  topPanel.rotation.x = Math.PI * 0.5;
+  envScene.add(topPanel);
+
+  const sidePanel = new THREE.Mesh(
+    new THREE.PlaneGeometry(12, 8),
+    new THREE.MeshBasicMaterial({ color: 0x6ea6c2, side: THREE.DoubleSide })
+  );
+  sidePanel.position.set(6, 1, 2);
+  sidePanel.lookAt(0, 0, 0);
+  envScene.add(sidePanel);
+
+  const rimPanel = new THREE.Mesh(
+    new THREE.PlaneGeometry(10, 8),
+    new THREE.MeshBasicMaterial({ color: 0x9fd0e6, side: THREE.DoubleSide })
+  );
+  rimPanel.position.set(-5, 2, -5);
+  rimPanel.lookAt(0, 0, 0);
+  envScene.add(rimPanel);
+
+  const target = pmrem.fromScene(envScene, 0.04);
+
+  topPanel.geometry.dispose();
+  (topPanel.material as THREE.Material).dispose();
+  sidePanel.geometry.dispose();
+  (sidePanel.material as THREE.Material).dispose();
+  rimPanel.geometry.dispose();
+  (rimPanel.material as THREE.Material).dispose();
+  pmrem.dispose();
+
+  return target.texture;
+}
+
+function isWebGLAvailable(): boolean {
+  try {
+    const testCanvas = document.createElement("canvas");
+    const gl =
+      testCanvas.getContext("webgl2", { failIfMajorPerformanceCaveat: false }) ||
+      testCanvas.getContext("webgl", { failIfMajorPerformanceCaveat: false });
+    return Boolean(gl);
+  } catch {
+    return false;
+  }
+}
+
+export class FreediverSceneController {
+  private readonly container: HTMLElement;
+  private readonly onStatusChange?: (status: FreediverSceneStatus) => void;
+  private renderer: THREE.WebGLRenderer | null = null;
+  private scene: THREE.Scene | null = null;
+  private camera: THREE.PerspectiveCamera | null = null;
+  private envTexture: THREE.Texture | null = null;
+  private modelRoot: THREE.Group | null = null;
+  private trackedBone: THREE.Object3D | null = null;
+  private mixer: THREE.AnimationMixer | null = null;
+  private actions = new Map<DiverClipName, THREE.AnimationAction>();
+  private activeAction: THREE.AnimationAction | null = null;
+  private activeClipName: DiverClipName | null = null;
+
+  private dracoLoader: DRACOLoader | null = null;
+  private resizeObserver: ResizeObserver | null = null;
+  private rafId: number | null = null;
+  private lastTimestamp = 0;
+  private isHidden = false;
+  private isDisposed = false;
+
+  private currentStepIndex: number;
+  private currentDirection: 1 | -1 = 1;
+  private reducedMotion: boolean;
+  private pendingDuckFollowUp: "toSwim" | "toFloat" | null = null;
+
+  // Reusable scratch math objects (zero allocations inside rAF)
+  private readonly smoothedBonePos = new THREE.Vector3();
+  private readonly rawBonePos = new THREE.Vector3();
+  private readonly cameraTargetPos = new THREE.Vector3();
+  private readonly lookTargetPos = new THREE.Vector3();
+  private readonly smoothedLookPos = new THREE.Vector3();
+  private readonly rightVec = new THREE.Vector3();
+  private hasInitializedCamera = false;
+
+  private status: FreediverSceneStatus = {
+    ready: false,
+    webglSupported: true,
+    error: null,
+    activeClip: null,
+    loadedClips: [],
+    boneCount: 0,
+    triangleCount: 0,
+  };
+
+  private readonly handleVisibilityChange = () => {
+    this.isHidden = document.hidden;
+    if (!this.isHidden) {
+      this.lastTimestamp = performance.now();
+    }
+  };
+
+  private readonly handleContextLost = (e: Event) => {
+    e.preventDefault();
+    if (this.rafId !== null) {
+      cancelAnimationFrame(this.rafId);
+      this.rafId = null;
+    }
+    this.emitStatus({
+      ready: false,
+      error: "WebGL context lost",
+    });
+  };
+
+  private readonly handleContextRestored = () => {
+    if (this.isDisposed) return;
+    this.lastTimestamp = performance.now();
+    this.emitStatus({ ready: true, error: null });
+    this.startLoop();
+  };
+
+  private readonly handleMixerFinished = (event: { action: THREE.AnimationAction }) => {
+    if (this.isDisposed || this.reducedMotion) return;
+    const duckAction = this.actions.get("DuckDive");
+    if (!duckAction || event.action !== duckAction) return;
+
+    if (this.pendingDuckFollowUp === "toSwim" && this.currentStepIndex === 1) {
+      this.pendingDuckFollowUp = null;
+      this.crossfadeTo("UnderwaterSwim", 0.48, THREE.LoopRepeat, 1.0);
+    } else if (this.pendingDuckFollowUp === "toFloat" && this.currentStepIndex === 0) {
+      this.pendingDuckFollowUp = null;
+      this.crossfadeTo("SurfaceFloat", 0.40, THREE.LoopRepeat, 1.0);
+    }
+  };
+
+  constructor(options: FreediverSceneOptions) {
+    this.container = options.container;
+    this.currentStepIndex = options.initialStepIndex;
+    this.reducedMotion = options.reducedMotion;
+    this.onStatusChange = options.onStatusChange;
+
+    if (!isWebGLAvailable()) {
+      this.emitStatus({
+        ready: false,
+        webglSupported: false,
+        error: "WebGL is unavailable on this device",
+      });
+      return;
+    }
+
+    try {
+      this.initThree(options.modelUrl ?? "/models/freediver.glb", options.dracoPath ?? "/draco/");
+    } catch (err) {
+      this.emitStatus({
+        ready: false,
+        webglSupported: false,
+        error: err instanceof Error ? err.message : "Failed to initialize 3D scene",
+      });
+    }
+  }
+
+  private emitStatus(patch: Partial<FreediverSceneStatus>) {
+    this.status = { ...this.status, ...patch };
+    this.onStatusChange?.(this.status);
+  }
+
+  private initThree(modelUrl: string, dracoPath: string) {
+    const width = Math.max(1, this.container.clientWidth || window.innerWidth);
+    const height = Math.max(1, this.container.clientHeight || window.innerHeight);
+
+    const isCompact = width < 768;
+    const maxDpr = isCompact ? 1.5 : 2;
+
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      alpha: false,
+      powerPreference: "high-performance",
+    });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
+    renderer.setSize(width, height, false);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+    renderer.domElement.style.width = "100%";
+    renderer.domElement.style.height = "100%";
+    renderer.domElement.style.display = "block";
+
+    renderer.domElement.addEventListener("webglcontextlost", this.handleContextLost, false);
+    renderer.domElement.addEventListener("webglcontextrestored", this.handleContextRestored, false);
+
+    this.container.appendChild(renderer.domElement);
+    this.renderer = renderer;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x13222d);
+    this.scene = scene;
+
+    this.envTexture = createNeutralStudioEnvironment(renderer);
+    scene.environment = this.envTexture;
+    scene.environmentIntensity = 0.85;
+
+    const camera = new THREE.PerspectiveCamera(36, width / height, 0.08, 40);
+    camera.position.set(3.15, 0.72, 0.88);
+    this.camera = camera;
+
+    // Balanced studio 3-point lighting for neutral Milestone 1 readability
+    const hemi = new THREE.HemisphereLight(0xdaf0fa, 0x10202b, 0.65);
+    scene.add(hemi);
+
+    const keyLight = new THREE.DirectionalLight(0xfff6ec, 2.1);
+    keyLight.position.set(3.4, 4.8, 3.6);
+    scene.add(keyLight);
+
+    const fillLight = new THREE.DirectionalLight(0x88c9e8, 0.95);
+    fillLight.position.set(-3.2, 1.4, -2.2);
+    scene.add(fillLight);
+
+    const rimLight = new THREE.DirectionalLight(0xbbe6fa, 1.25);
+    rimLight.position.set(0.8, 2.2, -3.8);
+    scene.add(rimLight);
+
+    // Resize & visibility listeners
+    this.resizeObserver = new ResizeObserver((entries) => {
+      const entry = entries[0];
+      if (!entry || !this.renderer || !this.camera) return;
+      const w = Math.max(1, entry.contentRect.width);
+      const h = Math.max(1, entry.contentRect.height);
+      const nextMaxDpr = w < 768 ? 1.5 : 2;
+      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, nextMaxDpr));
+      this.renderer.setSize(w, h, false);
+      this.camera.aspect = w / h;
+      this.camera.updateProjectionMatrix();
+    });
+    this.resizeObserver.observe(this.container);
+    document.addEventListener("visibilitychange", this.handleVisibilityChange);
+
+    // Load Stage 2 GLB using local Draco decoder in /public/draco/
+    const dracoLoader = new DRACOLoader();
+    dracoLoader.setDecoderPath(dracoPath);
+    dracoLoader.preload();
+    this.dracoLoader = dracoLoader;
+
+    const loader = new GLTFLoader();
+    loader.setDRACOLoader(dracoLoader);
+
+    loader.load(
+      modelUrl,
+      (gltf) => {
+        if (this.isDisposed) return;
+        this.onGltfLoaded(gltf);
+      },
+      undefined,
+      (error) => {
+        if (this.isDisposed) return;
+        this.emitStatus({
+          ready: false,
+          error: error instanceof Error ? error.message : "Failed to load freediver model",
+        });
+      }
+    );
+  }
+
+  private onGltfLoaded(gltf: GLTF) {
+    if (!this.scene) return;
+
+    const root = gltf.scene;
+    let totalTris = 0;
+    const boneSet = new Set<THREE.Bone>();
+
+    root.traverse((obj) => {
+      if ((obj as THREE.Mesh).isMesh) {
+        const mesh = obj as THREE.Mesh;
+        // Skinned bounding spheres from bind pose can clip during 90° duck dives
+        mesh.frustumCulled = false;
+
+        if (mesh.geometry) {
+          const index = mesh.geometry.getIndex();
+          const pos = mesh.geometry.getAttribute("position");
+          if (index) {
+            totalTris += Math.round(index.count / 3);
+          } else if (pos) {
+            totalTris += Math.round(pos.count / 3);
+          }
+        }
+
+        if ((mesh as THREE.SkinnedMesh).isSkinnedMesh) {
+          const sm = mesh as THREE.SkinnedMesh;
+          sm.skeleton?.bones.forEach((b) => boneSet.add(b));
+        }
+
+        const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+        mats.forEach((mat) => {
+          if (mat && "depthWrite" in mat && mat.transparent) {
+            mat.depthWrite = false;
+          }
+        });
+      }
+    });
+
+    this.scene.add(root);
+    this.modelRoot = root;
+
+    // Track chest/spine bone for steady, centered camera following across poses
+    this.trackedBone =
+      root.getObjectByName("spine_02") ??
+      root.getObjectByName("pelvis") ??
+      root;
+
+    const mixer = new THREE.AnimationMixer(root);
+    mixer.addEventListener("finished", this.handleMixerFinished);
+    this.mixer = mixer;
+
+    const expectedClips: DiverClipName[] = [
+      "SurfaceFloat",
+      "DuckDive",
+      "UnderwaterSwim",
+      "DeepDescent",
+    ];
+    const loadedClips: DiverClipName[] = [];
+
+    for (const clipName of expectedClips) {
+      const clip = THREE.AnimationClip.findByName(gltf.animations, clipName);
+      if (clip) {
+        const action = mixer.clipAction(clip);
+        this.actions.set(clipName, action);
+        loadedClips.push(clipName);
+      }
+    }
+
+    this.applyStepPoseOrClip(this.currentStepIndex, 1, true);
+
+    this.emitStatus({
+      ready: true,
+      error: null,
+      loadedClips,
+      boneCount: boneSet.size,
+      triangleCount: totalTris,
+      activeClip: this.activeClipName,
+    });
+
+    this.lastTimestamp = performance.now();
+    this.startLoop();
+  }
+
+  public setStep(stepIndex: number, direction: 1 | -1) {
+    if (this.isDisposed) return;
+    if (stepIndex === this.currentStepIndex && this.activeAction) return;
+    this.currentStepIndex = stepIndex;
+    this.currentDirection = direction;
+    if (!this.mixer || this.actions.size === 0) return;
+
+    this.applyStepPoseOrClip(stepIndex, direction, false);
+  }
+
+  public setReducedMotion(reduced: boolean) {
+    if (this.reducedMotion === reduced) return;
+    this.reducedMotion = reduced;
+    if (!this.mixer || this.actions.size === 0) return;
+    this.applyStepPoseOrClip(this.currentStepIndex, this.currentDirection, true);
+  }
+
+  /** Direct clip preview utility for verification & future transitions */
+  public playClip(clipName: DiverClipName) {
+    if (this.isDisposed || !this.mixer) return;
+    this.pendingDuckFollowUp = null;
+    if (clipName === "DuckDive") {
+      this.crossfadeTo("DuckDive", 0.35, THREE.LoopOnce, 1.0, 0);
+    } else {
+      this.crossfadeTo(clipName, 0.45, THREE.LoopRepeat, 1.0, 0);
+    }
+  }
+
+  private applyStepPoseOrClip(stepIndex: number, direction: 1 | -1, immediate: boolean) {
+    const targetClip: DiverClipName =
+      stepIndex === 0
+        ? "SurfaceFloat"
+        : stepIndex === 1
+          ? immediate
+            ? "UnderwaterSwim"
+            : "DuckDive"
+          : stepIndex === 2
+            ? "UnderwaterSwim"
+            : "DeepDescent";
+
+    if (this.reducedMotion) {
+      this.pendingDuckFollowUp = null;
+      const staticClip: DiverClipName =
+        stepIndex === 0
+          ? "SurfaceFloat"
+          : stepIndex === 1
+            ? "DuckDive"
+            : stepIndex === 2
+              ? "UnderwaterSwim"
+              : "DeepDescent";
+      const action = this.actions.get(staticClip);
+      if (!action || !this.mixer) return;
+      this.actions.forEach((a) => {
+        if (a !== action) a.stop();
+      });
+      action.reset();
+      action.enabled = true;
+      action.setEffectiveWeight(1.0);
+      action.timeScale = 0;
+      action.time = action.getClip().duration * REDUCED_MOTION_NORM_TIME[staticClip];
+      action.play();
+      this.mixer.update(0);
+      this.activeAction = action;
+      this.activeClipName = staticClip;
+      this.emitStatus({ activeClip: staticClip });
+      this.updateCamera(1.0, true);
+      this.renderOnce();
+      return;
+    }
+
+    const fade = immediate ? 0.05 : 0.42;
+
+    if (stepIndex === 0) {
+      if (!immediate && this.activeClipName === "DuckDive") {
+        // Reverse DuckDive cleanly from current progress back to SurfaceFloat
+        const duckAction = this.actions.get("DuckDive");
+        if (duckAction) {
+          this.pendingDuckFollowUp = "toFloat";
+          duckAction.paused = false;
+          duckAction.enabled = true;
+          duckAction.setLoop(THREE.LoopOnce, 1);
+          duckAction.clampWhenFinished = true;
+          duckAction.timeScale = -1.2;
+          duckAction.play();
+          return;
+        }
+      }
+      if (!immediate && this.activeClipName === "UnderwaterSwim" && direction === -1) {
+        const duckAction = this.actions.get("DuckDive");
+        if (duckAction) {
+          this.pendingDuckFollowUp = "toFloat";
+          const dur = duckAction.getClip().duration;
+          this.crossfadeTo("DuckDive", 0.35, THREE.LoopOnce, -1.25, dur);
+          return;
+        }
+      }
+      this.pendingDuckFollowUp = null;
+      this.crossfadeTo("SurfaceFloat", fade, THREE.LoopRepeat, 1.0);
+      return;
+    }
+
+    if (stepIndex === 1) {
+      if (direction === 1 && !immediate) {
+        // Forward entry: SurfaceFloat -> DuckDive (one-shot) -> auto-crossfades to UnderwaterSwim
+        this.pendingDuckFollowUp = "toSwim";
+        this.crossfadeTo("DuckDive", 0.35, THREE.LoopOnce, 1.15, 0);
+      } else {
+        this.pendingDuckFollowUp = null;
+        this.crossfadeTo("UnderwaterSwim", fade, THREE.LoopRepeat, 1.0);
+      }
+      return;
+    }
+
+    if (stepIndex === 2) {
+      this.pendingDuckFollowUp = null;
+      this.crossfadeTo("UnderwaterSwim", fade, THREE.LoopRepeat, 1.0);
+      return;
+    }
+
+    this.pendingDuckFollowUp = null;
+    this.crossfadeTo(targetClip, 0.52, THREE.LoopRepeat, 1.0);
+  }
+
+  private crossfadeTo(
+    clipName: DiverClipName,
+    durationSec: number,
+    loopMode: THREE.AnimationActionLoopStyles,
+    timeScale: number,
+    startTime?: number
+  ) {
+    const nextAction = this.actions.get(clipName);
+    if (!nextAction) return;
+
+    nextAction.enabled = true;
+    nextAction.paused = false;
+    nextAction.setLoop(loopMode, loopMode === THREE.LoopOnce ? 1 : Infinity);
+    nextAction.clampWhenFinished = loopMode === THREE.LoopOnce;
+    nextAction.setEffectiveTimeScale(timeScale);
+    nextAction.setEffectiveWeight(1.0);
+
+    if (startTime !== undefined) {
+      nextAction.time = startTime;
+    } else if (nextAction !== this.activeAction) {
+      nextAction.time = 0;
+    }
+
+    nextAction.play();
+
+    if (this.activeAction && this.activeAction !== nextAction) {
+      if (durationSec <= 0.05) {
+        this.activeAction.stop();
+      } else {
+        this.activeAction.crossFadeTo(nextAction, durationSec, true);
+      }
+    }
+
+    this.activeAction = nextAction;
+    this.activeClipName = clipName;
+    this.emitStatus({ activeClip: clipName });
+  }
+
+  private updateCamera(dt: number, snap = false) {
+    if (!this.camera || !this.trackedBone || !this.modelRoot) return;
+
+    this.modelRoot.updateMatrixWorld(true);
+    this.trackedBone.getWorldPosition(this.rawBonePos);
+
+    const clipKey: DiverClipName = this.activeClipName ?? "SurfaceFloat";
+    const goal = CAMERA_GOALS[clipKey];
+
+    const alpha = snap ? 1 : 1 - Math.exp(-4.2 * Math.min(dt, 0.1));
+
+    if (!this.hasInitializedCamera) {
+      this.smoothedBonePos.copy(this.rawBonePos);
+      this.smoothedLookPos.copy(this.rawBonePos).add(goal.lookShift);
+      this.camera.position.copy(this.rawBonePos).add(goal.offset);
+      this.hasInitializedCamera = true;
+    } else {
+      this.smoothedBonePos.lerp(this.rawBonePos, alpha);
+      this.lookTargetPos.copy(this.smoothedBonePos).add(goal.lookShift);
+      this.smoothedLookPos.lerp(this.lookTargetPos, alpha);
+
+      this.cameraTargetPos.copy(this.smoothedBonePos).add(goal.offset);
+      this.camera.position.lerp(this.cameraTargetPos, alpha);
+    }
+
+    // Offset look target gently right on wide screens so the freediver sits cleanly in the left open third beside the form
+    const width = this.container.clientWidth || window.innerWidth;
+    const isDesktopLayout = width >= 768;
+    if (isDesktopLayout) {
+      this.camera.lookAt(this.smoothedLookPos);
+      this.camera.updateMatrixWorld();
+      this.rightVec.set(1, 0, 0).applyQuaternion(this.camera.quaternion);
+      this.lookTargetPos.copy(this.smoothedLookPos).addScaledVector(this.rightVec, 0.62);
+      this.camera.lookAt(this.lookTargetPos);
+    } else {
+      // Slightly higher framing on mobile so diver reads comfortably above centered glass panel
+      this.lookTargetPos.copy(this.smoothedLookPos).add(new THREE.Vector3(0, -0.18, 0));
+      this.camera.lookAt(this.lookTargetPos);
+    }
+  }
+
+  private renderOnce() {
+    if (!this.renderer || !this.scene || !this.camera) return;
+    this.renderer.render(this.scene, this.camera);
+  }
+
+  private startLoop() {
+    if (this.rafId !== null || this.isDisposed) return;
+
+    const tick = (now: number) => {
+      if (this.isDisposed) return;
+      this.rafId = requestAnimationFrame(tick);
+      if (this.isHidden) return;
+
+      const dt = Math.min(0.05, Math.max(0.001, (now - this.lastTimestamp) / 1000));
+      this.lastTimestamp = now;
+
+      if (this.mixer && !this.reducedMotion) {
+        this.mixer.update(dt);
+      }
+
+      this.updateCamera(dt, false);
+      this.renderOnce();
+    };
+
+    this.rafId = requestAnimationFrame(tick);
+  }
+
+  public dispose() {
+    if (this.isDisposed) return;
+    this.isDisposed = true;
+
+    if (this.rafId !== null) {
+      cancelAnimationFrame(this.rafId);
+      this.rafId = null;
+    }
+
+    document.removeEventListener("visibilitychange", this.handleVisibilityChange);
+    this.resizeObserver?.disconnect();
+    this.resizeObserver = null;
+
+    if (this.mixer) {
+      this.mixer.removeEventListener("finished", this.handleMixerFinished);
+      this.mixer.stopAllAction();
+      if (this.modelRoot) {
+        this.mixer.uncacheRoot(this.modelRoot);
+      }
+      this.mixer = null;
+    }
+    this.actions.clear();
+    this.activeAction = null;
+
+    if (this.modelRoot) {
+      this.modelRoot.traverse((obj) => {
+        if ((obj as THREE.Mesh).isMesh) {
+          const mesh = obj as THREE.Mesh;
+          mesh.geometry?.dispose();
+          const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+          mats.forEach((mat) => {
+            if (!mat) return;
+            for (const val of Object.values(mat)) {
+              if (val && typeof val === "object" && "isTexture" in val) {
+                (val as THREE.Texture).dispose();
+              }
+            }
+            mat.dispose();
+          });
+        }
+      });
+      this.scene?.remove(this.modelRoot);
+      this.modelRoot = null;
+    }
+
+    if (this.envTexture) {
+      this.envTexture.dispose();
+      this.envTexture = null;
+    }
+
+    this.dracoLoader?.dispose();
+    this.dracoLoader = null;
+
+    if (this.renderer) {
+      this.renderer.domElement.removeEventListener("webglcontextlost", this.handleContextLost);
+      this.renderer.domElement.removeEventListener("webglcontextrestored", this.handleContextRestored);
+      this.renderer.dispose();
+      this.renderer.domElement.remove();
+      this.renderer = null;
+    }
+
+    this.scene?.clear();
+    this.scene = null;
+    this.camera = null;
+  }
+}

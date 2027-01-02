@@ -1,0 +1,106 @@
+"use client";
+
+import React, { useEffect, useRef, useState } from "react";
+import {
+  FreediverSceneController,
+  type DiverClipName,
+  type FreediverSceneStatus,
+} from "@/features/planner3d/FreediverSceneController";
+
+interface FreediverSceneCanvasProps {
+  /** Active depth step: 0 (SurfaceFloat) -> 1 (DuckDive -> UnderwaterSwim) -> 2 (UnderwaterSwim) -> 3 (DeepDescent) */
+  stepIndex: number;
+  /** Navigation direction: 1 (dive deeper) or -1 (return upward) */
+  direction: 1 | -1;
+  reducedMotion: boolean;
+}
+
+declare global {
+  interface Window {
+    __freediverController?: FreediverSceneController;
+  }
+}
+
+export function FreediverSceneCanvas({
+  stepIndex,
+  direction,
+  reducedMotion,
+}: FreediverSceneCanvasProps) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const controllerRef = useRef<FreediverSceneController | null>(null);
+  const initialPropsRef = useRef({ stepIndex, reducedMotion });
+
+  const [status, setStatus] = useState<FreediverSceneStatus>({
+    ready: false,
+    webglSupported: true,
+    error: null,
+    activeClip: null,
+    loadedClips: [],
+    boneCount: 0,
+    triangleCount: 0,
+  });
+
+  // Mount WebGL controller once persistently (never reloads across step switches)
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+
+    const controller = new FreediverSceneController({
+      container,
+      modelUrl: "/models/freediver.glb",
+      dracoPath: "/draco/",
+      initialStepIndex: initialPropsRef.current.stepIndex,
+      reducedMotion: initialPropsRef.current.reducedMotion,
+      onStatusChange: (next) => setStatus(next),
+    });
+
+    controllerRef.current = controller;
+    if (process.env.NODE_ENV !== "production") {
+      window.__freediverController = controller;
+    }
+
+    return () => {
+      if (window.__freediverController === controller) {
+        delete window.__freediverController;
+      }
+      controller.dispose();
+      controllerRef.current = null;
+    };
+  }, []);
+
+  // Update active animation clip when planner step changes
+  useEffect(() => {
+    controllerRef.current?.setStep(stepIndex, direction);
+  }, [stepIndex, direction]);
+
+  // Sync reduced motion changes
+  useEffect(() => {
+    controllerRef.current?.setReducedMotion(reducedMotion);
+  }, [reducedMotion]);
+
+  const showFallback = !status.webglSupported || Boolean(status.error);
+
+  return (
+    <div
+      aria-hidden="true"
+      data-scene-ready={status.ready ? "true" : "false"}
+      data-active-clip={status.activeClip ?? ""}
+      data-loaded-clips={status.loadedClips.join(",")}
+      data-bones={status.boneCount}
+      data-triangles={status.triangleCount}
+      className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#13222d] select-none"
+    >
+      <div ref={containerRef} className="h-full w-full" />
+
+      {/* Graceful fallback surface if WebGL is unavailable or context is lost */}
+      {showFallback && (
+        <div
+          className="absolute inset-0 bg-gradient-to-b from-[#173042] via-[#112331] to-[#0b1822]"
+          data-webgl-fallback="true"
+        />
+      )}
+    </div>
+  );
+}
+
+export type { DiverClipName };
