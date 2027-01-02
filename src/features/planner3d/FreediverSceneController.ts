@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { DRACOLoader } from "three/examples/jsm/loaders/DRACOLoader.js";
 import { GLTFLoader, type GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
-import { OceanEnvironment, STEP_TARGET_DEPTHS } from "./OceanEnvironment";
+import { OceanEnvironment, STEP_TARGET_DEPTHS, WATER_SURFACE_Y } from "./OceanEnvironment";
 import { DiveBuoyRig } from "./DiveBuoyRig";
 import { OceanParticlesSystem } from "./OceanParticlesSystem";
 import { MarineLifeSystem } from "./MarineLifeSystem";
@@ -41,46 +41,79 @@ export interface FreediverSceneOptions {
 interface CameraGoal {
   offset: THREE.Vector3;
   lookShift: THREE.Vector3;
+  fov: number;
+  rightShift: number;
+  mobileYShift: number;
 }
 
 const CAMERA_GOALS: Record<DiverClipName, CameraGoal> = {
   SurfaceFloat: {
-    offset: new THREE.Vector3(3.08, 0.78, 0.90),
+    offset: new THREE.Vector3(3.12, 0.78, 0.92),
     lookShift: new THREE.Vector3(0, 0.02, 0.14),
+    fov: 36.0,
+    rightShift: 0.62,
+    mobileYShift: -0.18,
   },
   DuckDive: {
-    offset: new THREE.Vector3(3.65, 0.34, 0.78),
+    offset: new THREE.Vector3(3.62, 0.32, 0.78),
     lookShift: new THREE.Vector3(0, 0.02, 0.04),
+    fov: 37.0,
+    rightShift: 0.62,
+    mobileYShift: -0.18,
   },
   UnderwaterSwim: {
-    offset: new THREE.Vector3(3.75, 0.14, 0.72),
+    offset: new THREE.Vector3(3.76, 0.14, 0.74),
     lookShift: new THREE.Vector3(0, 0.16, 0.0),
+    fov: 37.5,
+    rightShift: 0.62,
+    mobileYShift: -0.18,
   },
   DeepDescent: {
-    offset: new THREE.Vector3(3.85, -0.24, 0.72),
+    offset: new THREE.Vector3(3.88, -0.22, 0.74),
     lookShift: new THREE.Vector3(0, 0.18, 0.0),
+    fov: 38.0,
+    rightShift: 0.64,
+    mobileYShift: -0.18,
   },
   RopeHoldEntry: {
-    offset: new THREE.Vector3(4.55, -0.14, 0.84),
+    offset: new THREE.Vector3(4.55, -0.12, 0.84),
     lookShift: new THREE.Vector3(0, -0.26, 0.06),
+    fov: 38.5,
+    rightShift: 0.72,
+    mobileYShift: -0.14,
   },
   RopeHoldIdle: {
     offset: new THREE.Vector3(4.65, -0.18, 0.86),
     lookShift: new THREE.Vector3(0, -0.34, 0.08),
+    fov: 38.5,
+    rightShift: 0.72,
+    mobileYShift: -0.14,
   },
   UnderwaterAscent: {
-    offset: new THREE.Vector3(3.85, 0.28, 0.80),
-    lookShift: new THREE.Vector3(0, 0.06, 0.04),
+    offset: new THREE.Vector3(3.88, 0.30, 0.82),
+    lookShift: new THREE.Vector3(0, 0.08, 0.04),
+    fov: 37.5,
+    rightShift: 0.62,
+    mobileYShift: -0.16,
   },
   AscentTurn: {
-    offset: new THREE.Vector3(3.85, 0.12, 0.78),
+    offset: new THREE.Vector3(3.86, 0.14, 0.78),
     lookShift: new THREE.Vector3(0, 0.10, 0.02),
+    fov: 37.5,
+    rightShift: 0.62,
+    mobileYShift: -0.18,
   },
   SurfaceReturn: {
-    offset: new THREE.Vector3(3.35, 0.62, 0.88),
+    offset: new THREE.Vector3(3.36, 0.62, 0.88),
     lookShift: new THREE.Vector3(0, 0.04, 0.10),
+    fov: 36.5,
+    rightShift: 0.62,
+    mobileYShift: -0.18,
   },
 };
+
+const MIN_CAMERA_DIVER_DIST = 2.45;
+const WAVE_CLEAR_HALF_BAND = 0.072;
 
 const ROPE_GRIP_LOCAL_Z = 0.44;
 const ROPE_HOLD_YAW_RAD = 0.52;
@@ -192,11 +225,20 @@ export class FreediverSceneController {
   // Reusable scratch math objects (zero allocations inside rAF)
   private readonly smoothedBonePos = new THREE.Vector3();
   private readonly rawBonePos = new THREE.Vector3();
+  private readonly smoothedOffset = new THREE.Vector3(3.12, 0.78, 0.92);
+  private readonly smoothedLookShift = new THREE.Vector3(0, 0.02, 0.14);
   private readonly cameraTargetPos = new THREE.Vector3();
   private readonly lookTargetPos = new THREE.Vector3();
   private readonly smoothedLookPos = new THREE.Vector3();
   private readonly rightVec = new THREE.Vector3();
+  private readonly clearanceVec = new THREE.Vector3();
+  private readonly targetQuat = new THREE.Quaternion();
+  private readonly targetLookMat = new THREE.Matrix4();
+  private readonly worldUp = new THREE.Vector3(0, 1, 0);
   private readonly ropeAnchorXZ = new THREE.Vector2();
+  private smoothedRightShift = 0.62;
+  private smoothedMobileYShift = -0.18;
+  private smoothedFov = 36.0;
   private hasInitializedCamera = false;
 
   private status: FreediverSceneStatus = {
@@ -755,6 +797,40 @@ export class FreediverSceneController {
     this.emitStatus({ activeClip: clipName });
   }
 
+  private updateDepthProgression(dt: number) {
+    if (this.reducedMotion) {
+      this.currentDepth = this.targetDepth;
+      return;
+    }
+
+    let rate = 1.65;
+    if (this.activeClipName === "DuckDive") {
+      const action = this.actions.get("DuckDive");
+      const dur = action ? Math.max(0.01, action.getClip().duration) : 3.0;
+      const norm = action ? THREE.MathUtils.clamp(action.time / dur, 0, 1) : 0.5;
+      // Gentle surface entry during initial head bend, then natural swimming descent once vertical
+      rate = norm < 0.34 ? 0.68 : 2.15;
+    } else if (this.activeClipName === "AscentTurn") {
+      const action = this.actions.get("AscentTurn");
+      const dur = action ? Math.max(0.01, action.getClip().duration) : 2.2;
+      const norm = action ? THREE.MathUtils.clamp(action.time / dur, 0, 1) : 0.5;
+      // Complete curved turn at depth smoothly before kicking upward toward next zone
+      rate = norm < 0.50 ? 0.72 : 1.90;
+    } else if (this.activeClipName === "SurfaceReturn") {
+      rate = 2.05;
+    } else if (this.activeClipName === "RopeHoldEntry" || this.activeClipName === "RopeHoldIdle") {
+      rate = 1.45;
+    }
+
+    const depthAlpha = 1 - Math.exp(-rate * dt);
+    this.currentDepth += (this.targetDepth - this.currentDepth) * depthAlpha;
+  }
+
+  private getEffectiveEnvironmentDepth(): number {
+    const boneSubDepth = Math.max(0, WATER_SURFACE_Y - this.rawBonePos.y);
+    return THREE.MathUtils.clamp(this.currentDepth * 0.72 + boneSubDepth * 0.28, 0, 15.5);
+  }
+
   private updateCamera(dt: number, snap = false) {
     if (!this.camera || !this.trackedBone || !this.modelRoot) return;
 
@@ -764,37 +840,79 @@ export class FreediverSceneController {
     const clipKey: DiverClipName = this.activeClipName ?? "SurfaceFloat";
     const goal = CAMERA_GOALS[clipKey];
 
-    const alpha = snap ? 1 : 1 - Math.exp(-4.2 * Math.min(dt, 0.1));
+    const posAlpha = snap ? 1 : 1 - Math.exp(-4.6 * Math.min(dt, 0.1));
+    const goalAlpha = snap ? 1 : 1 - Math.exp(-3.4 * Math.min(dt, 0.1));
+    const rotAlpha = snap ? 1 : 1 - Math.exp(-5.4 * Math.min(dt, 0.1));
 
     if (!this.hasInitializedCamera) {
+      this.smoothedOffset.copy(goal.offset);
+      this.smoothedLookShift.copy(goal.lookShift);
+      this.smoothedRightShift = goal.rightShift;
+      this.smoothedMobileYShift = goal.mobileYShift;
+      this.smoothedFov = goal.fov;
+
       this.smoothedBonePos.copy(this.rawBonePos);
-      this.smoothedLookPos.copy(this.rawBonePos).add(goal.lookShift);
-      this.camera.position.copy(this.rawBonePos).add(goal.offset);
+      this.smoothedLookPos.copy(this.rawBonePos).add(this.smoothedLookShift);
+      this.camera.position.copy(this.rawBonePos).add(this.smoothedOffset);
       this.hasInitializedCamera = true;
     } else {
-      this.smoothedBonePos.lerp(this.rawBonePos, alpha);
-      this.lookTargetPos.copy(this.smoothedBonePos).add(goal.lookShift);
-      this.smoothedLookPos.lerp(this.lookTargetPos, alpha);
+      this.smoothedOffset.lerp(goal.offset, goalAlpha);
+      this.smoothedLookShift.lerp(goal.lookShift, goalAlpha);
+      this.smoothedRightShift += (goal.rightShift - this.smoothedRightShift) * goalAlpha;
+      this.smoothedMobileYShift += (goal.mobileYShift - this.smoothedMobileYShift) * goalAlpha;
+      this.smoothedFov += (goal.fov - this.smoothedFov) * goalAlpha;
 
-      this.cameraTargetPos.copy(this.smoothedBonePos).add(goal.offset);
-      this.camera.position.lerp(this.cameraTargetPos, alpha);
+      this.smoothedBonePos.lerp(this.rawBonePos, posAlpha);
+      this.lookTargetPos.copy(this.smoothedBonePos).add(this.smoothedLookShift);
+      this.smoothedLookPos.lerp(this.lookTargetPos, posAlpha);
+
+      this.cameraTargetPos.copy(this.smoothedBonePos).add(this.smoothedOffset);
+      this.camera.position.lerp(this.cameraTargetPos, posAlpha);
     }
 
-    // Offset look target gently right on wide screens so the freediver sits cleanly in the left open third beside the form
+    // 1. Update cinematic FOV subtly with depth transitions
+    if (Math.abs(this.camera.fov - this.smoothedFov) > 0.005) {
+      this.camera.fov = this.smoothedFov;
+      this.camera.updateProjectionMatrix();
+    }
+
+    // 2. Collision avoidance: preserve safe minimum sphere clearance from freediver
+    this.clearanceVec.subVectors(this.camera.position, this.rawBonePos);
+    const camDiverDist = this.clearanceVec.length();
+    if (camDiverDist < MIN_CAMERA_DIVER_DIST && camDiverDist > 1e-4) {
+      this.clearanceVec.multiplyScalar(MIN_CAMERA_DIVER_DIST / camDiverDist);
+      this.camera.position.copy(this.rawBonePos).add(this.clearanceVec);
+    }
+
+    // 3. Waterline wave-band clearance: stay cleanly above waves at Step 1 & avoid lingering inside the wave plane
+    if (this.currentStepIndex === 0 && this.targetDepth <= 0.05 && this.activeClipName === "SurfaceFloat") {
+      this.camera.position.y = Math.max(this.camera.position.y, WATER_SURFACE_Y + 0.36);
+    } else if (!snap) {
+      const distToWave = this.camera.position.y - WATER_SURFACE_Y;
+      if (Math.abs(distToWave) < WAVE_CLEAR_HALF_BAND) {
+        const pushSign = this.currentDirection === 1 && this.targetDepth > 0.1 ? -1 : 1;
+        this.camera.position.y = WATER_SURFACE_Y + pushSign * WAVE_CLEAR_HALF_BAND;
+      }
+    }
+
+    // 4. Compute smoothed target orientation quaternion (responsive desktop vs mobile framing)
     const width = this.container.clientWidth || window.innerWidth;
     const isDesktopLayout = width >= 768;
     if (isDesktopLayout) {
-      this.camera.lookAt(this.smoothedLookPos);
-      this.camera.updateMatrixWorld();
-      this.rightVec.set(1, 0, 0).applyQuaternion(this.camera.quaternion);
-      const rightShift = clipKey === "RopeHoldEntry" || clipKey === "RopeHoldIdle" ? 0.72 : 0.62;
-      this.lookTargetPos.copy(this.smoothedLookPos).addScaledVector(this.rightVec, rightShift);
-      this.camera.lookAt(this.lookTargetPos);
+      this.targetLookMat.lookAt(this.camera.position, this.smoothedLookPos, this.worldUp);
+      this.rightVec.setFromMatrixColumn(this.targetLookMat, 0);
+      this.lookTargetPos.copy(this.smoothedLookPos).addScaledVector(this.rightVec, this.smoothedRightShift);
     } else {
-      // Slightly higher framing on mobile so diver reads comfortably above centered glass panel
       this.lookTargetPos.copy(this.smoothedLookPos);
-      this.lookTargetPos.y -= clipKey === "RopeHoldEntry" || clipKey === "RopeHoldIdle" ? 0.14 : 0.18;
-      this.camera.lookAt(this.lookTargetPos);
+      this.lookTargetPos.y += this.smoothedMobileYShift;
+    }
+
+    this.targetLookMat.lookAt(this.camera.position, this.lookTargetPos, this.worldUp);
+    this.targetQuat.setFromRotationMatrix(this.targetLookMat);
+    if (snap) {
+      this.camera.quaternion.copy(this.targetQuat);
+    } else {
+      this.camera.quaternion.slerp(this.targetQuat, rotAlpha);
     }
   }
 
@@ -817,7 +935,8 @@ export class FreediverSceneController {
     this.syncModelRootPoseTransform(true);
     this.updateCamera(1.0, true);
     if (this.camera) {
-      this.oceanEnv?.update(0, this.camera, this.currentDepth, true);
+      const envDepth = this.getEffectiveEnvironmentDepth();
+      this.oceanEnv?.update(0, this.camera, envDepth, true);
       this.diveBuoyRig?.update(0, this.camera.position.x, this.camera.position.z, true);
       this.particlesSystem?.update(0, this.camera, this.currentStepIndex, this.activeClipName, true);
       this.marineLife?.update(0, true);
@@ -879,12 +998,7 @@ export class FreediverSceneController {
         this.mixer.update(dt);
       }
 
-      if (!this.reducedMotion) {
-        const depthAlpha = 1 - Math.exp(-1.55 * dt);
-        this.currentDepth += (this.targetDepth - this.currentDepth) * depthAlpha;
-      } else {
-        this.currentDepth = this.targetDepth;
-      }
+      this.updateDepthProgression(dt);
 
       // Advance buoy/rope first so rope anchor XZ is exact before locking diver hands onto it
       if (this.camera) {
@@ -894,7 +1008,8 @@ export class FreediverSceneController {
 
       this.updateCamera(dt, false);
       if (this.camera) {
-        this.oceanEnv?.update(dt, this.camera, this.currentDepth, this.reducedMotion);
+        const envDepth = this.getEffectiveEnvironmentDepth();
+        this.oceanEnv?.update(dt, this.camera, envDepth, this.reducedMotion);
         this.particlesSystem?.update(
           dt,
           this.camera,
