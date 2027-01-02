@@ -1,8 +1,8 @@
 import * as THREE from "three";
 import { evaluateOceanSwell, type OceanEnvironment, type WaveSample } from "./OceanEnvironment";
 
-const BUOY_BASE_X = -1.05;
-const BUOY_BASE_Z = 1.42;
+const BUOY_BASE_X = -1.45;
+const BUOY_BASE_Z = 0.68;
 const ROPE_LENGTH = 26.5;
 
 function createBraidedRopeTexture(): THREE.CanvasTexture {
