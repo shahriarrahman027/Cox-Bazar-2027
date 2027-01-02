@@ -40,7 +40,9 @@ export function FreediverSceneCanvas({
     reducedMotion,
   });
   const onFinalHoldSettledRef = useRef(onFinalHoldSettled);
-  onFinalHoldSettledRef.current = onFinalHoldSettled;
+  useEffect(() => {
+    onFinalHoldSettledRef.current = onFinalHoldSettled;
+  }, [onFinalHoldSettled]);
 
   const [status, setStatus] = useState<FreediverSceneStatus>({
     ready: false,
