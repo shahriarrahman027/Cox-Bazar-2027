@@ -449,7 +449,7 @@ export function TripPlannerWizard() {
       className="relative flex h-dvh w-full flex-col justify-start overflow-x-hidden overflow-y-hidden pt-15 pb-3 sm:pt-18 sm:pb-5 md:justify-center"
     >
       {/* Minimal Floating Top Bar (Brand + Language + Theme only) */}
-      <header className="pointer-events-none absolute inset-x-0 top-0 z-20 mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-3 sm:px-6 sm:py-4 lg:px-8">
+      <header className="pointer-events-none absolute inset-x-0 top-0 z-20 flex w-full items-center justify-between gap-2 px-3 py-3 sm:px-5 sm:py-4 md:px-5 lg:px-7 xl:px-8">
         <Link
           href="/"
           aria-label={messages.brand.name}
@@ -534,8 +534,8 @@ export function TripPlannerWizard() {
         reducedMotion={prefersReducedMotion}
       />
 
-      {/* Foreground Content Integrated Left on Desktop/Tablet, Stacked Top on Mobile */}
-      <div className="relative z-10 mx-auto flex max-h-[60dvh] w-full max-w-lg flex-col px-4 sm:max-h-[62dvh] sm:px-6 md:mr-auto md:ml-[4.5%] md:max-h-[calc(100dvh-5.5rem)] md:w-[min(50%,34rem)] md:max-w-xl lg:ml-[6.5%] lg:w-[min(45%,36rem)]">
+      {/* Foreground Content Aligned Extreme-Left on Desktop/Tablet, Stacked Top on Mobile */}
+      <div className="relative z-10 mx-auto flex max-h-[60dvh] w-full max-w-lg flex-col px-3 sm:max-h-[62dvh] sm:px-5 md:mx-0 md:mr-auto md:max-h-[calc(100dvh-5.5rem)] md:w-[min(48%,35rem)] md:max-w-none md:pl-5 md:pr-0 lg:w-[min(44%,37rem)] lg:pl-7 xl:pl-8">
         <div
           ref={cardScrollRef}
           className="overflow-y-auto rounded-3xl bg-[#041826]/44 p-5 text-white shadow-[0_16px_48px_rgba(1,8,16,0.34)] backdrop-blur-md sm:p-7"
