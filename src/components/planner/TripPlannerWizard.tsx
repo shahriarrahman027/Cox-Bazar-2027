@@ -29,9 +29,25 @@ import {
   Wallet,
   Waves,
 } from "lucide-react";
+import dynamic from "next/dynamic";
 import { useTheme } from "next-themes";
-import { OceanDepthBackdrop } from "@/components/planner/OceanDepthBackdrop";
 import { useLocale } from "@/hooks/useLocale";
+
+const FreediverSceneCanvas = dynamic(
+  () =>
+    import("@/components/planner/FreediverSceneCanvas").then(
+      (mod) => mod.FreediverSceneCanvas
+    ),
+  {
+    ssr: false,
+    loading: () => (
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 z-0 bg-[#13222d]"
+      />
+    ),
+  }
+);
 import {
   calculateDurationDays,
   cn,
@@ -461,8 +477,8 @@ export function TripPlannerWizard() {
         </div>
       </header>
 
-      {/* Continuous 4-zone Ocean Depth Camera + Scuba Diver */}
-      <OceanDepthBackdrop
+      {/* Persistent Three.js Freediver Stage */}
+      <FreediverSceneCanvas
         stepIndex={stepIndex}
         direction={direction}
         reducedMotion={prefersReducedMotion}

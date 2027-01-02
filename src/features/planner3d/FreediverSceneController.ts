@@ -541,6 +541,16 @@ export class FreediverSceneController {
     const nextAction = this.actions.get(clipName);
     if (!nextAction) return;
 
+    // Ensure at most two clips blend at once if user skips steps rapidly
+    this.actions.forEach((action) => {
+      if (action !== nextAction && action !== this.activeAction) {
+        action.stop();
+      }
+    });
+
+    if (nextAction !== this.activeAction) {
+      nextAction.reset();
+    }
     nextAction.enabled = true;
     nextAction.paused = false;
     nextAction.setLoop(loopMode, loopMode === THREE.LoopOnce ? 1 : Infinity);
@@ -550,8 +560,6 @@ export class FreediverSceneController {
 
     if (startTime !== undefined) {
       nextAction.time = startTime;
-    } else if (nextAction !== this.activeAction) {
-      nextAction.time = 0;
     }
 
     nextAction.play();
@@ -605,7 +613,8 @@ export class FreediverSceneController {
       this.camera.lookAt(this.lookTargetPos);
     } else {
       // Slightly higher framing on mobile so diver reads comfortably above centered glass panel
-      this.lookTargetPos.copy(this.smoothedLookPos).add(new THREE.Vector3(0, -0.18, 0));
+      this.lookTargetPos.copy(this.smoothedLookPos);
+      this.lookTargetPos.y -= 0.18;
       this.camera.lookAt(this.lookTargetPos);
     }
   }
