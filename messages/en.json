@@ -287,11 +287,35 @@
       "statuses": {
         "preparing": "Preparing to Dive",
         "enteringWater": "Entering Water",
-        "exploring": "Exploring Underwater",
+        "exploring": "Exploring",
         "descending": "Descending",
-        "holdingRope": "Holding the Rope",
+        "holdingRope": "Holding Rope",
         "ascending": "Ascending",
         "returningSurface": "Returning to Surface"
+      }
+    },
+    "coastalInfo": {
+      "timezoneNote": "BDT",
+      "timePeriods": {
+        "morning": "Morning",
+        "noon": "Noon",
+        "afternoon": "Afternoon",
+        "evening": "Evening",
+        "night": "Night"
+      },
+      "todayWeather": "Today in Cox's Bazar",
+      "feelsLike": "Feels {temp}°C",
+      "loadingWeather": "Checking live weather...",
+      "weatherUnavailable": "Weather unavailable",
+      "weatherConditions": {
+        "clear": "Clear sky",
+        "partlyCloudy": "Partly cloudy",
+        "cloudy": "Cloudy",
+        "fog": "Coastal mist",
+        "drizzle": "Light drizzle",
+        "rain": "Rain",
+        "showers": "Passing showers",
+        "storm": "Thunderstorm"
       }
     }
   }

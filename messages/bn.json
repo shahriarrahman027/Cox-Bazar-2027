@@ -287,11 +287,35 @@
       "statuses": {
         "preparing": "ডাইভের প্রস্তুতি",
         "enteringWater": "জলে প্রবেশ",
-        "exploring": "সমুদ্রতল অন্বেষণ",
+        "exploring": "সমুদ্র অন্বেষণ",
         "descending": "নিচে নামছেন",
         "holdingRope": "দড়ি ধরে স্থির",
         "ascending": "উপরে উঠছেন",
         "returningSurface": "পৃষ্ঠে ফিরছেন"
+      }
+    },
+    "coastalInfo": {
+      "timezoneNote": "বাংলাদেশ সময়",
+      "timePeriods": {
+        "morning": "সকাল",
+        "noon": "দুপুর",
+        "afternoon": "বিকাল",
+        "evening": "সন্ধ্যা",
+        "night": "রাত"
+      },
+      "todayWeather": "আজকের কক্সবাজার",
+      "feelsLike": "অনুভূত {temp}°সে",
+      "loadingWeather": "আবহাওয়া দেখা হচ্ছে...",
+      "weatherUnavailable": "আবহাওয়া তথ্য অনুপলব্ধ",
+      "weatherConditions": {
+        "clear": "পরিষ্কার আকাশ",
+        "partlyCloudy": "আংশিক মেঘলা",
+        "cloudy": "মেঘলা আকাশ",
+        "fog": "উপকূলীয় কুয়াশা",
+        "drizzle": "হালকা গুঁড়ি বৃষ্টি",
+        "rain": "বৃষ্টি",
+        "showers": "দমকা বৃষ্টি",
+        "storm": "বজ্রবৃষ্টি"
       }
     }
   }
