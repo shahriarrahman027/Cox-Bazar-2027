@@ -204,11 +204,11 @@ export function Step1DestinationDates({
   const hasRangeError = Boolean(departureError || returnError);
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       {/* 1. Editorial Destination Visual Card (Cox's Bazar Centerpiece) */}
       <div>
         <div className="flex items-center justify-between gap-2">
-          <span className="text-xs font-semibold uppercase tracking-[0.12em] text-[#B8DFE8] drop-shadow-[0_1px_6px_rgba(0,0,0,0.45)]">
+          <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#B8DFE8] drop-shadow-[0_1px_6px_rgba(0,0,0,0.45)]">
             {copy.destinationLabel}
           </span>
           <span className="text-[11px] font-medium text-[#D4E6F1]/85">
@@ -218,45 +218,45 @@ export function Step1DestinationDates({
 
         <div
           aria-label={copy.destinationName}
-          className="group relative mt-2 overflow-hidden rounded-2xl border border-[#9BD2E0]/45 bg-[#031522]/60 shadow-[0_12px_32px_rgba(2,10,18,0.42)] transition-all duration-300 hover:border-[#9BD2E0]/75"
+          className="group relative mt-1.5 overflow-hidden rounded-2xl border border-[#9BD2E0]/45 bg-[#031522]/60 shadow-[0_10px_28px_rgba(2,10,18,0.40)] transition-all duration-300 hover:border-[#9BD2E0]/75"
         >
-          <div className="relative h-36 w-full sm:h-40">
+          <div className="relative h-28 w-full sm:h-30">
             <Image
               src="/images/hero-coxs-bazar.jpg"
               alt={copy.destinationName}
               fill
               priority
-              sizes="(max-width: 768px) 100vw, 540px"
+              sizes="(max-width: 768px) 100vw, 560px"
               className="object-cover object-center transition-transform duration-700 ease-out group-hover:scale-[1.03]"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-[#03111c]/95 via-[#041826]/48 to-[#041826]/20" />
 
             {/* Top Badges */}
-            <div className="absolute inset-x-3.5 top-3 flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#9BD2E0]/40 bg-[#041826]/72 px-2.5 py-1 text-[11px] font-semibold text-[#D9EEF4] backdrop-blur-md">
-                <span className="flex h-4 w-4 items-center justify-center rounded-full bg-[#158A96] text-white">
+            <div className="absolute inset-x-3 top-2.5 flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#9BD2E0]/40 bg-[#041826]/72 px-2 py-0.5 text-[10px] font-semibold text-[#D9EEF4] backdrop-blur-md">
+                <span className="flex h-3.5 w-3.5 items-center justify-center rounded-full bg-[#158A96] text-white">
                   <Check className="h-2.5 w-2.5" strokeWidth={3} />
                 </span>
                 <span>{copy.destinationBadge}</span>
               </span>
 
-              <span className="inline-flex items-center gap-1 rounded-full border border-white/20 bg-[#041826]/58 px-2.5 py-1 text-[11px] font-medium text-white/90 backdrop-blur-md">
-                <MapPin className="h-3 w-3 text-[#9BD2E0]" />
+              <span className="inline-flex items-center gap-1 rounded-full border border-white/20 bg-[#041826]/58 px-2 py-0.5 text-[10px] font-medium text-white/90 backdrop-blur-md">
+                <MapPin className="h-2.5 w-2.5 text-[#9BD2E0]" />
                 <span>{copy.destinationCoastTag}</span>
               </span>
             </div>
 
             {/* Bottom Editorial Title & Short Description */}
-            <div className="absolute inset-x-3.5 bottom-3">
-              <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-                <h2 className="text-xl font-bold tracking-tight text-white sm:text-2xl">
+            <div className="absolute inset-x-3 bottom-2.5">
+              <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                <h2 className="text-lg font-bold tracking-tight text-white sm:text-xl">
                   {copy.destinationName}
                 </h2>
-                <span className="text-xs font-medium text-[#B8DFE8]">
+                <span className="text-[11px] font-medium text-[#B8DFE8]">
                   {copy.destinationRegion}
                 </span>
               </div>
-              <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-[#E2EFF5]/90">
+              <p className="mt-0.5 line-clamp-1 text-[11px] leading-snug text-[#E2EFF5]/90 sm:text-xs">
                 {copy.destinationDesc}
               </p>
             </div>
@@ -266,7 +266,7 @@ export function Step1DestinationDates({
         {/* Non-selectable Upcoming Destinations Strip */}
         <div
           aria-label={copy.comingSoonLabel}
-          className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px]"
+          className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px]"
         >
           <span className="inline-flex items-center gap-1 font-medium text-white/60">
             <Lock className="h-3 w-3" />
@@ -276,7 +276,7 @@ export function Step1DestinationDates({
             <span
               key={place}
               aria-disabled="true"
-              className="cursor-not-allowed rounded-full border border-white/12 bg-white/5 px-2.5 py-0.5 text-white/48 select-none"
+              className="cursor-not-allowed rounded-full border border-white/12 bg-white/5 px-2 py-0.5 text-white/48 select-none"
             >
               {place}
             </span>
@@ -285,9 +285,9 @@ export function Step1DestinationDates({
       </div>
 
       {/* 2. Luxury Date-Range Selector & Interactive Calendar */}
-      <div className="pt-0.5">
+      <div>
         <div className="flex items-center justify-between gap-2">
-          <span className="text-xs font-semibold uppercase tracking-[0.12em] text-[#B8DFE8] drop-shadow-[0_1px_6px_rgba(0,0,0,0.45)]">
+          <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#B8DFE8] drop-shadow-[0_1px_6px_rgba(0,0,0,0.45)]">
             {copy.datesSectionLabel} <span className="text-[#F28C52]">*</span>
           </span>
 
@@ -316,7 +316,7 @@ export function Step1DestinationDates({
         {/* Dual Split Date Summary Pills */}
         <div
           className={cn(
-            "mt-2 grid grid-cols-2 overflow-hidden rounded-2xl border bg-[#031422]/55 backdrop-blur-md transition-colors",
+            "mt-1.5 grid grid-cols-2 overflow-hidden rounded-xl border bg-[#031422]/55 backdrop-blur-md transition-colors",
             hasRangeError ? "border-[#FCA5A5]/65" : "border-white/22"
           )}
         >
@@ -326,18 +326,18 @@ export function Step1DestinationDates({
             onClick={() => setActiveField("departure")}
             aria-pressed={activeField === "departure"}
             className={cn(
-              "flex cursor-pointer items-center gap-2.5 border-r border-white/15 px-3.5 py-2.5 text-left transition-colors focus:outline-none focus-visible:bg-white/10",
+              "flex cursor-pointer items-center gap-2 border-r border-white/15 px-3 py-2 text-left transition-colors focus:outline-none focus-visible:bg-white/10",
               activeField === "departure" ? "bg-white/12" : "hover:bg-white/6"
             )}
           >
-            <CalendarIcon className="h-4 w-4 shrink-0 text-[#9BD2E0]" />
+            <CalendarIcon className="h-3.5 w-3.5 shrink-0 text-[#9BD2E0]" />
             <div className="min-w-0">
               <span className="block text-[10px] font-semibold uppercase tracking-wider text-[#B8DFE8]">
                 {copy.departureDateLabel}
               </span>
               <span
                 className={cn(
-                  "block truncate text-xs font-bold sm:text-sm",
+                  "block truncate text-xs font-bold sm:text-[13px]",
                   departureDate ? "text-white" : "text-white/50"
                 )}
               >
@@ -354,18 +354,18 @@ export function Step1DestinationDates({
             onClick={() => setActiveField(departureDate ? "return" : "departure")}
             aria-pressed={activeField === "return"}
             className={cn(
-              "flex cursor-pointer items-center gap-2.5 px-3.5 py-2.5 text-left transition-colors focus:outline-none focus-visible:bg-white/10",
+              "flex cursor-pointer items-center gap-2 px-3 py-2 text-left transition-colors focus:outline-none focus-visible:bg-white/10",
               activeField === "return" ? "bg-white/12" : "hover:bg-white/6"
             )}
           >
-            <CalendarIcon className="h-4 w-4 shrink-0 text-[#F28C52]" />
+            <CalendarIcon className="h-3.5 w-3.5 shrink-0 text-[#F28C52]" />
             <div className="min-w-0">
               <span className="block text-[10px] font-semibold uppercase tracking-wider text-[#B8DFE8]">
                 {copy.returnDateLabel}
               </span>
               <span
                 className={cn(
-                  "block truncate text-xs font-bold sm:text-sm",
+                  "block truncate text-xs font-bold sm:text-[13px]",
                   returnDate ? "text-white" : "text-white/50"
                 )}
               >
@@ -379,7 +379,7 @@ export function Step1DestinationDates({
 
         {/* Inline Validation Alerts */}
         {(departureError || returnError) && (
-          <div className="mt-1.5 flex flex-col gap-0.5">
+          <div className="mt-1 flex flex-col gap-0.5">
             {departureError ? (
               <p role="alert" className="text-xs font-medium text-[#FCA5A5]">
                 {departureError}
@@ -394,20 +394,20 @@ export function Step1DestinationDates({
         )}
 
         {/* Interactive Coastal Calendar Surface */}
-        <div className="mt-2.5 rounded-2xl border border-white/18 bg-[#031422]/46 p-3 backdrop-blur-md sm:p-3.5">
+        <div className="mt-2 rounded-xl border border-white/18 bg-[#031422]/46 px-2.5 py-2 backdrop-blur-md sm:px-3 sm:py-2.5">
           {/* Month Header Controls */}
-          <div className="mb-2.5 flex items-center justify-between gap-2">
+          <div className="mb-1.5 flex items-center justify-between gap-2">
             <button
               type="button"
               onClick={() => shiftMonth(-1)}
               disabled={!canGoPrevMonth}
               aria-label={copy.prevMonth}
-              className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-white/8 text-white transition-colors hover:bg-white/18 disabled:cursor-not-allowed disabled:opacity-30"
+              className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-white/8 text-white transition-colors hover:bg-white/18 disabled:cursor-not-allowed disabled:opacity-30 sm:h-7 sm:w-7"
             >
-              <ChevronLeft className="h-4 w-4" />
+              <ChevronLeft className="h-3.5 w-3.5" />
             </button>
 
-            <span className="text-xs font-bold tracking-wide text-white sm:text-sm">
+            <span className="text-xs font-bold tracking-wide text-white sm:text-[13px]">
               {monthTitle}
             </span>
 
@@ -415,16 +415,16 @@ export function Step1DestinationDates({
               type="button"
               onClick={() => shiftMonth(1)}
               aria-label={copy.nextMonth}
-              className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-white/8 text-white transition-colors hover:bg-white/18"
+              className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-white/8 text-white transition-colors hover:bg-white/18 sm:h-7 sm:w-7"
             >
-              <ChevronRight className="h-4 w-4" />
+              <ChevronRight className="h-3.5 w-3.5" />
             </button>
           </div>
 
           {/* Weekday Headers */}
-          <div className="mb-1 grid grid-cols-7 text-center text-[10px] font-semibold uppercase tracking-wider text-[#B8DFE8]/75">
+          <div className="mb-0.5 grid grid-cols-7 text-center text-[10px] font-semibold uppercase tracking-wider text-[#B8DFE8]/75">
             {weekdayLabels.map((wd, idx) => (
-              <span key={idx} className="py-1">
+              <span key={idx} className="py-0.5">
                 {wd}
               </span>
             ))}
@@ -432,12 +432,12 @@ export function Step1DestinationDates({
 
           {/* Day Cells */}
           <div
-            className="grid grid-cols-7 gap-y-1"
+            className="grid grid-cols-7 gap-y-0.5"
             onMouseLeave={() => setHoveredDate(null)}
           >
             {calendarCells.map((cell, idx) => {
               if (!cell) {
-                return <span key={`empty-${idx}`} aria-hidden="true" className="h-8 sm:h-9" />;
+                return <span key={`empty-${idx}`} aria-hidden="true" className="h-7 sm:h-8" />;
               }
 
               const isPast = Boolean(todayIso && cell.iso < todayIso);
@@ -456,7 +456,7 @@ export function Step1DestinationDates({
                 <div
                   key={cell.iso}
                   className={cn(
-                    "relative flex h-8 items-center justify-center sm:h-9",
+                    "relative flex h-7 items-center justify-center sm:h-8",
                     inRange && "bg-[#9BD2E0]/20",
                     isStart && hasFullSpan && "rounded-l-full bg-[#9BD2E0]/20",
                     (isEnd || isRangeEndPreview) && hasFullSpan && "rounded-r-full bg-[#9BD2E0]/20"
@@ -472,7 +472,7 @@ export function Step1DestinationDates({
                     aria-label={`${formatTripDate(cell.iso, locale)}${isPast ? ` (${copy.unavailableLabel})` : ""}`}
                     aria-pressed={isStart || isEnd}
                     className={cn(
-                      "font-mono-tabular relative z-10 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-xs font-semibold transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-[#9BD2E0] sm:h-9 sm:w-9",
+                      "font-mono-tabular relative z-10 flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-xs font-semibold transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-[#9BD2E0] sm:h-8 sm:w-8",
                       isPast
                         ? "cursor-not-allowed text-white/25 line-through"
                         : isStart || isEnd
@@ -494,7 +494,7 @@ export function Step1DestinationDates({
 
         {/* Positive Duration Feedback Banner */}
         {durationDays !== null ? (
-          <div className="mt-2.5 flex items-center justify-between gap-2 rounded-xl border border-[#9BD2E0]/38 bg-[#0B3C5D]/45 px-3.5 py-2 text-xs font-semibold text-[#E4F4F8] backdrop-blur-md">
+          <div className="mt-2 flex items-center justify-between gap-2 rounded-xl border border-[#9BD2E0]/38 bg-[#0B3C5D]/45 px-3 py-1.5 text-xs font-semibold text-[#E4F4F8] backdrop-blur-md">
             <span className="inline-flex items-center gap-2">
               <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#158A96] text-white">
                 <Check className="h-2.5 w-2.5" strokeWidth={3} />

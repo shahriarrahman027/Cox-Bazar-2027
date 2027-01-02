@@ -446,10 +446,10 @@ export function TripPlannerWizard() {
       aria-label={p.pageTitle}
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
-      className="relative flex h-dvh w-full flex-col justify-start overflow-x-hidden overflow-y-hidden pt-15 pb-3 sm:pt-18 sm:pb-5 md:justify-center"
+      className="relative flex h-dvh w-full flex-col justify-start overflow-x-hidden overflow-y-hidden pt-13 pb-2.5 sm:pt-15 sm:pb-4 md:justify-center"
     >
       {/* Minimal Floating Top Bar (Brand + Language + Theme only) */}
-      <header className="pointer-events-none absolute inset-x-0 top-0 z-20 flex w-full items-center justify-between gap-2 px-3 py-3 sm:px-5 sm:py-4 md:px-5 lg:px-7 xl:px-8">
+      <header className="pointer-events-none absolute inset-x-0 top-0 z-20 flex w-full items-center justify-between gap-2 px-3 py-2.5 sm:px-5 sm:py-3 md:px-5 lg:px-7 xl:px-8">
         <Link
           href="/"
           aria-label={messages.brand.name}
@@ -535,25 +535,24 @@ export function TripPlannerWizard() {
       />
 
       {/* Foreground Content Aligned Extreme-Left on Desktop/Tablet, Stacked Top on Mobile */}
-      <div className="relative z-10 mx-auto flex max-h-[60dvh] w-full max-w-lg flex-col px-3 sm:max-h-[62dvh] sm:px-5 md:mx-0 md:mr-auto md:max-h-[calc(100dvh-5.5rem)] md:w-[min(48%,35rem)] md:max-w-none md:pl-5 md:pr-0 lg:w-[min(44%,37rem)] lg:pl-7 xl:pl-8">
+      <div className="relative z-10 mx-auto flex max-h-[62dvh] w-full max-w-lg flex-col px-3 sm:max-h-[64dvh] sm:px-5 md:mx-0 md:mr-auto md:max-h-[calc(100dvh-4.75rem)] md:w-[min(49%,36rem)] md:max-w-none md:pl-5 md:pr-0 lg:w-[min(46%,38rem)] lg:pl-7 xl:pl-8">
         <div
-          ref={cardScrollRef}
-          className="overflow-y-auto rounded-3xl bg-[#041826]/44 p-5 text-white shadow-[0_16px_48px_rgba(1,8,16,0.34)] backdrop-blur-md sm:p-7"
+          className="flex min-h-0 flex-col overflow-hidden rounded-3xl bg-[#041826]/46 p-4 text-white shadow-[0_16px_48px_rgba(1,8,16,0.34)] backdrop-blur-md sm:p-5"
         >
           {/* Minimal Integrated Depth Progress Rail */}
-          <div className="mb-5 border-b border-white/14 pb-4">
+          <div className="mb-3 shrink-0 border-b border-white/14 pb-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2.5">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/14 px-2.5 py-0.5 text-xs font-semibold text-[#D9EEF4]">
-                  <Waves className="h-3.5 w-3.5" />
+              <div className="flex items-center gap-2">
+                <span className="inline-flex items-center gap-1 rounded-full bg-white/14 px-2 py-0.5 text-[11px] font-semibold text-[#D9EEF4]">
+                  <Waves className="h-3 w-3" />
                   <span className="font-mono-tabular">{depthInfo.depth}</span>
                 </span>
-                <span className="text-xs font-semibold text-white/95 sm:text-sm">
+                <span className="text-xs font-semibold text-white/95">
                   {depthInfo.label}
                 </span>
               </div>
 
-              <div className="flex items-center gap-2 text-xs font-semibold">
+              <div className="flex items-center gap-1.5 text-[11px] font-semibold">
                 <span className="text-[#D4E6F1]">{stepOfText}</span>
                 <span className="rounded-full bg-white/14 px-2 py-0.5 font-mono-tabular text-[#D9EEF4]">
                   {toLocaleDigits(progressPercent, locale)}%
@@ -562,7 +561,7 @@ export function TripPlannerWizard() {
             </div>
 
             {/* Sleek 4-Step Hairline Depth Track */}
-            <div className="mt-3 grid grid-cols-4 gap-2.5">
+            <div className="mt-2 grid grid-cols-4 gap-2">
               {DEPTH_KEYS.map((key, idx) => {
                 const isCompleted = idx < stepIndex || showReview;
                 const isActive = idx === stepIndex && !showReview;
@@ -576,7 +575,7 @@ export function TripPlannerWizard() {
                     aria-label={`${p.depthZones[key].stepTitle} (${p.depthZones[key].depth})`}
                     aria-current={isActive ? "step" : undefined}
                     className={cn(
-                      "group flex flex-col gap-1.5 text-left transition-opacity focus:outline-none focus-visible:ring-2 focus-visible:ring-white/60",
+                      "group flex flex-col gap-1 text-left transition-opacity focus:outline-none focus-visible:ring-2 focus-visible:ring-white/60",
                       canClick ? "cursor-pointer" : "cursor-default"
                     )}
                   >
@@ -588,9 +587,9 @@ export function TripPlannerWizard() {
                         )}
                       />
                     </div>
-                    <div className="hidden items-center gap-1 text-[11px] font-medium sm:flex">
+                    <div className="hidden items-center gap-1 text-[10px] font-medium sm:flex">
                       {isCompleted ? (
-                        <Check className="h-3 w-3 shrink-0 text-[#B8DFE8]" />
+                        <Check className="h-2.5 w-2.5 shrink-0 text-[#B8DFE8]" />
                       ) : null}
                       <span
                         className={cn(
@@ -627,19 +626,21 @@ export function TripPlannerWizard() {
                 }
                 onSubmit={handleContinue}
                 noValidate
+                className="flex min-h-0 flex-1 flex-col"
               >
-                {/* Step Header */}
-                <div className="mb-5 drop-shadow-[0_1px_8px_rgba(1,8,16,0.55)]">
-                  <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#B8DFE8]">
-                    {p.eyebrow} • {stepOfText}
-                  </p>
-                  <h1 className="mt-1.5 text-2xl font-bold tracking-tight text-white sm:text-3xl">
-                    {depthInfo.stepTitle}
-                  </h1>
-                  <p className={cn("mt-1.5 text-sm leading-relaxed", mutedTextClass)}>
-                    {depthInfo.stepSubtitle}
-                  </p>
-                </div>
+                <div ref={cardScrollRef} className="min-h-0 flex-1 overflow-y-auto pr-0.5">
+                  {/* Compact Step Header */}
+                  <div className="mb-3 drop-shadow-[0_1px_8px_rgba(1,8,16,0.55)]">
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#B8DFE8]">
+                      {p.eyebrow} • {stepOfText}
+                    </p>
+                    <h1 className="mt-0.5 text-xl font-bold tracking-tight text-white sm:text-2xl">
+                      {depthInfo.stepTitle}
+                    </h1>
+                    <p className={cn("mt-0.5 text-xs leading-snug sm:text-[13px]", mutedTextClass)}>
+                      {depthInfo.stepSubtitle}
+                    </p>
+                  </div>
 
                 {/* STEP 1: Destination & Dates */}
                 {stepIndex === 0 && (
@@ -665,13 +666,13 @@ export function TripPlannerWizard() {
 
                 {/* STEP 2: Travelers */}
                 {stepIndex === 1 && (
-                  <div className="space-y-6">
+                  <div className="space-y-4">
                     <div>
                       <span className={cn("block text-xs font-semibold", labelTextClass)}>
                         {p.step2.travelTypeLabel}{" "}
                         <span className="text-[#F28C52]">*</span>
                       </span>
-                      <div className="mt-2 grid gap-3 sm:grid-cols-3">
+                      <div className="mt-1.5 grid gap-2.5 sm:grid-cols-3">
                         {travelTypeCards.map(({ key, Icon }) => {
                           const selected = formData.travelType === key;
                           const copy = p.step2.travelTypes[key];
@@ -682,7 +683,7 @@ export function TripPlannerWizard() {
                               onClick={() => handleSelectTravelType(key)}
                               aria-pressed={selected}
                               className={cn(
-                                "flex cursor-pointer flex-col items-start rounded-2xl border p-4 text-left transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-white/60",
+                                "flex cursor-pointer flex-col items-start rounded-2xl border p-3 text-left transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-white/60",
                                 selected
                                   ? "border-white/70 bg-white/18 text-white shadow-md"
                                   : "border-white/18 bg-white/7 text-white/90 hover:border-white/35 hover:bg-white/12"
@@ -691,7 +692,7 @@ export function TripPlannerWizard() {
                               <div className="flex w-full items-center justify-between">
                                 <span
                                   className={cn(
-                                    "flex h-9 w-9 items-center justify-center rounded-xl",
+                                    "flex h-8 w-8 items-center justify-center rounded-xl",
                                     selected
                                       ? "bg-[#9BD2E0] text-[#052334]"
                                       : "bg-white/12 text-[#B8DFE8]"
@@ -703,8 +704,8 @@ export function TripPlannerWizard() {
                                   <Check className="h-4 w-4 text-[#B8DFE8]" />
                                 ) : null}
                               </div>
-                              <p className="mt-3 text-sm font-bold">{copy.title}</p>
-                              <p className="mt-1 text-xs leading-relaxed text-[#C4D7E5]">
+                              <p className="mt-2 text-sm font-bold">{copy.title}</p>
+                              <p className="mt-0.5 text-[11px] leading-snug text-[#C4D7E5]">
                                 {copy.desc}
                               </p>
                             </button>
@@ -712,27 +713,40 @@ export function TripPlannerWizard() {
                         })}
                       </div>
                       {errors.travelType ? (
-                        <p role="alert" className={cn("mt-2 text-xs font-medium", errorTextClass)}>
+                        <p role="alert" className={cn("mt-1.5 text-xs font-medium", errorTextClass)}>
                           {errors.travelType}
                         </p>
                       ) : null}
                     </div>
 
-                    <div>
-                      <label
-                        htmlFor="travelersCount"
-                        className={cn("block text-xs font-semibold", labelTextClass)}
-                      >
-                        {p.step2.travelersLabel}{" "}
-                        <span className="text-[#F28C52]">*</span>
-                      </label>
-                      <div className="mt-2 flex items-center gap-3">
+                    <div className="grid items-center gap-2 sm:grid-cols-[1fr_auto] sm:gap-4">
+                      <div>
+                        <label
+                          htmlFor="travelersCount"
+                          className={cn("block text-xs font-semibold", labelTextClass)}
+                        >
+                          {p.step2.travelersLabel}{" "}
+                          <span className="text-[#F28C52]">*</span>
+                        </label>
+                        {formData.travelType === "solo" ? (
+                          <p className="mt-0.5 text-[11px] text-[#B8DFE8]">
+                            {p.step2.soloLockedHint}
+                          </p>
+                        ) : null}
+                        {errors.travelersCount ? (
+                          <p role="alert" className={cn("mt-1 text-xs font-medium", errorTextClass)}>
+                            {errors.travelersCount}
+                          </p>
+                        ) : null}
+                      </div>
+
+                      <div className="flex items-center gap-2 sm:w-52">
                         <button
                           type="button"
                           onClick={() => adjustTravelers(-1)}
                           disabled={formData.travelType === "solo"}
                           aria-label={locale === "bn" ? "সংখ্যা কমান" : "Decrease travelers"}
-                          className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-white/20 bg-white/10 text-white transition-colors hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-40"
+                          className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-white/20 bg-white/10 text-white transition-colors hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-40"
                         >
                           <Minus className="h-4 w-4" />
                         </button>
@@ -754,7 +768,7 @@ export function TripPlannerWizard() {
                               }));
                             }}
                             className={cn(
-                              "font-mono-tabular w-full rounded-xl border px-4 py-2.5 text-center text-base font-bold outline-none focus:ring-2 disabled:cursor-not-allowed disabled:opacity-70",
+                              "font-mono-tabular w-full rounded-xl border px-3 py-2 text-center text-base font-bold outline-none focus:ring-2 disabled:cursor-not-allowed disabled:opacity-70",
                               inputBaseClass
                             )}
                           />
@@ -764,34 +778,24 @@ export function TripPlannerWizard() {
                           onClick={() => adjustTravelers(1)}
                           disabled={formData.travelType === "solo"}
                           aria-label={locale === "bn" ? "সংখ্যা বাড়ান" : "Increase travelers"}
-                          className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-white/20 bg-white/10 text-white transition-colors hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-40"
+                          className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-white/20 bg-white/10 text-white transition-colors hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-40"
                         >
                           <Plus className="h-4 w-4" />
                         </button>
                       </div>
-                      {formData.travelType === "solo" ? (
-                        <p className="mt-1.5 text-xs text-[#B8DFE8]">
-                          {p.step2.soloLockedHint}
-                        </p>
-                      ) : null}
-                      {errors.travelersCount ? (
-                        <p role="alert" className={cn("mt-1.5 text-xs font-medium", errorTextClass)}>
-                          {errors.travelersCount}
-                        </p>
-                      ) : null}
                     </div>
                   </div>
                 )}
 
                 {/* STEP 3: Travel Preferences */}
                 {stepIndex === 2 && (
-                  <div className="space-y-6">
+                  <div className="space-y-3.5">
                     <div>
                       <span className={cn("block text-xs font-semibold", labelTextClass)}>
                         {p.step3.transportLabel}{" "}
                         <span className="text-[#F28C52]">*</span>
                       </span>
-                      <div className="mt-2 grid gap-3 sm:grid-cols-3">
+                      <div className="mt-1.5 grid gap-2.5 sm:grid-cols-3">
                         {transportCards.map(({ key, Icon }) => {
                           const selected = formData.transport === key;
                           const copy = p.step3.transports[key];
@@ -808,7 +812,7 @@ export function TripPlannerWizard() {
                               }}
                               aria-pressed={selected}
                               className={cn(
-                                "flex cursor-pointer flex-col items-start rounded-2xl border p-4 text-left transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-white/60",
+                                "flex cursor-pointer flex-col items-start rounded-2xl border p-3 text-left transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-white/60",
                                 selected
                                   ? "border-white/70 bg-white/18 text-white shadow-md"
                                   : "border-white/18 bg-white/7 text-white/90 hover:border-white/35 hover:bg-white/12"
@@ -817,7 +821,7 @@ export function TripPlannerWizard() {
                               <div className="flex w-full items-center justify-between">
                                 <span
                                   className={cn(
-                                    "flex h-9 w-9 items-center justify-center rounded-xl",
+                                    "flex h-8 w-8 items-center justify-center rounded-xl",
                                     selected
                                       ? "bg-[#9BD2E0] text-[#041E35]"
                                       : "bg-white/12 text-[#B8DFE8]"
@@ -829,8 +833,8 @@ export function TripPlannerWizard() {
                                   <Check className="h-4 w-4 text-[#B8DFE8]" />
                                 ) : null}
                               </div>
-                              <p className="mt-3 text-sm font-bold">{copy.title}</p>
-                              <p className="mt-1 text-xs leading-relaxed text-[#C4D7E5]">
+                              <p className="mt-2 text-sm font-bold">{copy.title}</p>
+                              <p className="mt-0.5 text-[11px] leading-snug text-[#C4D7E5]">
                                 {copy.desc}
                               </p>
                             </button>
@@ -838,7 +842,7 @@ export function TripPlannerWizard() {
                         })}
                       </div>
                       {errors.transport ? (
-                        <p role="alert" className={cn("mt-2 text-xs font-medium", errorTextClass)}>
+                        <p role="alert" className={cn("mt-1.5 text-xs font-medium", errorTextClass)}>
                           {errors.transport}
                         </p>
                       ) : null}
@@ -849,7 +853,7 @@ export function TripPlannerWizard() {
                         {p.step3.hotelLabel}{" "}
                         <span className="text-[#F28C52]">*</span>
                       </span>
-                      <div className="mt-2 grid gap-3 sm:grid-cols-3">
+                      <div className="mt-1.5 grid gap-2.5 sm:grid-cols-3">
                         {hotelCards.map(({ key, Icon }) => {
                           const selected = formData.hotelPreference === key;
                           const copy = p.step3.hotels[key];
@@ -866,7 +870,7 @@ export function TripPlannerWizard() {
                               }}
                               aria-pressed={selected}
                               className={cn(
-                                "flex cursor-pointer flex-col items-start rounded-2xl border p-4 text-left transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-white/60",
+                                "flex cursor-pointer flex-col items-start rounded-2xl border p-3 text-left transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-white/60",
                                 selected
                                   ? "border-white/70 bg-white/18 text-white shadow-md"
                                   : "border-white/18 bg-white/7 text-white/90 hover:border-white/35 hover:bg-white/12"
@@ -875,7 +879,7 @@ export function TripPlannerWizard() {
                               <div className="flex w-full items-center justify-between">
                                 <span
                                   className={cn(
-                                    "flex h-9 w-9 items-center justify-center rounded-xl",
+                                    "flex h-8 w-8 items-center justify-center rounded-xl",
                                     selected
                                       ? "bg-[#9BD2E0] text-[#041E35]"
                                       : "bg-white/12 text-[#B8DFE8]"
@@ -887,8 +891,8 @@ export function TripPlannerWizard() {
                                   <Check className="h-4 w-4 text-[#B8DFE8]" />
                                 ) : null}
                               </div>
-                              <p className="mt-3 text-sm font-bold">{copy.title}</p>
-                              <p className="mt-1 text-xs leading-relaxed text-[#C4D7E5]">
+                              <p className="mt-2 text-sm font-bold">{copy.title}</p>
+                              <p className="mt-0.5 text-[11px] leading-snug text-[#C4D7E5]">
                                 {copy.desc}
                               </p>
                             </button>
@@ -896,7 +900,7 @@ export function TripPlannerWizard() {
                         })}
                       </div>
                       {errors.hotelPreference ? (
-                        <p role="alert" className={cn("mt-2 text-xs font-medium", errorTextClass)}>
+                        <p role="alert" className={cn("mt-1.5 text-xs font-medium", errorTextClass)}>
                           {errors.hotelPreference}
                         </p>
                       ) : null}
@@ -906,7 +910,7 @@ export function TripPlannerWizard() {
 
                 {/* STEP 4: Budget & Additional Preferences */}
                 {stepIndex === 3 && (
-                  <div className="space-y-5">
+                  <div className="space-y-3.5">
                     <div>
                       <label
                         htmlFor="totalBudget"
@@ -915,41 +919,43 @@ export function TripPlannerWizard() {
                         {p.step4.budgetLabel}{" "}
                         <span className="text-[#F28C52]">*</span>
                       </label>
-                      <div className="relative mt-1.5">
-                        <Wallet className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#B8DFE8]" />
-                        <input
-                          id="totalBudget"
-                          type="number"
-                          min={1000}
-                          step={500}
-                          inputMode="numeric"
-                          required
-                          placeholder={p.step4.budgetPlaceholder}
-                          value={formData.totalBudget}
-                          onChange={(e) => {
-                            clearFieldError("totalBudget");
-                            setFormData((prev) => ({
-                              ...prev,
-                              totalBudget: e.target.value,
-                            }));
-                          }}
-                          className={cn(
-                            "font-mono-tabular w-full rounded-xl border py-3 pl-10 pr-4 text-base font-bold outline-none focus:ring-2",
-                            inputBaseClass
-                          )}
-                        />
-                      </div>
-                      {perPersonEstimate !== null ? (
-                        <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-white/12 px-3 py-1 text-xs font-semibold text-[#D9EEF4]">
-                          <Sparkles className="h-3.5 w-3.5" />
-                          <span>
-                            {p.step4.perPersonEstimate.replace(
-                              "{amount}",
-                              formatBdt(perPersonEstimate, locale)
+                      <div className="mt-1.5 flex flex-col gap-2 sm:flex-row sm:items-center">
+                        <div className="relative flex-1">
+                          <Wallet className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#B8DFE8]" />
+                          <input
+                            id="totalBudget"
+                            type="number"
+                            min={1000}
+                            step={500}
+                            inputMode="numeric"
+                            required
+                            placeholder={p.step4.budgetPlaceholder}
+                            value={formData.totalBudget}
+                            onChange={(e) => {
+                              clearFieldError("totalBudget");
+                              setFormData((prev) => ({
+                                ...prev,
+                                totalBudget: e.target.value,
+                              }));
+                            }}
+                            className={cn(
+                              "font-mono-tabular w-full rounded-xl border py-2.5 pl-10 pr-4 text-base font-bold outline-none focus:ring-2",
+                              inputBaseClass
                             )}
-                          </span>
-                        </p>
-                      ) : null}
+                          />
+                        </div>
+                        {perPersonEstimate !== null ? (
+                          <p className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-[#9BD2E0]/30 bg-white/10 px-3 py-2.5 text-xs font-semibold text-[#D9EEF4]">
+                            <Sparkles className="h-3.5 w-3.5 shrink-0" />
+                            <span>
+                              {p.step4.perPersonEstimate.replace(
+                                "{amount}",
+                                formatBdt(perPersonEstimate, locale)
+                              )}
+                            </span>
+                          </p>
+                        ) : null}
+                      </div>
                       {errors.totalBudget ? (
                         <p role="alert" className={cn("mt-1.5 text-xs font-medium", errorTextClass)}>
                           {errors.totalBudget}
@@ -966,7 +972,7 @@ export function TripPlannerWizard() {
                       </label>
                       <textarea
                         id="additionalNotes"
-                        rows={3}
+                        rows={2}
                         placeholder={p.step4.notesPlaceholder}
                         value={formData.additionalNotes}
                         onChange={(e) =>
@@ -976,21 +982,22 @@ export function TripPlannerWizard() {
                           }))
                         }
                         className={cn(
-                          "mt-1.5 w-full resize-none rounded-xl border px-4 py-3 text-sm leading-relaxed outline-none focus:ring-2",
+                          "mt-1.5 w-full resize-none rounded-xl border px-3.5 py-2.5 text-sm leading-snug outline-none focus:ring-2",
                           inputBaseClass
                         )}
                       />
                     </div>
                   </div>
                 )}
+                </div>
 
-                {/* Navigation Controls */}
-                <div className="mt-6 flex items-center justify-between gap-3 border-t border-current/12 pt-4">
+                {/* Pinned Bottom Navigation Controls (always visible without scrolling) */}
+                <div className="mt-3 flex shrink-0 items-center justify-between gap-3 border-t border-white/14 pt-3">
                   {stepIndex > 0 ? (
                     <button
                       type="button"
                       onClick={handleBack}
-                      className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-white/25 bg-white/10 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-white/18 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+                      className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-white/25 bg-white/10 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-white/18 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/60 sm:px-5 sm:py-2.5 sm:text-sm"
                     >
                       <ArrowLeft className="h-4 w-4" />
                       <span>{p.back}</span>
@@ -1003,7 +1010,7 @@ export function TripPlannerWizard() {
                     type="submit"
                     disabled={isSettlingRopeHold}
                     className={cn(
-                      "inline-flex cursor-pointer items-center gap-2 rounded-full px-7 py-3 text-sm font-bold text-white shadow-lg transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F9AD7F] disabled:cursor-wait disabled:opacity-75",
+                      "inline-flex cursor-pointer items-center gap-2 rounded-full px-5 py-2 text-xs font-bold text-white shadow-lg transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F9AD7F] disabled:cursor-wait disabled:opacity-75 sm:px-6 sm:py-2.5 sm:text-sm",
                       isSurface
                         ? "bg-[#E06D3B] hover:bg-[#cc5d2d]"
                         : "bg-[#156E84] hover:bg-[#11596B]"
@@ -1036,152 +1043,156 @@ export function TripPlannerWizard() {
                     ? { duration: 0.01 }
                     : { duration: 0.56, ease: [0.22, 1, 0.36, 1] }
                 }
+                className="flex min-h-0 flex-1 flex-col"
               >
-                <div className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/12 px-3 py-1 text-xs font-semibold text-[#D9EEF4]">
-                  <CheckCircle2 className="h-3.5 w-3.5" />
-                  <span>{p.review.badge}</span>
+                <div ref={cardScrollRef} className="min-h-0 flex-1 overflow-y-auto pr-0.5">
+                  <div className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/12 px-2.5 py-0.5 text-[11px] font-semibold text-[#D9EEF4]">
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    <span>{p.review.badge}</span>
+                  </div>
+
+                  <h1 className="mt-2 text-xl font-bold tracking-tight text-white sm:text-2xl">
+                    {p.review.title}
+                  </h1>
+                  <p className="mt-1 text-xs leading-snug text-[#C4D7E5] sm:text-sm">
+                    {p.review.subtitle}
+                  </p>
+
+                  <dl className="mt-3.5 grid gap-2.5 sm:grid-cols-2">
+                    <div className="rounded-xl border border-white/14 bg-white/6 p-3">
+                      <dt className="text-[10px] font-semibold uppercase tracking-wider text-[#B8DFE8]">
+                        {p.review.destination}
+                      </dt>
+                      <dd className="mt-0.5 text-sm font-bold text-white">
+                        {p.step1.destinationName}
+                      </dd>
+                    </div>
+
+                    <div className="rounded-xl border border-white/14 bg-white/6 p-3">
+                      <dt className="text-[10px] font-semibold uppercase tracking-wider text-[#B8DFE8]">
+                        {p.review.dates}
+                      </dt>
+                      <dd className="mt-0.5 text-xs font-bold text-white sm:text-sm">
+                        {formatTripDate(formData.departureDate, locale)} →{" "}
+                        {formatTripDate(formData.returnDate, locale)}
+                        {durationDays !== null ? (
+                          <span className="ml-1 text-xs font-medium text-[#C4D7E5]">
+                            ({toLocaleDigits(durationDays, locale)}{" "}
+                            {locale === "bn" ? "দিন" : "d"})
+                          </span>
+                        ) : null}
+                      </dd>
+                    </div>
+
+                    <div className="rounded-xl border border-white/14 bg-white/6 p-3">
+                      <dt className="text-[10px] font-semibold uppercase tracking-wider text-[#B8DFE8]">
+                        {p.review.travelers}
+                      </dt>
+                      <dd className="mt-0.5 text-sm font-bold text-white">
+                        {toLocaleDigits(formData.travelersCount, locale)}{" "}
+                        {p.step2.travelersUnit} •{" "}
+                        {formData.travelType
+                          ? p.step2.travelTypes[formData.travelType].title
+                          : "—"}
+                      </dd>
+                    </div>
+
+                    <div className="rounded-xl border border-white/14 bg-white/6 p-3">
+                      <dt className="text-[10px] font-semibold uppercase tracking-wider text-[#B8DFE8]">
+                        {p.review.transport} &amp; {p.review.hotel}
+                      </dt>
+                      <dd className="mt-0.5 text-sm font-bold text-white">
+                        {formData.transport
+                          ? p.step3.transports[formData.transport].title
+                          : "—"}{" "}
+                        •{" "}
+                        {formData.hotelPreference
+                          ? p.step3.hotels[formData.hotelPreference].title
+                          : "—"}
+                      </dd>
+                    </div>
+
+                    <div className="rounded-xl border border-white/14 bg-white/6 p-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <dt className="text-[10px] font-semibold uppercase tracking-wider text-[#B8DFE8]">
+                            {p.review.budget}
+                          </dt>
+                          <dd className="font-mono-tabular mt-0.5 text-base font-bold text-white">
+                            {validBudget !== null
+                              ? formatBdt(validBudget, locale)
+                              : "—"}
+                          </dd>
+                        </div>
+                        {perPersonEstimate !== null ? (
+                          <div className="text-right">
+                            <span className="block text-[10px] font-semibold uppercase tracking-wider text-[#C4D7E5]">
+                              {p.review.perPerson}
+                            </span>
+                            <span className="font-mono-tabular text-xs font-bold text-[#B8DFE8]">
+                              {formatBdt(perPersonEstimate, locale)}
+                            </span>
+                          </div>
+                        ) : null}
+                      </div>
+                    </div>
+
+                    <div className="rounded-xl border border-white/14 bg-white/6 p-3">
+                      <dt className="text-[10px] font-semibold uppercase tracking-wider text-[#B8DFE8]">
+                        {p.review.notes}
+                      </dt>
+                      <dd className="mt-0.5 line-clamp-2 text-xs leading-snug text-[#E2EEF7] sm:text-sm">
+                        {formData.additionalNotes.trim() || p.review.noNotes}
+                      </dd>
+                    </div>
+                  </dl>
+
+                  {/* Continue-to-Account Placeholder Gate Copy */}
+                  <div className="mt-3 rounded-xl border border-white/18 bg-[#041524]/48 p-3 sm:p-3.5">
+                    <div className="flex items-start gap-2.5">
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white/12 text-[#B8DFE8]">
+                        <Lock className="h-4 w-4" />
+                      </span>
+                      <div>
+                        <h2 className="text-sm font-bold text-white">
+                          {p.review.accountCardTitle}
+                        </h2>
+                        <p className="mt-0.5 text-xs leading-snug text-[#C4D7E5]">
+                          {p.review.accountCardBody}
+                        </p>
+                      </div>
+                    </div>
+
+                    {accountNoticeVisible ? (
+                      <div
+                        role="status"
+                        className="mt-2.5 rounded-xl border border-white/25 bg-white/10 px-3 py-2 text-xs leading-snug text-[#E6F2F6]"
+                      >
+                        {p.review.accountPendingNotice}
+                      </div>
+                    ) : null}
+                  </div>
                 </div>
 
-                <h1 className="mt-3 text-2xl font-bold tracking-tight text-white sm:text-3xl">
-                  {p.review.title}
-                </h1>
-                <p className="mt-1.5 text-sm leading-relaxed text-[#C4D7E5]">
-                  {p.review.subtitle}
-                </p>
+                {/* Pinned Bottom Summary Actions (always visible without scrolling) */}
+                <div className="mt-3 flex shrink-0 flex-wrap items-center justify-between gap-2.5 border-t border-white/14 pt-3">
+                  <button
+                    type="button"
+                    onClick={handleBack}
+                    className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-white/25 bg-white/10 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-white/18 sm:px-5 sm:py-2.5 sm:text-sm"
+                  >
+                    <ArrowLeft className="h-4 w-4" />
+                    <span>{p.editAgain}</span>
+                  </button>
 
-                <dl className="mt-6 grid gap-3 sm:grid-cols-2">
-                  <div className="rounded-2xl border border-white/14 bg-white/6 p-3.5">
-                    <dt className="text-[11px] font-semibold uppercase tracking-wider text-[#B8DFE8]">
-                      {p.review.destination}
-                    </dt>
-                    <dd className="mt-1 text-sm font-bold text-white">
-                      {p.step1.destinationName}
-                    </dd>
-                  </div>
-
-                  <div className="rounded-2xl border border-white/14 bg-white/6 p-3.5">
-                    <dt className="text-[11px] font-semibold uppercase tracking-wider text-[#B8DFE8]">
-                      {p.review.dates}
-                    </dt>
-                    <dd className="mt-1 text-sm font-bold text-white">
-                      {formatTripDate(formData.departureDate, locale)} →{" "}
-                      {formatTripDate(formData.returnDate, locale)}
-                      {durationDays !== null ? (
-                        <span className="ml-1.5 text-xs font-medium text-[#C4D7E5]">
-                          ({toLocaleDigits(durationDays, locale)}{" "}
-                          {locale === "bn" ? "দিন" : "d"})
-                        </span>
-                      ) : null}
-                    </dd>
-                  </div>
-
-                  <div className="rounded-2xl border border-white/14 bg-white/6 p-3.5">
-                    <dt className="text-[11px] font-semibold uppercase tracking-wider text-[#B8DFE8]">
-                      {p.review.travelers}
-                    </dt>
-                    <dd className="mt-1 text-sm font-bold text-white">
-                      {toLocaleDigits(formData.travelersCount, locale)}{" "}
-                      {p.step2.travelersUnit} •{" "}
-                      {formData.travelType
-                        ? p.step2.travelTypes[formData.travelType].title
-                        : "—"}
-                    </dd>
-                  </div>
-
-                  <div className="rounded-2xl border border-white/14 bg-white/6 p-3.5">
-                    <dt className="text-[11px] font-semibold uppercase tracking-wider text-[#B8DFE8]">
-                      {p.review.transport} &amp; {p.review.hotel}
-                    </dt>
-                    <dd className="mt-1 text-sm font-bold text-white">
-                      {formData.transport
-                        ? p.step3.transports[formData.transport].title
-                        : "—"}{" "}
-                      •{" "}
-                      {formData.hotelPreference
-                        ? p.step3.hotels[formData.hotelPreference].title
-                        : "—"}
-                    </dd>
-                  </div>
-
-                  <div className="rounded-2xl border border-white/14 bg-white/6 p-3.5 sm:col-span-2">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div>
-                        <dt className="text-[11px] font-semibold uppercase tracking-wider text-[#B8DFE8]">
-                          {p.review.budget}
-                        </dt>
-                        <dd className="font-mono-tabular mt-1 text-lg font-bold text-white">
-                          {validBudget !== null
-                            ? formatBdt(validBudget, locale)
-                            : "—"}
-                        </dd>
-                      </div>
-                      {perPersonEstimate !== null ? (
-                        <div className="text-right">
-                          <span className="block text-[11px] font-semibold uppercase tracking-wider text-[#C4D7E5]">
-                            {p.review.perPerson}
-                          </span>
-                          <span className="font-mono-tabular text-sm font-bold text-[#B8DFE8]">
-                            {formatBdt(perPersonEstimate, locale)}
-                          </span>
-                        </div>
-                      ) : null}
-                    </div>
-                  </div>
-
-                  <div className="rounded-2xl border border-white/14 bg-white/6 p-3.5 sm:col-span-2">
-                    <dt className="text-[11px] font-semibold uppercase tracking-wider text-[#B8DFE8]">
-                      {p.review.notes}
-                    </dt>
-                    <dd className="mt-1 text-sm text-[#E2EEF7]">
-                      {formData.additionalNotes.trim() || p.review.noNotes}
-                    </dd>
-                  </div>
-                </dl>
-
-                {/* Continue-to-Account Placeholder Gate */}
-                <div className="mt-6 rounded-2xl border border-white/18 bg-[#041524]/48 p-4 sm:p-5">
-                  <div className="flex items-start gap-3">
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/12 text-[#B8DFE8]">
-                      <Lock className="h-5 w-5" />
-                    </span>
-                    <div>
-                      <h2 className="text-base font-bold text-white">
-                        {p.review.accountCardTitle}
-                      </h2>
-                      <p className="mt-1 text-xs leading-relaxed text-[#C4D7E5] sm:text-sm">
-                        {p.review.accountCardBody}
-                      </p>
-                    </div>
-                  </div>
-
-                  {accountNoticeVisible ? (
-                    <div
-                      role="status"
-                      className="mt-4 rounded-xl border border-white/25 bg-white/10 px-4 py-3 text-xs leading-relaxed text-[#E6F2F6]"
-                    >
-                      {p.review.accountPendingNotice}
-                    </div>
-                  ) : null}
-
-                  <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
-                    <button
-                      type="button"
-                      onClick={handleBack}
-                      className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-white/25 bg-white/10 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-white/18"
-                    >
-                      <ArrowLeft className="h-4 w-4" />
-                      <span>{p.editAgain}</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setAccountNoticeVisible(true)}
-                      className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-[#E06D3B] px-6 py-3 text-sm font-bold text-white shadow-lg transition-all hover:bg-[#cc5d2d]"
-                    >
-                      <span>{p.review.continueToAccount}</span>
-                      <ArrowRight className="h-4 w-4" />
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setAccountNoticeVisible(true)}
+                    className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-[#E06D3B] px-5 py-2 text-xs font-bold text-white shadow-lg transition-all hover:bg-[#cc5d2d] sm:px-6 sm:py-2.5 sm:text-sm"
+                  >
+                    <span>{p.review.continueToAccount}</span>
+                    <ArrowRight className="h-4 w-4" />
+                  </button>
                 </div>
               </motion.div>
             )}
