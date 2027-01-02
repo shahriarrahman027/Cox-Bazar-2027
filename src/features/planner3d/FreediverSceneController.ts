@@ -958,7 +958,7 @@ export class FreediverSceneController {
       this.oceanEnv?.update(0, this.camera, envDepth, true);
       this.diveBuoyRig?.update(0, this.camera.position.x, this.camera.position.z, true);
       this.particlesSystem?.update(0, this.camera, this.currentStepIndex, this.activeClipName, true);
-      this.marineLife?.update(0, true);
+      this.marineLife?.update(0, true, this.camera.position.y);
     }
     this.renderOnce();
   }
@@ -1036,7 +1036,7 @@ export class FreediverSceneController {
           this.activeClipName,
           this.reducedMotion
         );
-        this.marineLife?.update(dt, this.reducedMotion);
+        this.marineLife?.update(dt, this.reducedMotion, this.camera.position.y);
       }
       this.renderOnce();
     };
