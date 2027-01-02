@@ -378,12 +378,12 @@ export class MarineLifeSystem {
       const ang = t * 0.14;
       const x = -3.85 + Math.cos(ang) * 0.95;
       const z = 0.45 + Math.sin(ang) * 1.95;
-      const y = -5.45 + Math.sin(ang * 2.0 + 0.5) * 0.32;
+      const y = -5.05 + Math.sin(ang * 2.0 + 0.5) * 0.30;
 
       const angNext = ang + 0.04;
       const nx = -3.85 + Math.cos(angNext) * 0.95;
       const nz = 0.45 + Math.sin(angNext) * 1.95;
-      const ny = -5.45 + Math.sin(angNext * 2.0 + 0.5) * 0.32;
+      const ny = -5.05 + Math.sin(angNext * 2.0 + 0.5) * 0.30;
 
       this.turtleMesh.position.set(x, y, z);
       this.dummyLook.set(nx, ny, nz);
@@ -395,14 +395,14 @@ export class MarineLifeSystem {
     // 2. Update Distant Manta Ray (deep background glide, clear at 10-15m ocean steps)
     if (this.mantaMesh) {
       const ang = t * 0.095 + 0.9;
-      const x = -9.6 + Math.cos(ang) * 1.8;
-      const z = 0.6 + Math.sin(ang) * 3.8;
-      const y = -12.6 + Math.sin(ang * 2.0) * 0.55;
+      const x = -9.0 + Math.cos(ang) * 1.45;
+      const z = 0.6 + Math.sin(ang) * 3.6;
+      const y = -12.0 + Math.sin(ang * 2.0) * 0.50;
 
       const angNext = ang + 0.03;
-      const nx = -9.6 + Math.cos(angNext) * 1.8;
-      const nz = 0.6 + Math.sin(angNext) * 3.8;
-      const ny = -12.6 + Math.sin(angNext * 2.0) * 0.55;
+      const nx = -9.0 + Math.cos(angNext) * 1.45;
+      const nz = 0.6 + Math.sin(angNext) * 3.6;
+      const ny = -12.0 + Math.sin(angNext * 2.0) * 0.50;
 
       this.mantaMesh.position.set(x, y, z);
       this.dummyLook.set(nx, ny, nz);

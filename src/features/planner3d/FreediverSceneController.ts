@@ -3,6 +3,8 @@ import { DRACOLoader } from "three/examples/jsm/loaders/DRACOLoader.js";
 import { GLTFLoader, type GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { OceanEnvironment, STEP_TARGET_DEPTHS } from "./OceanEnvironment";
 import { DiveBuoyRig } from "./DiveBuoyRig";
+import { OceanParticlesSystem } from "./OceanParticlesSystem";
+import { MarineLifeSystem } from "./MarineLifeSystem";
 
 export type DiverClipName =
   | "SurfaceFloat"
@@ -125,6 +127,8 @@ export class FreediverSceneController {
   private envTexture: THREE.Texture | null = null;
   private oceanEnv: OceanEnvironment | null = null;
   private diveBuoyRig: DiveBuoyRig | null = null;
+  private particlesSystem: OceanParticlesSystem | null = null;
+  private marineLife: MarineLifeSystem | null = null;
   private modelRoot: THREE.Group | null = null;
   private trackedBone: THREE.Object3D | null = null;
   private mixer: THREE.AnimationMixer | null = null;
@@ -282,6 +286,10 @@ export class FreediverSceneController {
     this.diveBuoyRig = new DiveBuoyRig(scene, this.oceanEnv);
     this.diveBuoyRig.update(0, camera.position.x, camera.position.z, this.reducedMotion);
 
+    const effectiveDpr = Math.min(window.devicePixelRatio || 1, maxDpr);
+    this.particlesSystem = new OceanParticlesSystem(scene, this.oceanEnv, effectiveDpr);
+    this.marineLife = new MarineLifeSystem(scene, this.oceanEnv);
+
     // Resize & visibility listeners
     this.resizeObserver = new ResizeObserver((entries) => {
       const entry = entries[0];
@@ -289,7 +297,9 @@ export class FreediverSceneController {
       const w = Math.max(1, entry.contentRect.width);
       const h = Math.max(1, entry.contentRect.height);
       const nextMaxDpr = w < 768 ? 1.5 : 2;
-      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, nextMaxDpr));
+      const nextDpr = Math.min(window.devicePixelRatio || 1, nextMaxDpr);
+      this.renderer.setPixelRatio(nextDpr);
+      this.particlesSystem?.setPixelRatio(nextDpr);
       this.renderer.setSize(w, h, false);
       this.camera.aspect = w / h;
       this.camera.updateProjectionMatrix();
@@ -372,6 +382,13 @@ export class FreediverSceneController {
       root.getObjectByName("spine_02") ??
       root.getObjectByName("pelvis") ??
       root;
+
+    this.particlesSystem?.setDiverBones(
+      root.getObjectByName("fin_blade_03_l") ?? root.getObjectByName("foot_l") ?? null,
+      root.getObjectByName("fin_blade_03_r") ?? root.getObjectByName("foot_r") ?? null,
+      root.getObjectByName("spine_03") ?? this.trackedBone,
+      root.getObjectByName("head") ?? null
+    );
 
     const mixer = new THREE.AnimationMixer(root);
     mixer.addEventListener("finished", this.handleMixerFinished);
@@ -491,6 +508,8 @@ export class FreediverSceneController {
       if (this.camera) {
         this.oceanEnv?.update(0, this.camera, this.currentDepth, true);
         this.diveBuoyRig?.update(0, this.camera.position.x, this.camera.position.z, true);
+        this.particlesSystem?.update(0, this.camera, this.currentStepIndex, this.activeClipName, true);
+        this.marineLife?.update(0, true);
       }
       this.renderOnce();
       return;
@@ -672,6 +691,14 @@ export class FreediverSceneController {
       if (this.camera) {
         this.oceanEnv?.update(dt, this.camera, this.currentDepth, this.reducedMotion);
         this.diveBuoyRig?.update(dt, this.camera.position.x, this.camera.position.z, this.reducedMotion);
+        this.particlesSystem?.update(
+          dt,
+          this.camera,
+          this.currentStepIndex,
+          this.activeClipName,
+          this.reducedMotion
+        );
+        this.marineLife?.update(dt, this.reducedMotion);
       }
       this.renderOnce();
     };
@@ -727,6 +754,16 @@ export class FreediverSceneController {
     if (this.envTexture) {
       this.envTexture.dispose();
       this.envTexture = null;
+    }
+
+    if (this.marineLife) {
+      this.marineLife.dispose();
+      this.marineLife = null;
+    }
+
+    if (this.particlesSystem) {
+      this.particlesSystem.dispose();
+      this.particlesSystem = null;
     }
 
     if (this.diveBuoyRig) {
