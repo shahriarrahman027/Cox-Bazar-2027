@@ -143,24 +143,24 @@ function getPeriodTone(period: TimePeriodKey): {
   switch (period) {
     case "morning":
       return {
-        iconClass: "text-[#FDE68A]",
-        dotClass: "bg-[#FBBF24]",
+        iconClass: "text-[#D97706] dark:text-[#FDE68A]",
+        dotClass: "bg-[#F59E0B] dark:bg-[#FBBF24]",
       };
     case "noon":
     case "afternoon":
       return {
-        iconClass: "text-[#FCD34D]",
-        dotClass: "bg-[#F59E0B]",
+        iconClass: "text-[#D97706] dark:text-[#FCD34D]",
+        dotClass: "bg-[#F59E0B] dark:bg-[#F59E0B]",
       };
     case "evening":
       return {
-        iconClass: "text-[#FDBA74]",
-        dotClass: "bg-[#FB923C]",
+        iconClass: "text-[#EA580C] dark:text-[#FDBA74]",
+        dotClass: "bg-[#F97316] dark:bg-[#FB923C]",
       };
     case "night":
       return {
-        iconClass: "text-[#BAE6FD]",
-        dotClass: "bg-[#7DD3FC]",
+        iconClass: "text-[#0369A1] dark:text-[#BAE6FD]",
+        dotClass: "bg-[#0284C7] dark:bg-[#7DD3FC]",
       };
   }
 }
@@ -180,18 +180,22 @@ function resolveWeatherConditionKey(code: number | null): WeatherConditionKey {
 function getWeatherAccentClass(condition: WeatherConditionKey, isDay: boolean): string {
   switch (condition) {
     case "clear":
-      return isDay ? "text-[#FDE047]" : "text-[#BAE6FD]";
+      return isDay
+        ? "text-[#D97706] dark:text-[#FDE047]"
+        : "text-[#0369A1] dark:text-[#BAE6FD]";
     case "partlyCloudy":
-      return isDay ? "text-[#FDE68A]" : "text-[#CBD5E1]";
+      return isDay
+        ? "text-[#D97706] dark:text-[#FDE68A]"
+        : "text-[#475569] dark:text-[#CBD5E1]";
     case "cloudy":
     case "fog":
-      return "text-[#CBD5E1]";
+      return "text-[#475569] dark:text-[#CBD5E1]";
     case "drizzle":
     case "rain":
     case "showers":
-      return "text-[#7DD3FC]";
+      return "text-[#0284C7] dark:text-[#7DD3FC]";
     case "storm":
-      return "text-[#93C5FD]";
+      return "text-[#1D4ED8] dark:text-[#93C5FD]";
   }
 }
 
@@ -393,14 +397,16 @@ export function CoastalStatusBar({
       aria-label={`${dhaka.dayDate} · ${copy.destinationName} · ${copy.todayWeather}`}
       className={cn(
         "pointer-events-none fixed inset-x-3 bottom-2 z-20 select-none md:inset-x-auto md:top-13 md:right-5 md:bottom-auto lg:right-7 xl:right-8",
-        "flex items-center justify-between gap-3 rounded-2xl border border-white/14 bg-[#041826]/36 px-3 py-2 text-white shadow-[0_8px_24px_rgba(2,10,20,0.24)] backdrop-blur-md",
-        "md:min-w-[218px] md:flex-col md:items-end md:gap-2 md:px-3.5 md:py-2.5",
+        "flex items-center justify-between gap-3 rounded-2xl border backdrop-blur-md transition-colors duration-300",
+        "border-[#0B4F6C]/15 bg-white/74 px-3 py-2 text-[#082438] shadow-[0_8px_22px_rgba(8,36,56,0.12)]",
+        "dark:border-[#7DD3FC]/16 dark:bg-[#041826]/54 dark:text-[#F1F8FC] dark:shadow-[0_10px_28px_rgba(1,8,16,0.36)]",
+        "md:min-w-[216px] md:flex-col md:items-end md:gap-2 md:px-3.5 md:py-2.5",
         className
       )}
     >
-      {/* Bangladesh Local Date, Time & Time-of-Day Context */}
+      {/* Bangladesh Local Date, Time & Contextual Period */}
       <div className="flex flex-col items-start md:w-full md:items-end">
-        <div className="flex items-center gap-1.5 text-[11px] font-medium tracking-wide text-white/90">
+        <div className="flex items-center gap-1.5 text-[11px] font-medium tracking-wide text-[#164E63]/90 dark:text-white/88">
           <span
             aria-hidden="true"
             className={cn("h-1.5 w-1.5 rounded-full", periodTone.dotClass)}
@@ -410,17 +416,17 @@ export function CoastalStatusBar({
             className={cn("h-3.5 w-3.5 shrink-0", periodTone.iconClass)}
           />
           <span>{periodLabel}</span>
-          <span aria-hidden="true" className="text-white/35">
+          <span aria-hidden="true" className="text-[#082438]/30 dark:text-white/35">
             ·
           </span>
-          <span className="text-white/80">{dhaka.dayDate}</span>
+          <span className="text-[#0B3C5D]/85 dark:text-white/80">{dhaka.dayDate}</span>
         </div>
 
         <div className="mt-0.5 flex items-baseline gap-1.5 md:justify-end">
-          <time className="text-[15px] leading-tight font-semibold tabular-nums tracking-tight text-white sm:text-[17px]">
+          <time className="text-[15px] leading-tight font-semibold tabular-nums tracking-tight text-[#062033] dark:text-white sm:text-[17px]">
             {dhaka.time}
           </time>
-          <span className="text-[9.5px] font-semibold tracking-[0.12em] text-[#BAE6FD]/85 uppercase">
+          <span className="text-[9.5px] font-semibold tracking-[0.12em] text-[#0284C7] uppercase dark:text-[#7DD3FC]/90">
             {copy.timezoneNote}
           </span>
         </div>
@@ -429,26 +435,32 @@ export function CoastalStatusBar({
       {/* Hairline Separator */}
       <div
         aria-hidden="true"
-        className="h-7 w-px shrink-0 bg-white/14 md:h-px md:w-full"
+        className="h-7 w-px shrink-0 bg-[#082438]/12 dark:bg-white/14 md:h-px md:w-full"
       />
 
       {/* Integrated Live Weather for Selected Destination */}
       <div className="flex flex-col items-end text-right md:w-full">
         <div className="flex items-center justify-end gap-1.5 text-[10px] tracking-wide">
-          <span className="inline-flex items-center gap-1 font-semibold text-white/90">
-            <MapPin className="h-2.5 w-2.5 text-[#7DD3FC]" />
+          <span className="inline-flex items-center gap-1 font-semibold text-[#082438] dark:text-white/92">
+            <MapPin className="h-2.5 w-2.5 text-[#0284C7] dark:text-[#7DD3FC]" />
             {copy.destinationName}
           </span>
-          <span aria-hidden="true" className="text-white/30">
+          <span aria-hidden="true" className="text-[#082438]/25 dark:text-white/30">
             ·
           </span>
-          <span className="text-[#BAE6FD]/85">{copy.todayWeather}</span>
+          <span className="font-medium text-[#0369A1] dark:text-[#BAE6FD]/85">
+            {copy.todayWeather}
+          </span>
         </div>
 
         {isLoading ? (
-          <span className="mt-1 text-[11px] text-white/70">{copy.loadingWeather}</span>
+          <span className="mt-1 text-[11px] text-[#0B3C5D]/65 dark:text-white/70">
+            {copy.loadingWeather}
+          </span>
         ) : isError || weatherState.temperatureC === null ? (
-          <span className="mt-1 text-[11px] text-white/70">{copy.weatherUnavailable}</span>
+          <span className="mt-1 text-[11px] text-[#0B3C5D]/65 dark:text-white/70">
+            {copy.weatherUnavailable}
+          </span>
         ) : (
           <div className="mt-1 flex flex-wrap items-center justify-end gap-x-2 gap-y-0.5">
             <div className="flex items-center gap-1.5">
@@ -457,17 +469,17 @@ export function CoastalStatusBar({
                 isDay={weatherIsDay}
                 className={cn("h-4 w-4 shrink-0", weatherAccentClass)}
               />
-              <span className="text-sm leading-none font-semibold tabular-nums text-white sm:text-[15px]">
+              <span className="text-sm leading-none font-semibold tabular-nums text-[#062033] dark:text-white sm:text-[15px]">
                 {toLocaleDigits(String(weatherState.temperatureC), locale)}°C
               </span>
-              <span className="text-[11.5px] font-medium text-white/88">
+              <span className="text-[11.5px] font-medium text-[#0E3A54] dark:text-white/88">
                 {copy.weatherConditions[weatherConditionKey]}
               </span>
             </div>
 
             {weatherState.feelsLikeC !== null && (
-              <span className="hidden items-center gap-0.5 text-[10.5px] text-white/68 sm:inline-flex">
-                <Thermometer className="h-2.5 w-2.5 text-[#BAE6FD]/75" />
+              <span className="hidden items-center gap-0.5 text-[10.5px] text-[#164E63]/75 dark:text-white/70 sm:inline-flex">
+                <Thermometer className="h-2.5 w-2.5 text-[#0284C7]/80 dark:text-[#BAE6FD]/75" />
                 {copy.feelsLike.replace(
                   "{temp}",
                   toLocaleDigits(String(weatherState.feelsLikeC), locale)

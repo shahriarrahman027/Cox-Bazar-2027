@@ -274,79 +274,77 @@
     "hud": {
       "depthLabel": "Depth",
       "depthUnit": "m",
-      "categories": {
-        "oceanPhysics": "Light & Ocean Physics",
-        "marineLife": "Nearby Marine Life",
-        "depthEcology": "Bay of Bengal Depths",
-        "freedivingScience": "Freediving Science"
-      },
-      "speciesFacts": {
-        "sardines": [
-          "Sardine schools turn in milliseconds by sensing water pressure ripples along each neighbour's flank.",
-          "Reflective sardine scales scatter overhead sunlight, confusing larger predators hunting from below."
-        ],
-        "seaTurtle": [
-          "Sea turtles navigate vast ocean migrations by sensing subtle shifts in Earth's magnetic field.",
-          "Underwater, a sea turtle's heart can slow to one beat every few minutes to stretch its breath."
-        ],
-        "coastalFish": [
-          "Many coastal fish shoals coordinate sharp turns simultaneously without following any single leader.",
-          "Even in bright shallow bays, plankton grains drift continuously in sunlit currents."
-        ],
-        "mackerel": [
-          "Indian mackerel swim nonstop to ram oxygen-rich seawater continuously across their gills.",
-          "Counter-shaded backs blend mackerel with dark deeper water when viewed from above."
-        ],
-        "jellyfish": [
-          "Moon jellyfish pulse a vortex ring behind their bell, making them nature's most energy-efficient swimmers.",
-          "Drifting jellyfish are over ninety-five percent seawater, allowing near-weightless suspension."
-        ],
-        "dolphins": [
-          "Coastal dolphins map murky tropical water with rapid sonar clicks bouncing off sandbars and shoals.",
-          "Dolphins rest one brain hemisphere at a time so they can keep surfacing to breathe."
-        ],
-        "mantaRay": [
-          "Manta rays maintain gentle forward glide because steady flow keeps oxygenated water moving over their gills.",
-          "A manta ray's upturned cephalic fins channel drifting plankton smoothly into its mouth."
-        ],
-        "barracuda": [
-          "Head-on in open blue water, a barracuda's slender silver profile nearly vanishes against the ambient glare.",
-          "Barracudas hover almost motionless between short bursts to avoid silhouetting against brighter water."
-        ],
-        "stingray": [
-          "Stingrays detect prey buried under sand by sensing weak bioelectric fields around hidden crabs and shrimp.",
-          "Eyes perched atop a ray's flattened body scan the water column while its spiracles draw clean water."
-        ],
-        "seabedLife": [
-          "Sandy ripple crests across this seabed record the daily sweep of Bay of Bengal coastal currents.",
-          "Small sand crabs and snapping shrimp aerate coastal sediments just like earthworms on land."
-        ]
+      "marineLifeBadge": "Marine Life",
+      "discoveryLabel": "Discovery",
+      "discoveredLabel": "Discovered",
+      "speciesTotal": "10",
+      "species": {
+        "sardines": {
+          "name": "Sardine School",
+          "fact": "Moves in unison by sensing water ripples along each neighbour."
+        },
+        "seaTurtle": {
+          "name": "Green Sea Turtle",
+          "fact": "Navigates vast oceans using Earth's subtle magnetic field."
+        },
+        "coastalFish": {
+          "name": "Schooling Fish",
+          "fact": "Moves together in tight turns without any single leader."
+        },
+        "mackerel": {
+          "name": "Indian Mackerel",
+          "fact": "Swims nonstop so oxygen-rich water flows across its gills."
+        },
+        "jellyfish": {
+          "name": "Moon Jellyfish",
+          "fact": "Pulses rings of water to drift with minimal energy."
+        },
+        "dolphins": {
+          "name": "Coastal Dolphins",
+          "fact": "Maps murky coastal waters using rapid underwater sound echoes."
+        },
+        "mantaRay": {
+          "name": "Oceanic Manta Ray",
+          "fact": "Glides forward continuously to channel plankton into its mouth."
+        },
+        "barracuda": {
+          "name": "Great Barracuda",
+          "fact": "Hovers silently head-on to blend into open blue water."
+        },
+        "stingray": {
+          "name": "Sand Stingray",
+          "fact": "Detects prey hidden beneath the sand using weak electric fields."
+        },
+        "seabedLife": {
+          "name": "Seabed Crabs & Shrimp",
+          "fact": "Aerates sandy coastal ripples while foraging along the seabed."
+        }
       },
       "depthFacts": {
         "surface": [
-          "Sunlight bends sharply at the surface ripple layer, compressing the underwater sky into a bright overhead window.",
-          "Surface waves carry energy toward Cox's Bazar while water parcels beneath mostly trace slow loops in place.",
-          "Just beneath the air-water boundary, buoyancy balances lungs filled with air—making relaxed stillness effortless."
+          "Surface waves carry energy while water mostly circles in place.",
+          "Sunlight bends inward through ripples above the sea surface.",
+          "Buoyancy gently balances air-filled lungs right at the waterline."
         ],
         "shallow": [
-          "Red wavelengths from sunlight vanish within the first few metres, leaving greens and blues to carry farther down.",
-          "Passing surface swells act like liquid lenses, casting dancing caustic webs across shallow water.",
-          "Sound travels over four times faster in seawater than air, making underwater direction harder to pinpoint."
+          "Red light disappears first beneath the sunlit sea surface.",
+          "Passing ocean waves focus sunlight into dancing rays below.",
+          "Sound travels over four times faster in seawater than air."
         ],
         "open": [
-          "At 10 metres down, ambient seawater pressure reaches twice atmospheric pressure at the surface.",
-          "Tropical water clarity shifts naturally with suspended coastal plankton and fine sediment from rivers.",
-          "By mid-water depth, oranges and yellows fade steadily while blue wavelengths remain vibrant longest."
+          "Water absorbs warm colours faster than crisp deep blues.",
+          "Pressure reaches twice sea level ten metres beneath the waves.",
+          "Floating coastal plankton quietly shifts underwater visibility."
         ],
         "deep": [
-          "Blue light penetrates deepest because water molecules absorb longer warm wavelengths more strongly.",
-          "Even on a clear afternoon, light attenuates smoothly with depth rather than ending at a sudden line.",
-          "During a relaxed descent, heart rate slows naturally—part of the mammalian dive response conserving oxygen."
+          "Sunlight fades gradually with depth as blue wavelengths dominate.",
+          "Heart rate slows naturally underwater to conserve precious oxygen.",
+          "Water cools and calms progressively beneath passing surface swells."
         ],
         "ropeHold": [
-          "Holding steady on a vertical dive line conserves far more oxygen than treading water with fin kicks.",
-          "Subtle upward buoyancy decreases with depth as air spaces compress, easing slow pauses along the line.",
-          "At this depth, calm stillness lets sand rays and small benthic life continue feeding uninterrupted below."
+          "Steady resting along a dive line conserves oxygen smoothly.",
+          "Deep ocean currents carve slow ripples across the sandy seabed.",
+          "Calm stillness lets stingrays glide undisturbed over seabed sand."
         ]
       }
     },
@@ -360,9 +358,9 @@
         "evening": "Evening",
         "night": "Night"
       },
-      "todayWeather": "Live now · Today",
+      "todayWeather": "Today · Live",
       "feelsLike": "Feels {temp}°C",
-      "loadingWeather": "Checking live weather...",
+      "loadingWeather": "Checking weather...",
       "weatherUnavailable": "Weather unavailable",
       "weatherConditions": {
         "clear": "Clear sky",

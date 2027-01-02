@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import React, { useEffect, useRef, useSyncExternalStore } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Compass, Droplets, Fish, Sun, Waves } from "lucide-react";
+import { ArrowDown, Compass, Sparkles, Waves } from "lucide-react";
 import type { Locale } from "@/types/trip";
 import type {
   DiverScreenAnchor,
@@ -12,34 +12,56 @@ import type { NearbySpeciesKey } from "@/features/planner3d/MarineLifeSystem";
 import { STEP_TARGET_DEPTHS } from "@/features/planner3d/OceanEnvironment";
 import { cn, toLocaleDigits } from "@/lib/utils";
 
-type HudCategoryKey =
-  | "oceanPhysics"
-  | "marineLife"
-  | "depthEcology"
-  | "freedivingScience";
-
 type DepthZoneKey = "surface" | "shallow" | "open" | "deep" | "ropeHold";
 type HudSide = "right" | "left";
+
+interface SpeciesCopy {
+  name: string;
+  fact: string;
+}
 
 export interface UnderwaterHudCopy {
   depthLabel: string;
   depthUnit: string;
-  categories: Record<HudCategoryKey, string>;
-  speciesFacts: Record<NearbySpeciesKey, string[]>;
+  marineLifeBadge: string;
+  discoveryLabel: string;
+  discoveredLabel: string;
+  speciesTotal: string;
+  species: Record<NearbySpeciesKey, SpeciesCopy>;
   depthFacts: Record<DepthZoneKey, string[]>;
+}
+
+const SPECIES_THUMBNAILS: Record<NearbySpeciesKey, string> = {
+  seaTurtle: "/images/species/seaTurtle.jpg",
+  sardines: "/images/species/sardines.jpg",
+  coastalFish: "/images/species/coastalFish.jpg",
+  mackerel: "/images/species/mackerel.jpg",
+  jellyfish: "/images/species/jellyfish.jpg",
+  dolphins: "/images/species/dolphins.jpg",
+  mantaRay: "/images/species/mantaRay.jpg",
+  barracuda: "/images/species/barracuda.jpg",
+  stingray: "/images/species/stingray.jpg",
+  seabedLife: "/images/species/seabedLife.jpg",
+};
+
+export interface FreediverHudSnapshot extends FreediverTelemetry {
+  discoveredSpecies: readonly NearbySpeciesKey[];
+  depthFactZone: DepthZoneKey;
+  depthFactIdx: number;
 }
 
 export interface TelemetryStore {
   subscribe: (listener: () => void) => () => void;
-  getSnapshot: () => FreediverTelemetry;
-  getServerSnapshot: () => FreediverTelemetry;
+  getSnapshot: () => FreediverHudSnapshot;
+  getServerSnapshot: () => FreediverHudSnapshot;
   update: (next: FreediverTelemetry) => void;
+  resetDiscoveries: () => void;
   subscribeAnchor: (listener: (anchor: DiverScreenAnchor) => void) => () => void;
   getAnchorSnapshot: () => DiverScreenAnchor;
   updateAnchor: (anchor: DiverScreenAnchor) => void;
 }
 
-export const INITIAL_HUD_TELEMETRY: FreediverTelemetry = {
+export const INITIAL_HUD_TELEMETRY: FreediverHudSnapshot = {
   depthMeters: 0,
   targetDepthMeters: 0,
   visibilityMeters: null,
@@ -48,6 +70,9 @@ export const INITIAL_HUD_TELEMETRY: FreediverTelemetry = {
   stepIndex: 0,
   direction: 1,
   isFinalHold: false,
+  discoveredSpecies: [],
+  depthFactZone: "surface",
+  depthFactIdx: 0,
 };
 
 const INITIAL_ANCHOR_POINT: DiverScreenAnchor = {
@@ -60,9 +85,19 @@ const INITIAL_ANCHOR_POINT: DiverScreenAnchor = {
   visible: false,
 };
 
+const ZONE_FACT_COUNT = 3;
+
 export function createTelemetryStore(): TelemetryStore {
-  let snapshot: FreediverTelemetry = INITIAL_HUD_TELEMETRY;
+  let snapshot: FreediverHudSnapshot = INITIAL_HUD_TELEMETRY;
   let anchorSnapshot: DiverScreenAnchor = INITIAL_ANCHOR_POINT;
+  const discovered: NearbySpeciesKey[] = [];
+  const recentZoneIdx: Record<DepthZoneKey, number> = {
+    surface: 0,
+    shallow: -1,
+    open: -1,
+    deep: -1,
+    ropeHold: -1,
+  };
   const listeners = new Set<() => void>();
   const anchorListeners = new Set<(anchor: DiverScreenAnchor) => void>();
 
@@ -76,7 +111,31 @@ export function createTelemetryStore(): TelemetryStore {
     getSnapshot: () => snapshot,
     getServerSnapshot: () => INITIAL_HUD_TELEMETRY,
     update: (next) => {
-      snapshot = next;
+      if (next.nearbySpecies && !discovered.includes(next.nearbySpecies)) {
+        discovered.push(next.nearbySpecies);
+      }
+
+      const nextZone = resolveDepthZone(next.depthMeters, next.isFinalHold);
+      let nextIdx = snapshot.depthFactIdx;
+      if (nextZone !== snapshot.depthFactZone) {
+        nextIdx = (recentZoneIdx[nextZone] + 1) % ZONE_FACT_COUNT;
+        recentZoneIdx[nextZone] = nextIdx;
+      }
+
+      snapshot = {
+        ...next,
+        discoveredSpecies: discovered.slice(),
+        depthFactZone: nextZone,
+        depthFactIdx: nextIdx,
+      };
+      listeners.forEach((listener) => listener());
+    },
+    resetDiscoveries: () => {
+      discovered.length = 0;
+      snapshot = {
+        ...snapshot,
+        discoveredSpecies: [],
+      };
       listeners.forEach((listener) => listener());
     },
     subscribeAnchor: (listener) => {
@@ -95,10 +154,10 @@ export function createTelemetryStore(): TelemetryStore {
 
 const MAX_DIVE_DEPTH = STEP_TARGET_DEPTHS[3]; // 15.5m
 const SWIM_DURATION_MS = 1050;
-const FACT_MIN_DWELL_MS = 7200;
+const DEPTH_SCALE_TICKS = [0, 0.25, 0.5, 0.75, 1] as const;
 
 function resolveHudSide(stepIndex: number, isFinalHold: boolean): HudSide {
-  // Meaningful journey alternation:
+  // Meaningful alternation:
   // Step 1 Surface -> RIGHT | Step 2 Shallow -> LEFT | Step 3 Open -> RIGHT | Step 4 Deep -> LEFT | Rope Hold -> RIGHT
   if (isFinalHold) return "right";
   return stepIndex % 2 === 0 ? "right" : "left";
@@ -110,96 +169,6 @@ function resolveDepthZone(depthMeters: number, isFinalHold: boolean): DepthZoneK
   if (depthMeters < 6.4) return "shallow";
   if (depthMeters < 11.4) return "open";
   return "deep";
-}
-
-function getZoneCategory(zone: DepthZoneKey): HudCategoryKey {
-  switch (zone) {
-    case "surface":
-    case "shallow":
-      return "oceanPhysics";
-    case "open":
-      return "depthEcology";
-    case "deep":
-    case "ropeHold":
-      return "freedivingScience";
-  }
-}
-
-interface SelectedFact {
-  id: string;
-  category: HudCategoryKey;
-  species: NearbySpeciesKey | null;
-  zone: DepthZoneKey;
-  index: number;
-}
-
-function pickNextFact(
-  zone: DepthZoneKey,
-  species: NearbySpeciesKey | null,
-  recentIds: string[],
-  copy: UnderwaterHudCopy
-): SelectedFact {
-  const candidates: SelectedFact[] = [];
-
-  if (species && copy.speciesFacts[species]?.length) {
-    copy.speciesFacts[species].forEach((_, idx) => {
-      candidates.push({
-        id: `species:${species}:${idx}`,
-        category: "marineLife",
-        species,
-        zone,
-        index: idx,
-      });
-    });
-  } else {
-    const category = getZoneCategory(zone);
-    const list = copy.depthFacts[zone] ?? [];
-    list.forEach((_, idx) => {
-      candidates.push({
-        id: `zone:${zone}:${idx}`,
-        category,
-        species: null,
-        zone,
-        index: idx,
-      });
-    });
-  }
-
-  const unseen = candidates.filter((item) => !recentIds.includes(item.id));
-  if (unseen.length > 0) return unseen[0];
-
-  const leastRecent = candidates.reduce((best, item) => {
-    const bestAge = recentIds.lastIndexOf(best.id);
-    const itemAge = recentIds.lastIndexOf(item.id);
-    return itemAge < bestAge ? item : best;
-  }, candidates[0]);
-
-  return leastRecent ?? {
-    id: `zone:${zone}:0`,
-    category: getZoneCategory(zone),
-    species: null,
-    zone,
-    index: 0,
-  };
-}
-
-function CategoryIcon({
-  category,
-  className,
-}: {
-  category: HudCategoryKey;
-  className?: string;
-}) {
-  switch (category) {
-    case "marineLife":
-      return <Fish className={className} />;
-    case "oceanPhysics":
-      return <Sun className={className} />;
-    case "depthEcology":
-      return <Compass className={className} />;
-    case "freedivingScience":
-      return <Droplets className={className} />;
-  }
 }
 
 function formatDepthDisplay(depthMeters: number, unit: string, locale: Locale): string {
@@ -225,11 +194,11 @@ function computeTargetPosition(
   const margin = vw >= 768 ? 22 : 12;
 
   if (vw >= 768) {
-    // Keep strictly clear of narrow left form card + right header/coastal bar
+    // Keep strictly clear of narrow left form card + top-right Date/Time/Weather
     const formClearRight = vw >= 1280 ? 444 : vw >= 1024 ? 424 : 394;
     const minLeft = Math.min(formClearRight, Math.max(margin, vw - hudW - margin));
     const maxLeft = Math.max(minLeft, vw - hudW - margin);
-    const minTop = 166; // clear of top-right Language/Theme + CoastalStatusBar
+    const minTop = 170;
     const maxTop = Math.max(minTop, vh - hudH - 26);
 
     if (side === "right") {
@@ -241,22 +210,21 @@ function computeTargetPosition(
         targetLeft = anchor.maxX + 18;
         targetTop = anchor.y - hudH * 0.56;
       } else if (depthMeters < 1.2) {
-        // Horizontal SurfaceFloat: nest cleanly above-right of diver torso, left of coastal card if needed
-        targetLeft = Math.max(anchor.x + 18, Math.min(anchor.x + 135, vw - 268 - hudW));
+        // Horizontal SurfaceFloat: above-right of torso/hips without blocking head or fins
+        targetLeft = Math.max(anchor.x + 16, Math.min(anchor.x + 128, vw - 270 - hudW));
         targetTop = Math.min(anchor.minY - hudH - 12, anchor.y - hudH - 96);
-        if (targetLeft + hudW > vw - 252) {
-          targetTop = Math.max(minTop, targetTop);
-        } else {
-          targetTop = Math.max(88, targetTop);
-        }
+        targetTop =
+          targetLeft + hudW > vw - 252
+            ? Math.max(minTop, targetTop)
+            : Math.max(88, targetTop);
       } else if (isFinalHold) {
-        // Vertical RopeHold: diver faces left toward the rope; open space is right of back/hips
+        // Upright RopeHold: open ocean right behind back/hips, clear of vertical rope on front
         targetLeft = Math.max(anchor.x + 36, maxLeft - 8);
-        targetTop = Math.max(minTop + 26, anchor.y - hudH * 0.25);
+        targetTop = Math.max(minTop + 22, anchor.y - hudH * 0.25);
       } else {
-        // Mid-water angled swim: pick clearest side-right beside chest/waist away from fins
-        targetLeft = Math.max(anchor.x + 34, maxLeft - 8);
-        targetTop = anchor.y - hudH * 0.12;
+        // Angled underwater swim: hug right edge beside torso cleanly away from fins
+        targetLeft = Math.max(anchor.x + 36, maxLeft - 8);
+        targetTop = anchor.y - hudH * 0.14;
       }
 
       return {
@@ -268,16 +236,16 @@ function computeTargetPosition(
       };
     }
 
-    // LEFT side: wide open ocean corridor between form panel right edge and diver silhouette left edge
-    const rawLeft = Math.min(anchor.minX - 20, anchor.x - 102) - hudW;
-    const rawTop = anchor.y - hudH * 0.58;
+    // LEFT side: wide open ocean corridor between left form card and diver body
+    const rawLeft = Math.min(anchor.minX - 20, anchor.x - 104) - hudW;
+    const rawTop = anchor.y - hudH * 0.56;
     return {
       x: Math.max(minLeft, Math.min(maxLeft, rawLeft)),
       y: Math.max(92, Math.min(maxTop, rawTop)),
     };
   }
 
-  // Mobile (< 768px): diver sits below stacked top form card, above bottom CoastalStatusBar
+  // Mobile (< 768px): diver sits in lower ocean window beneath compact stacked form
   const minLeft = margin;
   const maxLeft = Math.max(margin, vw - hudW - margin);
   const mobileFormClearTop = Math.round(vh * 0.49);
@@ -286,8 +254,8 @@ function computeTargetPosition(
 
   const rawLeft =
     side === "right"
-      ? Math.max(anchor.x + 14, anchor.maxX - hudW * 0.25)
-      : Math.min(anchor.minX - hudW + 6, anchor.x - hudW - 14);
+      ? Math.max(anchor.x + 12, anchor.maxX - hudW * 0.25)
+      : Math.min(anchor.minX - hudW + 6, anchor.x - hudW - 12);
   const rawTop = anchor.y - hudH - 18;
 
   return {
@@ -331,48 +299,15 @@ export function UnderwaterHud({
   const targetSide = resolveHudSide(activeStep, effectiveHold);
   const depthZone = resolveDepthZone(liveDepth, effectiveHold);
   const nearbySpecies = depthZone === "surface" ? null : telemetry.nearbySpecies;
+  const discoveredSpecies = telemetry.discoveredSpecies;
 
-  // Meaningful non-repetitive contextual fact selection
-  const [selectedFact, setSelectedFact] = useState<SelectedFact>(() =>
-    pickNextFact(depthZone, nearbySpecies, [], copy)
-  );
-  const factMetaRef = useRef({
-    zone: depthZone,
-    species: nearbySpecies,
-    lastSwitchedAt: 0,
-    recentIds: [selectedFact.id] as string[],
-  });
-
-  useEffect(() => {
-    const now = typeof performance !== "undefined" ? performance.now() : Date.now();
-    const meta = factMetaRef.current;
-    const zoneChanged = meta.zone !== depthZone;
-    const speciesChanged = meta.species !== nearbySpecies;
-    const elapsed = now - meta.lastSwitchedAt;
-
-    if (!zoneChanged && !(speciesChanged && nearbySpecies !== null && elapsed >= FACT_MIN_DWELL_MS)) {
-      return;
-    }
-
-    const next = pickNextFact(depthZone, nearbySpecies, meta.recentIds, copy);
-    meta.zone = depthZone;
-    meta.species = nearbySpecies;
-    meta.lastSwitchedAt = now;
-    meta.recentIds = [...meta.recentIds.slice(-7), next.id];
-    setSelectedFact(next);
-  }, [depthZone, nearbySpecies, copy]);
-
-  const factText = useMemo(() => {
-    if (selectedFact.species && copy.speciesFacts[selectedFact.species]?.length) {
-      const list = copy.speciesFacts[selectedFact.species];
-      return list[selectedFact.index % list.length];
-    }
-    const list = copy.depthFacts[selectedFact.zone] ?? [];
-    return list[selectedFact.index % Math.max(1, list.length)] ?? "";
-  }, [selectedFact, copy]);
+  const factZone = effectiveHold ? "ropeHold" : telemetry.depthFactZone;
+  const depthFactList = copy.depthFacts[factZone] ?? [];
+  const depthFactText =
+    depthFactList[telemetry.depthFactIdx % Math.max(1, depthFactList.length)] ?? "";
 
   const hudRef = useRef<HTMLDivElement | null>(null);
-  const sizeRef = useRef({ w: 236, h: 74 });
+  const sizeRef = useRef({ w: 248, h: 108 });
   const latestAnchorRef = useRef<DiverScreenAnchor>(INITIAL_ANCHOR_POINT);
   const latestSceneRef = useRef({
     side: targetSide,
@@ -392,7 +327,7 @@ export function UnderwaterHud({
     };
   }, [targetSide, liveDepth, effectiveHold, telemetry.direction, direction, reducedMotion]);
 
-  // Fish-like curved arc swim state (zero React rerenders per frame)
+  // Fish-like curved arc swim state (direct DOM transform, zero React rerenders per frame)
   const motionRef = useRef({
     initialized: false,
     side: targetSide as HudSide,
@@ -422,7 +357,6 @@ export function UnderwaterHud({
     m.fromY = m.currentY;
     m.swimStartMs = performance.now();
     m.swimActive = true;
-    // Curve upward/dorsally on descent or moving right->left around head, underbelly arc when going back left->right
     m.arcDir =
       prevSide === "right" && targetSide === "left"
         ? -1
@@ -442,7 +376,7 @@ export function UnderwaterHud({
       const anchor = latestAnchorRef.current;
       if (!anchor.visible) {
         el.style.opacity = "0";
-        motionRef.current.rafId = 0;
+        motionState.rafId = 0;
         return;
       }
 
@@ -462,34 +396,33 @@ export function UnderwaterHud({
         scene.isFinalHold
       );
 
-      const m = motionRef.current;
-      if (!m.initialized || scene.reducedMotion) {
-        m.initialized = true;
-        m.swimActive = false;
-        m.currentX = target.x;
-        m.currentY = target.y;
-        el.style.transform = `translate3d(${m.currentX.toFixed(1)}px, ${m.currentY.toFixed(1)}px, 0)`;
+      if (!motionState.initialized || scene.reducedMotion) {
+        motionState.initialized = true;
+        motionState.swimActive = false;
+        motionState.currentX = target.x;
+        motionState.currentY = target.y;
+        el.style.transform = `translate3d(${motionState.currentX.toFixed(1)}px, ${motionState.currentY.toFixed(1)}px, 0)`;
         el.style.opacity = "1";
-        m.rafId = 0;
+        motionState.rafId = 0;
         return;
       }
 
-      let nextX = m.currentX;
-      let nextY = m.currentY;
+      let nextX = motionState.currentX;
+      let nextY = motionState.currentY;
       let bankDeg = 0;
 
-      if (m.swimActive) {
-        const u = Math.max(0, Math.min(1, (nowMs - m.swimStartMs) / SWIM_DURATION_MS));
+      if (motionState.swimActive) {
+        const u = Math.max(0, Math.min(1, (nowMs - motionState.swimStartMs) / SWIM_DURATION_MS));
         const ease = 0.5 - 0.5 * Math.cos(Math.PI * u);
         const arcEnv = Math.sin(Math.PI * u);
 
-        const baseX = m.fromX + (target.x - m.fromX) * ease;
-        const baseY = m.fromY + (target.y - m.fromY) * ease;
+        const baseX = motionState.fromX + (target.x - motionState.fromX) * ease;
+        const baseY = motionState.fromY + (target.y - motionState.fromY) * ease;
 
-        // Curved fish-like detour around the diver + restrained lateral swim wave
-        const arcAmp = vw >= 768 ? 86 : 44;
-        const tailWave = Math.sin(u * Math.PI * 2.5) * arcEnv * (vw >= 768 ? 7.5 : 4.5);
-        const rawCurvedY = baseY + m.arcDir * arcEnv * arcAmp + tailWave;
+        // Curved fish-like arc around the diver + restrained lateral swim sway
+        const arcAmp = vw >= 768 ? 88 : 42;
+        const tailWave = Math.sin(u * Math.PI * 2.5) * arcEnv * (vw >= 768 ? 7.5 : 4.2);
+        const rawCurvedY = baseY + motionState.arcDir * arcEnv * arcAmp + tailWave;
 
         const minYBound = vw >= 768 ? 84 : Math.round(vh * 0.48);
         const maxYBound = Math.max(minYBound, vh - hudH - (vw >= 768 ? 22 : 66));
@@ -497,41 +430,40 @@ export function UnderwaterHud({
         nextX = baseX;
         nextY = Math.max(minYBound, Math.min(maxYBound, rawCurvedY));
 
-        const dx = target.x - m.fromX;
+        const dx = target.x - motionState.fromX;
         bankDeg =
           arcEnv * (dx >= 0 ? 4.4 : -4.4) +
           Math.sin(u * Math.PI * 2.5) * arcEnv * 1.35;
 
-        m.currentX = nextX;
-        m.currentY = nextY;
+        motionState.currentX = nextX;
+        motionState.currentY = nextY;
 
         if (u >= 1) {
-          m.swimActive = false;
+          motionState.swimActive = false;
         }
       } else {
-        // Gentle follow smoothing + micro aquatic hover
-        m.currentX += (target.x - m.currentX) * 0.16;
-        m.currentY += (target.y - m.currentY) * 0.16;
+        motionState.currentX += (target.x - motionState.currentX) * 0.16;
+        motionState.currentY += (target.y - motionState.currentY) * 0.16;
         const floatY = Math.sin(nowMs * 0.0018) * 2.2;
-        nextX = m.currentX;
-        nextY = m.currentY + floatY;
-        bankDeg = Math.cos(nowMs * 0.0018) * 0.45;
+        nextX = motionState.currentX;
+        nextY = motionState.currentY + floatY;
+        bankDeg = Math.cos(nowMs * 0.0018) * 0.42;
       }
 
       el.style.transform = `translate3d(${nextX.toFixed(1)}px, ${nextY.toFixed(1)}px, 0) rotate(${bankDeg.toFixed(2)}deg)`;
       el.style.opacity = "1";
 
       if (!document.hidden && !scene.reducedMotion && latestAnchorRef.current.visible) {
-        m.rafId = requestAnimationFrame(updateFrame);
+        motionState.rafId = requestAnimationFrame(updateFrame);
       } else {
-        m.rafId = 0;
+        motionState.rafId = 0;
       }
     };
 
     const ensureLoopRunning = () => {
       if (isDisposed || document.hidden || latestSceneRef.current.reducedMotion) return;
-      if (motionRef.current.rafId === 0) {
-        motionRef.current.rafId = requestAnimationFrame(updateFrame);
+      if (motionState.rafId === 0) {
+        motionState.rafId = requestAnimationFrame(updateFrame);
       }
     };
 
@@ -541,7 +473,7 @@ export function UnderwaterHud({
         el.style.opacity = "0";
         return;
       }
-      if (latestSceneRef.current.reducedMotion || !motionRef.current.initialized) {
+      if (latestSceneRef.current.reducedMotion || !motionState.initialized) {
         updateFrame(performance.now());
       }
       ensureLoopRunning();
@@ -549,8 +481,8 @@ export function UnderwaterHud({
 
     const measure = () => {
       sizeRef.current = {
-        w: el.offsetWidth || 236,
-        h: el.offsetHeight || 74,
+        w: el.offsetWidth || 248,
+        h: el.offsetHeight || 108,
       };
       if (latestAnchorRef.current.visible) {
         updateFrame(performance.now());
@@ -581,7 +513,9 @@ export function UnderwaterHud({
 
   const depthFraction = Math.max(0, Math.min(1, liveDepth / MAX_DIVE_DEPTH));
   const isRightSide = targetSide === "right";
-  const categoryLabel = copy.categories[selectedFact.category];
+  const speciesEntry = nearbySpecies ? copy.species[nearbySpecies] : null;
+  const discoveredCount = discoveredSpecies.length;
+  const formattedCount = toLocaleDigits(String(discoveredCount), locale);
 
   return (
     <div
@@ -589,70 +523,170 @@ export function UnderwaterHud({
       role="status"
       aria-live="polite"
       data-hud-side={targetSide}
-      data-fact-id={selectedFact.id}
-      aria-label={`${categoryLabel} · ${formatDepthDisplay(liveDepth, copy.depthUnit, locale)} · ${factText}`}
+      data-nearby-species={nearbySpecies ?? "none"}
+      data-discovered-count={discoveredCount}
+      aria-label={`${copy.depthLabel}: ${formatDepthDisplay(liveDepth, copy.depthUnit, locale)} · ${speciesEntry ? `${speciesEntry.name} — ${speciesEntry.fact}` : depthFactText}`}
       style={{ opacity: 0, transform: "translate3d(-9999px, -9999px, 0)" }}
       className={cn(
-        "pointer-events-none fixed top-0 left-0 z-10 flex w-[212px] flex-col select-none will-change-transform sm:w-[244px]",
-        "origin-center rounded-xl bg-[#041826]/30 px-3 py-2 backdrop-blur-[5px] transition-opacity duration-300",
+        "pointer-events-none fixed top-0 left-0 z-10 flex w-[212px] flex-col gap-2 select-none will-change-transform sm:w-[258px]",
+        "origin-center rounded-2xl border px-3 py-2.5 backdrop-blur-md transition-[opacity,background-color,border-color,color] duration-300",
+        // Light mode: dark navy typography & natural cyan/blue accents on soft translucent light surface
+        // Dark mode: soft white typography & restrained cyan illumination on dark translucent surface
+        "border-[#0B4F6C]/18 bg-white/76 text-[#082438] shadow-[0_8px_24px_rgba(8,36,56,0.16)]",
+        "dark:border-[#7DD3FC]/18 dark:bg-[#051B2C]/56 dark:text-[#F1F8FC] dark:shadow-[0_10px_28px_rgba(1,8,16,0.44)]",
         isRightSide
-          ? "items-start border-l-2 border-[#7DD3FC]/75 text-left"
-          : "items-end border-r-2 border-[#7DD3FC]/75 text-right",
-        "[filter:drop-shadow(0_3px_14px_rgba(2,10,20,0.48))]"
+          ? "items-start border-l-[2.5px] border-l-[#0284C7] text-left dark:border-l-[#38BDF8]"
+          : "items-end border-r-[2.5px] border-r-[#0284C7] text-right dark:border-r-[#38BDF8]"
       )}
     >
-      {/* Top Category + Small Depth Reading */}
+      {/* A. Depth Indicator + D. Unique Species Discovery Counter */}
       <div
         className={cn(
-          "flex w-full items-center justify-between gap-2 text-[10px] tracking-wide",
+          "flex w-full items-center justify-between gap-2",
           isRightSide ? "flex-row" : "flex-row-reverse"
         )}
       >
-        <span className="inline-flex items-center gap-1.5 font-semibold tracking-wider text-[#BAE6FD] uppercase">
-          <CategoryIcon
-            category={selectedFact.category}
-            className="h-3 w-3 shrink-0 text-[#7DD3FC]"
-          />
-          <span className="truncate">{categoryLabel}</span>
-        </span>
+        <div
+          className={cn(
+            "flex items-center gap-1.5",
+            isRightSide ? "flex-row" : "flex-row-reverse"
+          )}
+        >
+          {liveDepth < 0.25 ? (
+            <Waves className="h-3.5 w-3.5 shrink-0 text-[#0284C7] dark:text-[#7DD3FC]" />
+          ) : (
+            <ArrowDown
+              className={cn(
+                "h-3.5 w-3.5 shrink-0 text-[#0284C7] transition-transform duration-300 dark:text-[#7DD3FC]",
+                (telemetry.direction ?? direction) === -1 && !effectiveHold ? "rotate-180" : ""
+              )}
+            />
+          )}
+          <span className="text-[14px] leading-none font-bold tabular-nums tracking-tight text-[#062033] dark:text-white sm:text-[15px]">
+            {formatDepthDisplay(liveDepth, copy.depthUnit, locale)}
+          </span>
+        </div>
 
-        <span className="inline-flex shrink-0 items-center gap-1 font-semibold tabular-nums text-white/95">
-          <Waves className="h-2.5 w-2.5 text-[#7DD3FC]" />
-          {formatDepthDisplay(liveDepth, copy.depthUnit, locale)}
-        </span>
+        {/* Discovery Counter */}
+        <motion.div
+          key={discoveredCount}
+          initial={
+            reducedMotion || discoveredCount === 0
+              ? false
+              : { scale: 1.18 }
+          }
+          animate={{ scale: 1 }}
+          transition={{ type: "spring", stiffness: 380, damping: 22 }}
+          className={cn(
+            "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold tabular-nums",
+            "bg-[#0284C7]/10 text-[#0369A1] dark:bg-[#38BDF8]/14 dark:text-[#BAE6FD]"
+          )}
+        >
+          <Sparkles className="h-2.5 w-2.5 text-[#0891B2] dark:text-[#5EEAD4]" />
+          <span>
+            {formattedCount}/{copy.speciesTotal}
+          </span>
+          <span className="hidden font-medium text-[#164E63]/80 sm:inline dark:text-white/75">
+            {copy.discoveredLabel}
+          </span>
+        </motion.div>
       </div>
 
-      {/* Contextual Scientific / Marine Fact */}
-      <div className="mt-1.5 w-full overflow-hidden">
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.p
-            key={`${selectedFact.id}:${locale}`}
+      {/* Compact Visual Depth Scale */}
+      <div aria-hidden="true" className="relative flex w-full items-center pt-0.5 pb-1">
+        <div className="relative h-[3px] w-full rounded-full bg-[#082438]/12 dark:bg-white/14">
+          <div
+            style={{ width: `${Math.max(4, depthFraction * 100)}%` }}
+            className={cn(
+              "h-full rounded-full bg-gradient-to-r from-[#0284C7] to-[#06B6D4] dark:from-[#38BDF8] dark:to-[#5EEAD4]",
+              reducedMotion ? "transition-none" : "transition-[width] duration-300 ease-out"
+            )}
+          />
+          {DEPTH_SCALE_TICKS.map((tick) => (
+            <span
+              key={tick}
+              style={{ left: `${tick * 100}%` }}
+              className="absolute top-1/2 h-1.5 w-px -translate-x-1/2 -translate-y-1/2 bg-[#082438]/25 dark:bg-white/25"
+            />
+          ))}
+          <span
+            style={{ left: `${Math.max(2, Math.min(98, depthFraction * 100))}%` }}
+            className={cn(
+              "absolute top-1/2 h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full border shadow-xs",
+              "border-white bg-[#0284C7] dark:border-[#051B2C] dark:bg-[#7DD3FC]",
+              reducedMotion ? "transition-none" : "transition-[left] duration-300 ease-out"
+            )}
+          />
+        </div>
+      </div>
+
+      {/* B. Creature Spotlight (only when a real marine creature in scene is nearby) */}
+      <AnimatePresence mode="wait" initial={false}>
+        {nearbySpecies && speciesEntry && (
+          <motion.div
+            key={`${nearbySpecies}:${locale}`}
             initial={reducedMotion ? { opacity: 1 } : { opacity: 0, y: 4 }}
             animate={{ opacity: 1, y: 0 }}
             exit={reducedMotion ? { opacity: 1 } : { opacity: 0, y: -4 }}
-            transition={{ duration: reducedMotion ? 0 : 0.28, ease: "easeOut" }}
-            className="text-[11px] leading-[1.42] font-normal text-white/94 sm:text-[11.5px]"
+            transition={{ duration: reducedMotion ? 0 : 0.25, ease: "easeOut" }}
+            className={cn(
+              "flex w-full items-center gap-2.5 rounded-xl px-2 py-1.5",
+              "bg-[#0284C7]/8 dark:bg-white/8",
+              isRightSide ? "flex-row text-left" : "flex-row-reverse text-right"
+            )}
           >
-            {factText}
-          </motion.p>
-        </AnimatePresence>
-      </div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={SPECIES_THUMBNAILS[nearbySpecies]}
+              alt={speciesEntry.name}
+              width={40}
+              height={40}
+              className="h-9 w-9 shrink-0 rounded-lg object-cover ring-1 ring-[#0284C7]/25 dark:ring-[#7DD3FC]/30 sm:h-10 sm:w-10"
+            />
 
-      {/* Ultra-slim Depth Hairline */}
+            <div className="min-w-0 flex-1">
+              <div
+                className={cn(
+                  "flex items-center gap-1.5",
+                  isRightSide ? "justify-start" : "justify-end"
+                )}
+              >
+                <span className="truncate text-[11.5px] font-semibold leading-tight text-[#062033] dark:text-white">
+                  {speciesEntry.name}
+                </span>
+                <span className="shrink-0 rounded-full bg-[#0284C7]/12 px-1.5 py-0.5 text-[8.5px] font-semibold tracking-wider text-[#0369A1] uppercase dark:bg-[#38BDF8]/18 dark:text-[#BAE6FD]">
+                  {copy.marineLifeBadge}
+                </span>
+              </div>
+              <p className="mt-0.5 text-[10.5px] leading-snug text-[#164E63]/92 dark:text-white/82">
+                {speciesEntry.fact}
+              </p>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* C. One-Line Ocean Discovery */}
       <div
-        aria-hidden="true"
         className={cn(
-          "mt-1.5 h-[1.5px] w-18 overflow-hidden rounded-full bg-white/18",
-          isRightSide ? "mr-auto" : "ml-auto"
+          "flex w-full items-start gap-1.5 border-t pt-1.5",
+          "border-[#082438]/10 dark:border-white/12",
+          isRightSide ? "flex-row text-left" : "flex-row-reverse text-right"
         )}
       >
-        <div
-          style={{ width: `${Math.max(8, Math.min(100, depthFraction * 92 + 8))}%` }}
-          className={cn(
-            "h-full rounded-full bg-gradient-to-r from-[#7DD3FC] to-[#5EEAD4]",
-            reducedMotion ? "transition-none" : "transition-[width] duration-300 ease-out"
-          )}
-        />
+        <Compass className="mt-0.5 h-3 w-3 shrink-0 text-[#0284C7] dark:text-[#7DD3FC]" />
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.p
+            key={`${factZone}:${telemetry.depthFactIdx}:${locale}`}
+            initial={reducedMotion ? { opacity: 1 } : { opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={reducedMotion ? { opacity: 1 } : { opacity: 0 }}
+            transition={{ duration: reducedMotion ? 0 : 0.22 }}
+            className="text-[11px] leading-[1.35] font-medium text-[#0E3A54] dark:text-[#E0F2FE]"
+          >
+            {depthFactText}
+          </motion.p>
+        </AnimatePresence>
       </div>
     </div>
   );
