@@ -114,49 +114,64 @@ function formatDhakaDateTime(now: Date, locale: Locale): DhakaDateTimeSnapshot {
   };
 }
 
-function getPeriodIcon(period: TimePeriodKey) {
+function TimePeriodIcon({
+  period,
+  className,
+}: {
+  period: TimePeriodKey;
+  className?: string;
+}) {
   switch (period) {
     case "morning":
-      return Sunrise;
+      return <Sunrise className={className} />;
     case "noon":
     case "afternoon":
-      return Sun;
+      return <Sun className={className} />;
     case "evening":
-      return Sunset;
+      return <Sunset className={className} />;
     case "night":
-      return Moon;
+      return <Moon className={className} />;
   }
 }
 
-function resolveWeatherMeta(code: number | null, isDay: boolean): {
-  key: WeatherConditionKey;
-  Icon: React.ComponentType<{ className?: string }>;
-} {
-  if (code === 0) {
-    return { key: "clear", Icon: isDay ? Sun : Moon };
+function resolveWeatherConditionKey(code: number | null): WeatherConditionKey {
+  if (code === 0) return "clear";
+  if (code === 1 || code === 2) return "partlyCloudy";
+  if (code === 3) return "cloudy";
+  if (code === 45 || code === 48) return "fog";
+  if (code !== null && code >= 51 && code <= 57) return "drizzle";
+  if (code !== null && code >= 61 && code <= 67) return "rain";
+  if (code !== null && code >= 80 && code <= 82) return "showers";
+  if (code !== null && code >= 95) return "storm";
+  return "partlyCloudy";
+}
+
+function WeatherConditionIcon({
+  condition,
+  isDay,
+  className,
+}: {
+  condition: WeatherConditionKey;
+  isDay: boolean;
+  className?: string;
+}) {
+  switch (condition) {
+    case "clear":
+      return isDay ? <Sun className={className} /> : <Moon className={className} />;
+    case "partlyCloudy":
+      return isDay ? <CloudSun className={className} /> : <CloudMoon className={className} />;
+    case "cloudy":
+      return <Cloud className={className} />;
+    case "fog":
+      return <CloudFog className={className} />;
+    case "drizzle":
+      return <CloudDrizzle className={className} />;
+    case "rain":
+    case "showers":
+      return <CloudRain className={className} />;
+    case "storm":
+      return <CloudLightning className={className} />;
   }
-  if (code === 1 || code === 2) {
-    return { key: "partlyCloudy", Icon: isDay ? CloudSun : CloudMoon };
-  }
-  if (code === 3) {
-    return { key: "cloudy", Icon: Cloud };
-  }
-  if (code === 45 || code === 48) {
-    return { key: "fog", Icon: CloudFog };
-  }
-  if (code !== null && code >= 51 && code <= 57) {
-    return { key: "drizzle", Icon: CloudDrizzle };
-  }
-  if (code !== null && code >= 61 && code <= 67) {
-    return { key: "rain", Icon: CloudRain };
-  }
-  if (code !== null && code >= 80 && code <= 82) {
-    return { key: "showers", Icon: CloudRain };
-  }
-  if (code !== null && code >= 95) {
-    return { key: "storm", Icon: CloudLightning };
-  }
-  return { key: "partlyCloudy", Icon: isDay ? CloudSun : CloudMoon };
 }
 
 let cachedBucket = 0;
@@ -316,16 +331,12 @@ export function CoastalStatusBar({
 
   const now = new Date();
   const dhaka = formatDhakaDateTime(now, locale);
-  const PeriodIcon = getPeriodIcon(dhaka.period);
   const periodLabel = copy.timePeriods[dhaka.period];
 
   const isLoading = !weatherState || weatherState.destination !== destination;
   const isError = !isLoading && weatherState.status === "error";
-  const weatherMeta = resolveWeatherMeta(
-    weatherState?.weatherCode ?? null,
-    weatherState?.isDay ?? true
-  );
-  const WeatherIcon = weatherMeta.Icon;
+  const weatherConditionKey = resolveWeatherConditionKey(weatherState?.weatherCode ?? null);
+  const weatherIsDay = weatherState?.isDay ?? true;
 
   return (
     <aside
@@ -339,7 +350,10 @@ export function CoastalStatusBar({
       {/* Extreme Top-Right Date, Time & Bangladesh Time-of-Day */}
       <div className="flex flex-col items-start md:items-end">
         <div className="flex items-center gap-1.5 text-[11px] font-medium tracking-wide text-white/95 sm:text-xs">
-          <PeriodIcon className="h-3.5 w-3.5 shrink-0 text-[#FDE68A] dark:text-[#BAE6FD]" />
+          <TimePeriodIcon
+            period={dhaka.period}
+            className="h-3.5 w-3.5 shrink-0 text-[#FDE68A] dark:text-[#BAE6FD]"
+          />
           <span>{periodLabel}</span>
           <span aria-hidden="true" className="text-white/45">
             ·
@@ -368,11 +382,15 @@ export function CoastalStatusBar({
           <span className="mt-0.5 text-[11px] text-white/75">{copy.weatherUnavailable}</span>
         ) : (
           <div className="mt-0.5 flex items-center justify-end gap-1.5 text-xs text-white/95">
-            <WeatherIcon className="h-3.5 w-3.5 shrink-0 text-[#E0F2FE]" />
+            <WeatherConditionIcon
+              condition={weatherConditionKey}
+              isDay={weatherIsDay}
+              className="h-3.5 w-3.5 shrink-0 text-[#E0F2FE]"
+            />
             <span className="font-semibold tabular-nums">
               {toLocaleDigits(String(weatherState.temperatureC), locale)}°C
             </span>
-            <span className="text-white/85">{copy.weatherConditions[weatherMeta.key]}</span>
+            <span className="text-white/85">{copy.weatherConditions[weatherConditionKey]}</span>
             {weatherState.feelsLikeC !== null && (
               <span className="hidden items-center gap-0.5 text-[10.5px] text-white/70 lg:inline-flex">
                 <span aria-hidden="true">·</span>
