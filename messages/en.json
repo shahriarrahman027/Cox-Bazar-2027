@@ -270,6 +270,29 @@
       "accountCardBody": "Admin login and registration will connect here in the next phase so you can save this trip, invite travelers, and open your shared workspace.",
       "continueToAccount": "Continue to Account",
       "accountPendingNotice": "Account login and trip creation are not active yet in this frontend-only build. All of your entered selections remain preserved in this session."
+    },
+    "hud": {
+      "depthLabel": "Depth",
+      "depthUnit": "m",
+      "visibilityLabel": "Visibility",
+      "visibilityClear": "Clear",
+      "visibilityRange": "~{meters}m",
+      "stages": {
+        "surface": "Surface",
+        "shallow": "Shallow Water",
+        "open": "Open Water",
+        "deep": "Deep Water",
+        "complete": "Journey Complete"
+      },
+      "statuses": {
+        "preparing": "Preparing to Dive",
+        "enteringWater": "Entering Water",
+        "exploring": "Exploring Underwater",
+        "descending": "Descending",
+        "holdingRope": "Holding the Rope",
+        "ascending": "Ascending",
+        "returningSurface": "Returning to Surface"
+      }
     }
   }
 }
