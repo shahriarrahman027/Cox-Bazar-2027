@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { DRACOLoader } from "three/examples/jsm/loaders/DRACOLoader.js";
 import { GLTFLoader, type GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { OceanEnvironment, STEP_TARGET_DEPTHS } from "./OceanEnvironment";
 
 export type DiverClipName =
   | "SurfaceFloat"
@@ -34,20 +35,20 @@ interface CameraGoal {
 
 const CAMERA_GOALS: Record<DiverClipName, CameraGoal> = {
   SurfaceFloat: {
-    offset: new THREE.Vector3(3.15, 0.72, 0.88),
-    lookShift: new THREE.Vector3(0, 0.04, 0.14),
+    offset: new THREE.Vector3(3.08, 0.78, 0.90),
+    lookShift: new THREE.Vector3(0, 0.02, 0.14),
   },
   DuckDive: {
-    offset: new THREE.Vector3(3.65, 0.42, 0.78),
+    offset: new THREE.Vector3(3.65, 0.34, 0.78),
     lookShift: new THREE.Vector3(0, 0.02, 0.04),
   },
   UnderwaterSwim: {
-    offset: new THREE.Vector3(3.75, 0.35, 0.75),
-    lookShift: new THREE.Vector3(0, 0.10, 0.0),
+    offset: new THREE.Vector3(3.75, 0.14, 0.72),
+    lookShift: new THREE.Vector3(0, 0.16, 0.0),
   },
   DeepDescent: {
-    offset: new THREE.Vector3(3.80, -0.15, 0.72),
-    lookShift: new THREE.Vector3(0, 0.12, 0.0),
+    offset: new THREE.Vector3(3.85, -0.24, 0.72),
+    lookShift: new THREE.Vector3(0, 0.18, 0.0),
   },
 };
 
@@ -58,43 +59,43 @@ const REDUCED_MOTION_NORM_TIME: Record<DiverClipName, number> = {
   DeepDescent: 0.15,
 };
 
-function createNeutralStudioEnvironment(renderer: THREE.WebGLRenderer): THREE.Texture {
+function createCoastalEnvironment(renderer: THREE.WebGLRenderer): THREE.Texture {
   const pmrem = new THREE.PMREMGenerator(renderer);
   pmrem.compileEquirectangularShader();
 
   const envScene = new THREE.Scene();
-  envScene.background = new THREE.Color(0x1b2b36);
+  envScene.background = new THREE.Color(0x165a6b);
 
-  const topPanel = new THREE.Mesh(
-    new THREE.PlaneGeometry(14, 14),
-    new THREE.MeshBasicMaterial({ color: 0xe6f2f8, side: THREE.DoubleSide })
+  const skyPanel = new THREE.Mesh(
+    new THREE.PlaneGeometry(16, 16),
+    new THREE.MeshBasicMaterial({ color: 0xcfe8f0, side: THREE.DoubleSide })
   );
-  topPanel.position.set(0, 6, 0);
-  topPanel.rotation.x = Math.PI * 0.5;
-  envScene.add(topPanel);
+  skyPanel.position.set(0, 6, 0);
+  skyPanel.rotation.x = Math.PI * 0.5;
+  envScene.add(skyPanel);
 
-  const sidePanel = new THREE.Mesh(
-    new THREE.PlaneGeometry(12, 8),
-    new THREE.MeshBasicMaterial({ color: 0x6ea6c2, side: THREE.DoubleSide })
+  const seaPanel = new THREE.Mesh(
+    new THREE.PlaneGeometry(16, 16),
+    new THREE.MeshBasicMaterial({ color: 0x0b394d, side: THREE.DoubleSide })
   );
-  sidePanel.position.set(6, 1, 2);
-  sidePanel.lookAt(0, 0, 0);
-  envScene.add(sidePanel);
+  seaPanel.position.set(0, -6, 0);
+  seaPanel.rotation.x = -Math.PI * 0.5;
+  envScene.add(seaPanel);
 
   const rimPanel = new THREE.Mesh(
-    new THREE.PlaneGeometry(10, 8),
-    new THREE.MeshBasicMaterial({ color: 0x9fd0e6, side: THREE.DoubleSide })
+    new THREE.PlaneGeometry(12, 8),
+    new THREE.MeshBasicMaterial({ color: 0x7bc2d4, side: THREE.DoubleSide })
   );
-  rimPanel.position.set(-5, 2, -5);
+  rimPanel.position.set(-5, 1.5, -4);
   rimPanel.lookAt(0, 0, 0);
   envScene.add(rimPanel);
 
   const target = pmrem.fromScene(envScene, 0.04);
 
-  topPanel.geometry.dispose();
-  (topPanel.material as THREE.Material).dispose();
-  sidePanel.geometry.dispose();
-  (sidePanel.material as THREE.Material).dispose();
+  skyPanel.geometry.dispose();
+  (skyPanel.material as THREE.Material).dispose();
+  seaPanel.geometry.dispose();
+  (seaPanel.material as THREE.Material).dispose();
   rimPanel.geometry.dispose();
   (rimPanel.material as THREE.Material).dispose();
   pmrem.dispose();
@@ -121,6 +122,7 @@ export class FreediverSceneController {
   private scene: THREE.Scene | null = null;
   private camera: THREE.PerspectiveCamera | null = null;
   private envTexture: THREE.Texture | null = null;
+  private oceanEnv: OceanEnvironment | null = null;
   private modelRoot: THREE.Group | null = null;
   private trackedBone: THREE.Object3D | null = null;
   private mixer: THREE.AnimationMixer | null = null;
@@ -139,6 +141,8 @@ export class FreediverSceneController {
   private currentDirection: 1 | -1 = 1;
   private reducedMotion: boolean;
   private pendingDuckFollowUp: "toSwim" | "toFloat" | null = null;
+  private currentDepth = 0;
+  private targetDepth = 0;
 
   // Reusable scratch math objects (zero allocations inside rAF)
   private readonly smoothedBonePos = new THREE.Vector3();
@@ -202,6 +206,8 @@ export class FreediverSceneController {
   constructor(options: FreediverSceneOptions) {
     this.container = options.container;
     this.currentStepIndex = options.initialStepIndex;
+    this.currentDepth = STEP_TARGET_DEPTHS[THREE.MathUtils.clamp(options.initialStepIndex, 0, 3)] ?? 0;
+    this.targetDepth = this.currentDepth;
     this.reducedMotion = options.reducedMotion;
     this.onStatusChange = options.onStatusChange;
 
@@ -258,32 +264,18 @@ export class FreediverSceneController {
     this.renderer = renderer;
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x13222d);
     this.scene = scene;
 
-    this.envTexture = createNeutralStudioEnvironment(renderer);
+    this.envTexture = createCoastalEnvironment(renderer);
     scene.environment = this.envTexture;
-    scene.environmentIntensity = 0.85;
+    scene.environmentIntensity = 0.78;
 
-    const camera = new THREE.PerspectiveCamera(36, width / height, 0.08, 40);
-    camera.position.set(3.15, 0.72, 0.88);
+    const camera = new THREE.PerspectiveCamera(36, width / height, 0.08, 120);
+    camera.position.set(3.08, 0.78 - this.currentDepth, 0.90);
     this.camera = camera;
 
-    // Balanced studio 3-point lighting for neutral Milestone 1 readability
-    const hemi = new THREE.HemisphereLight(0xdaf0fa, 0x10202b, 0.65);
-    scene.add(hemi);
-
-    const keyLight = new THREE.DirectionalLight(0xfff6ec, 2.1);
-    keyLight.position.set(3.4, 4.8, 3.6);
-    scene.add(keyLight);
-
-    const fillLight = new THREE.DirectionalLight(0x88c9e8, 0.95);
-    fillLight.position.set(-3.2, 1.4, -2.2);
-    scene.add(fillLight);
-
-    const rimLight = new THREE.DirectionalLight(0xbbe6fa, 1.25);
-    rimLight.position.set(0.8, 2.2, -3.8);
-    scene.add(rimLight);
+    this.oceanEnv = new OceanEnvironment(scene);
+    this.oceanEnv.update(0, camera, this.currentDepth, this.reducedMotion);
 
     // Resize & visibility listeners
     this.resizeObserver = new ResizeObserver((entries) => {
@@ -356,13 +348,17 @@ export class FreediverSceneController {
 
         const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
         mats.forEach((mat) => {
-          if (mat && "depthWrite" in mat && mat.transparent) {
+          if (!mat) return;
+          this.oceanEnv?.applyUnderwaterShaderToMaterial(mat);
+          if ("depthWrite" in mat && mat.transparent) {
             mat.depthWrite = false;
+            mesh.renderOrder = 3;
           }
         });
       }
     });
 
+    root.position.y = -this.currentDepth;
     this.scene.add(root);
     this.modelRoot = root;
 
@@ -413,6 +409,13 @@ export class FreediverSceneController {
     if (stepIndex === this.currentStepIndex && this.activeAction) return;
     this.currentStepIndex = stepIndex;
     this.currentDirection = direction;
+    this.targetDepth = STEP_TARGET_DEPTHS[THREE.MathUtils.clamp(stepIndex, 0, 3)] ?? 0;
+    if (this.reducedMotion) {
+      this.currentDepth = this.targetDepth;
+      if (this.modelRoot) {
+        this.modelRoot.position.y = -this.currentDepth;
+      }
+    }
     if (!this.mixer || this.actions.size === 0) return;
 
     this.applyStepPoseOrClip(stepIndex, direction, false);
@@ -421,6 +424,12 @@ export class FreediverSceneController {
   public setReducedMotion(reduced: boolean) {
     if (this.reducedMotion === reduced) return;
     this.reducedMotion = reduced;
+    if (reduced) {
+      this.currentDepth = this.targetDepth;
+      if (this.modelRoot) {
+        this.modelRoot.position.y = -this.currentDepth;
+      }
+    }
     if (!this.mixer || this.actions.size === 0) return;
     this.applyStepPoseOrClip(this.currentStepIndex, this.currentDirection, true);
   }
@@ -474,6 +483,9 @@ export class FreediverSceneController {
       this.activeClipName = staticClip;
       this.emitStatus({ activeClip: staticClip });
       this.updateCamera(1.0, true);
+      if (this.camera) {
+        this.oceanEnv?.update(0, this.camera, this.currentDepth, true);
+      }
       this.renderOnce();
       return;
     }
@@ -639,7 +651,21 @@ export class FreediverSceneController {
         this.mixer.update(dt);
       }
 
+      if (!this.reducedMotion) {
+        const depthAlpha = 1 - Math.exp(-1.55 * dt);
+        this.currentDepth += (this.targetDepth - this.currentDepth) * depthAlpha;
+      } else {
+        this.currentDepth = this.targetDepth;
+      }
+
+      if (this.modelRoot) {
+        this.modelRoot.position.y = -this.currentDepth;
+      }
+
       this.updateCamera(dt, false);
+      if (this.camera) {
+        this.oceanEnv?.update(dt, this.camera, this.currentDepth, this.reducedMotion);
+      }
       this.renderOnce();
     };
 
@@ -694,6 +720,11 @@ export class FreediverSceneController {
     if (this.envTexture) {
       this.envTexture.dispose();
       this.envTexture = null;
+    }
+
+    if (this.oceanEnv) {
+      this.oceanEnv.dispose();
+      this.oceanEnv = null;
     }
 
     this.dracoLoader?.dispose();

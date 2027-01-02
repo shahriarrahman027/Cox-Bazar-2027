@@ -88,7 +88,7 @@ export function FreediverSceneCanvas({
       data-loaded-clips={status.loadedClips.join(",")}
       data-bones={status.boneCount}
       data-triangles={status.triangleCount}
-      className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#13222d] select-none"
+      className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#0d2433] select-none"
     >
       <div ref={containerRef} className="h-full w-full" />
 
