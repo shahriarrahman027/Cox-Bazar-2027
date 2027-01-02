@@ -406,7 +406,13 @@ export class OceanParticlesSystem {
     this.chestBone?.getWorldPosition(this.currChest);
 
     const isSurface = stepIndex === 0;
-    const count = isSurface ? 3 : clipName === "UnderwaterSwim" || clipName === "DuckDive" ? 14 : 6;
+    const count = isSurface
+      ? 3
+      : clipName === "UnderwaterSwim" || clipName === "DuckDive"
+        ? 14
+        : clipName === "RopeHoldEntry"
+          ? 9
+          : 5;
 
     for (let i = 0; i < count; i++) {
       const origin = i % 3 === 2 && this.chestBone ? this.currChest : i % 2 === 0 ? this.currFinL : this.currFinR;
@@ -484,6 +490,14 @@ export class OceanParticlesSystem {
           // Calm streamlined descent
           finRate = 1.6 + avgKick * 1.1;
           entryRate = 0.7;
+        } else if (activeClip === "RopeHoldEntry") {
+          // Subtle fin-balance & turn bubbles while grabbing and settling on rope
+          finRate = 2.4 + avgKick * 1.6;
+          entryRate = 1.2;
+        } else if (activeClip === "RopeHoldIdle") {
+          // Quiet minimal suspended bubbles while holding rope
+          finRate = 0.75 + avgKick * 0.7;
+          entryRate = 0.35;
         }
 
         this.finEmitAccum += finRate * dt;

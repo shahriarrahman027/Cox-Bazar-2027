@@ -126,6 +126,7 @@ export class DiveBuoyRig {
   private readonly ropePinLocal = new THREE.Vector3(0, -0.145, 0);
   private readonly ropePinWorld = new THREE.Vector3();
   private readonly waveSample: WaveSample = { y: 0, normalX: 0, normalZ: 0 };
+  private readonly ropeHoldBlendUniform = { value: 0 };
 
   private smoothedPitch = 0;
   private smoothedRoll = 0;
@@ -238,14 +239,19 @@ export class DiveBuoyRig {
       metalness: 0.02,
     });
 
-    // Lightweight GPU current bow (pinned 0.0 at y=0 carabiner knot; gradual sway with depth)
+    // Lightweight GPU current bow (pinned 0.0 at y=0 carabiner knot; damped naturally under tension when diver holds line)
     oceanEnv.applyUnderwaterShaderToMaterial(ropeMat, {
-      cacheKeySuffix: "rope_sway",
+      cacheKeySuffix: "rope_sway_v2",
+      vertexCommon: "uniform float uRopeHoldBlend;",
+      vertexUniforms: {
+        uRopeHoldBlend: this.ropeHoldBlendUniform,
+      },
       vertexBeforeBegin: `
         float ropeDistDown = max(0.0, -transformed.y);
         float swayAmp = smoothstep(0.0, 4.5, ropeDistDown) * 0.14 + smoothstep(4.5, 22.0, ropeDistDown) * 0.16;
-        float swayX = sin(ropeDistDown * 0.24 - uOceanTime * 0.62) * swayAmp;
-        float swayZ = cos(ropeDistDown * 0.19 - uOceanTime * 0.48 + 1.1) * swayAmp * 0.72;
+        float swayDamp = mix(1.0, 0.08, uRopeHoldBlend);
+        float swayX = sin(ropeDistDown * 0.24 - uOceanTime * 0.62) * swayAmp * swayDamp;
+        float swayZ = cos(ropeDistDown * 0.19 - uOceanTime * 0.48 + 1.1) * swayAmp * 0.72 * swayDamp;
         transformed.x += swayX;
         transformed.z += swayZ;
       `,
@@ -307,6 +313,23 @@ export class DiveBuoyRig {
     // Pin top of vertical dive rope directly inside the stainless carabiner world position
     this.ropePinWorld.copy(this.ropePinLocal).applyMatrix4(this.buoyFloatGroup.matrixWorld);
     this.ropeMesh.position.copy(this.ropePinWorld);
+  }
+
+  /** Adjust rope tension damping (0 = free current sway, 1 = stabilized under diver grip). */
+  public setHoldBlend(blend: number) {
+    this.ropeHoldBlendUniform.value = THREE.MathUtils.clamp(blend, 0, 1);
+  }
+
+  /** Compute exact world XZ position of the vertical rope at world Y coordinate so diver hands align without gap. */
+  public getRopeAnchorAtWorldY(worldY: number, out: THREE.Vector2): THREE.Vector2 {
+    const distDown = Math.max(0, this.ropePinWorld.y - worldY);
+    const s1 = THREE.MathUtils.smoothstep(distDown, 0.0, 4.5);
+    const s2 = THREE.MathUtils.smoothstep(distDown, 4.5, 22.0);
+    const swayAmp = s1 * 0.14 + s2 * 0.16;
+    const swayDamp = THREE.MathUtils.lerp(1.0, 0.08, this.ropeHoldBlendUniform.value);
+    const swayX = Math.sin(distDown * 0.24 - this.elapsedTime * 0.62) * swayAmp * swayDamp;
+    const swayZ = Math.cos(distDown * 0.19 - this.elapsedTime * 0.48 + 1.1) * swayAmp * 0.72 * swayDamp;
+    return out.set(this.ropePinWorld.x + swayX, this.ropePinWorld.z + swayZ);
   }
 
   public dispose() {
