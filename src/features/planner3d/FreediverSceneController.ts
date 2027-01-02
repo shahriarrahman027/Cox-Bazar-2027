@@ -10,7 +10,9 @@ export type DiverClipName =
   | "SurfaceFloat"
   | "DuckDive"
   | "UnderwaterSwim"
-  | "DeepDescent";
+  | "DeepDescent"
+  | "RopeHoldEntry"
+  | "RopeHoldIdle";
 
 export interface FreediverSceneStatus {
   ready: boolean;
@@ -27,8 +29,10 @@ export interface FreediverSceneOptions {
   modelUrl?: string;
   dracoPath?: string;
   initialStepIndex: number;
+  initialFinalHold?: boolean;
   reducedMotion: boolean;
   onStatusChange?: (status: FreediverSceneStatus) => void;
+  onFinalHoldSettled?: () => void;
 }
 
 interface CameraGoal {
@@ -53,13 +57,26 @@ const CAMERA_GOALS: Record<DiverClipName, CameraGoal> = {
     offset: new THREE.Vector3(3.85, -0.24, 0.72),
     lookShift: new THREE.Vector3(0, 0.18, 0.0),
   },
+  RopeHoldEntry: {
+    offset: new THREE.Vector3(4.55, -0.14, 0.84),
+    lookShift: new THREE.Vector3(0, -0.26, 0.06),
+  },
+  RopeHoldIdle: {
+    offset: new THREE.Vector3(4.65, -0.18, 0.86),
+    lookShift: new THREE.Vector3(0, -0.34, 0.08),
+  },
 };
+
+const ROPE_GRIP_LOCAL_Z = 0.44;
+const ROPE_HOLD_YAW_RAD = 0.52;
 
 const REDUCED_MOTION_NORM_TIME: Record<DiverClipName, number> = {
   SurfaceFloat: 0.0,
   DuckDive: 0.56,
   UnderwaterSwim: 0.35,
   DeepDescent: 0.15,
+  RopeHoldEntry: 0.58,
+  RopeHoldIdle: 0.0,
 };
 
 function createCoastalEnvironment(renderer: THREE.WebGLRenderer): THREE.Texture {
@@ -121,6 +138,7 @@ function isWebGLAvailable(): boolean {
 export class FreediverSceneController {
   private readonly container: HTMLElement;
   private readonly onStatusChange?: (status: FreediverSceneStatus) => void;
+  private readonly onFinalHoldSettled?: () => void;
   private renderer: THREE.WebGLRenderer | null = null;
   private scene: THREE.Scene | null = null;
   private camera: THREE.PerspectiveCamera | null = null;
@@ -147,6 +165,9 @@ export class FreediverSceneController {
   private currentDirection: 1 | -1 = 1;
   private reducedMotion: boolean;
   private pendingDuckFollowUp: "toSwim" | "toFloat" | null = null;
+  private isFinalHold = false;
+  private pendingFinalSettle = false;
+  private ropeAnchorBlend = 0;
   private currentDepth = 0;
   private targetDepth = 0;
 
@@ -157,6 +178,7 @@ export class FreediverSceneController {
   private readonly lookTargetPos = new THREE.Vector3();
   private readonly smoothedLookPos = new THREE.Vector3();
   private readonly rightVec = new THREE.Vector3();
+  private readonly ropeAnchorXZ = new THREE.Vector2();
   private hasInitializedCamera = false;
 
   private status: FreediverSceneStatus = {
@@ -197,6 +219,17 @@ export class FreediverSceneController {
 
   private readonly handleMixerFinished = (event: { action: THREE.AnimationAction }) => {
     if (this.isDisposed || this.reducedMotion) return;
+
+    const ropeEntryAction = this.actions.get("RopeHoldEntry");
+    if (ropeEntryAction && event.action === ropeEntryAction && this.isFinalHold) {
+      this.crossfadeTo("RopeHoldIdle", 0.24, THREE.LoopRepeat, 1.0);
+      if (this.pendingFinalSettle) {
+        this.pendingFinalSettle = false;
+        this.onFinalHoldSettled?.();
+      }
+      return;
+    }
+
     const duckAction = this.actions.get("DuckDive");
     if (!duckAction || event.action !== duckAction) return;
 
@@ -212,10 +245,12 @@ export class FreediverSceneController {
   constructor(options: FreediverSceneOptions) {
     this.container = options.container;
     this.currentStepIndex = options.initialStepIndex;
+    this.isFinalHold = Boolean(options.initialFinalHold);
     this.currentDepth = STEP_TARGET_DEPTHS[THREE.MathUtils.clamp(options.initialStepIndex, 0, 3)] ?? 0;
     this.targetDepth = this.currentDepth;
     this.reducedMotion = options.reducedMotion;
     this.onStatusChange = options.onStatusChange;
+    this.onFinalHoldSettled = options.onFinalHoldSettled;
 
     if (!isWebGLAvailable()) {
       this.emitStatus({
@@ -399,6 +434,8 @@ export class FreediverSceneController {
       "DuckDive",
       "UnderwaterSwim",
       "DeepDescent",
+      "RopeHoldEntry",
+      "RopeHoldIdle",
     ];
     const loadedClips: DiverClipName[] = [];
 
@@ -412,6 +449,11 @@ export class FreediverSceneController {
     }
 
     this.applyStepPoseOrClip(this.currentStepIndex, 1, true);
+    if (this.isFinalHold) {
+      this.ropeAnchorBlend = 1;
+      this.crossfadeTo("RopeHoldIdle", 0.05, THREE.LoopRepeat, 1.0);
+      this.syncModelRootPoseTransform(true);
+    }
 
     this.emitStatus({
       ready: true,
@@ -426,17 +468,57 @@ export class FreediverSceneController {
     this.startLoop();
   }
 
+  public setFinalHold(active: boolean) {
+    if (this.isDisposed) return;
+    // Guard: clicking "Continue to Account" while already holding the rope must never re-trigger RopeHoldEntry
+    if (active === this.isFinalHold) return;
+
+    this.isFinalHold = active;
+    if (active) {
+      this.pendingDuckFollowUp = null;
+      this.currentStepIndex = 3;
+      this.targetDepth = STEP_TARGET_DEPTHS[3];
+
+      if (!this.mixer || this.actions.size === 0) return;
+
+      if (this.reducedMotion) {
+        this.currentDepth = this.targetDepth;
+        this.ropeAnchorBlend = 1;
+        this.applyReducedMotionPose("RopeHoldIdle");
+        this.pendingFinalSettle = false;
+        this.onFinalHoldSettled?.();
+        return;
+      }
+
+      if (this.actions.has("RopeHoldEntry")) {
+        this.pendingFinalSettle = true;
+        this.crossfadeTo("RopeHoldEntry", 0.34, THREE.LoopOnce, 1.0, 0);
+      } else {
+        this.pendingFinalSettle = false;
+        this.onFinalHoldSettled?.();
+      }
+      return;
+    }
+
+    // Releasing rope when navigating back to Step 4 or earlier steps
+    this.pendingFinalSettle = false;
+    if (!this.mixer || this.actions.size === 0) return;
+    this.applyStepPoseOrClip(this.currentStepIndex, -1, false);
+  }
+
   public setStep(stepIndex: number, direction: 1 | -1) {
     if (this.isDisposed) return;
-    if (stepIndex === this.currentStepIndex && this.activeAction) return;
+    if (this.isFinalHold && stepIndex < 3) {
+      this.isFinalHold = false;
+      this.pendingFinalSettle = false;
+    }
+    if (stepIndex === this.currentStepIndex && this.activeAction && !this.isFinalHold) return;
     this.currentStepIndex = stepIndex;
     this.currentDirection = direction;
     this.targetDepth = STEP_TARGET_DEPTHS[THREE.MathUtils.clamp(stepIndex, 0, 3)] ?? 0;
     if (this.reducedMotion) {
       this.currentDepth = this.targetDepth;
-      if (this.modelRoot) {
-        this.modelRoot.position.y = -this.currentDepth;
-      }
+      this.syncModelRootPoseTransform(true);
     }
     if (!this.mixer || this.actions.size === 0) return;
 
@@ -448,11 +530,22 @@ export class FreediverSceneController {
     this.reducedMotion = reduced;
     if (reduced) {
       this.currentDepth = this.targetDepth;
-      if (this.modelRoot) {
-        this.modelRoot.position.y = -this.currentDepth;
+      if (this.isFinalHold) {
+        this.ropeAnchorBlend = 1;
+        this.applyReducedMotionPose("RopeHoldIdle");
+        if (this.pendingFinalSettle) {
+          this.pendingFinalSettle = false;
+          this.onFinalHoldSettled?.();
+        }
+        return;
       }
+      this.syncModelRootPoseTransform(true);
     }
     if (!this.mixer || this.actions.size === 0) return;
+    if (this.isFinalHold) {
+      this.crossfadeTo("RopeHoldIdle", 0.25, THREE.LoopRepeat, 1.0);
+      return;
+    }
     this.applyStepPoseOrClip(this.currentStepIndex, this.currentDirection, true);
   }
 
@@ -481,37 +574,16 @@ export class FreediverSceneController {
 
     if (this.reducedMotion) {
       this.pendingDuckFollowUp = null;
-      const staticClip: DiverClipName =
-        stepIndex === 0
+      const staticClip: DiverClipName = this.isFinalHold
+        ? "RopeHoldIdle"
+        : stepIndex === 0
           ? "SurfaceFloat"
           : stepIndex === 1
             ? "DuckDive"
             : stepIndex === 2
               ? "UnderwaterSwim"
               : "DeepDescent";
-      const action = this.actions.get(staticClip);
-      if (!action || !this.mixer) return;
-      this.actions.forEach((a) => {
-        if (a !== action) a.stop();
-      });
-      action.reset();
-      action.enabled = true;
-      action.setEffectiveWeight(1.0);
-      action.timeScale = 0;
-      action.time = action.getClip().duration * REDUCED_MOTION_NORM_TIME[staticClip];
-      action.play();
-      this.mixer.update(0);
-      this.activeAction = action;
-      this.activeClipName = staticClip;
-      this.emitStatus({ activeClip: staticClip });
-      this.updateCamera(1.0, true);
-      if (this.camera) {
-        this.oceanEnv?.update(0, this.camera, this.currentDepth, true);
-        this.diveBuoyRig?.update(0, this.camera.position.x, this.camera.position.z, true);
-        this.particlesSystem?.update(0, this.camera, this.currentStepIndex, this.activeClipName, true);
-        this.marineLife?.update(0, true);
-      }
-      this.renderOnce();
+      this.applyReducedMotionPose(staticClip);
       return;
     }
 
@@ -646,13 +718,75 @@ export class FreediverSceneController {
       this.camera.lookAt(this.smoothedLookPos);
       this.camera.updateMatrixWorld();
       this.rightVec.set(1, 0, 0).applyQuaternion(this.camera.quaternion);
-      this.lookTargetPos.copy(this.smoothedLookPos).addScaledVector(this.rightVec, 0.62);
+      const rightShift = clipKey === "RopeHoldEntry" || clipKey === "RopeHoldIdle" ? 0.72 : 0.62;
+      this.lookTargetPos.copy(this.smoothedLookPos).addScaledVector(this.rightVec, rightShift);
       this.camera.lookAt(this.lookTargetPos);
     } else {
       // Slightly higher framing on mobile so diver reads comfortably above centered glass panel
       this.lookTargetPos.copy(this.smoothedLookPos);
-      this.lookTargetPos.y -= 0.18;
+      this.lookTargetPos.y -= clipKey === "RopeHoldEntry" || clipKey === "RopeHoldIdle" ? 0.14 : 0.18;
       this.camera.lookAt(this.lookTargetPos);
+    }
+  }
+
+  private applyReducedMotionPose(staticClip: DiverClipName) {
+    const action = this.actions.get(staticClip);
+    if (!action || !this.mixer) return;
+    this.actions.forEach((a) => {
+      if (a !== action) a.stop();
+    });
+    action.reset();
+    action.enabled = true;
+    action.setEffectiveWeight(1.0);
+    action.timeScale = 0;
+    action.time = action.getClip().duration * REDUCED_MOTION_NORM_TIME[staticClip];
+    action.play();
+    this.mixer.update(0);
+    this.activeAction = action;
+    this.activeClipName = staticClip;
+    this.emitStatus({ activeClip: staticClip });
+    this.syncModelRootPoseTransform(true);
+    this.updateCamera(1.0, true);
+    if (this.camera) {
+      this.oceanEnv?.update(0, this.camera, this.currentDepth, true);
+      this.diveBuoyRig?.update(0, this.camera.position.x, this.camera.position.z, true);
+      this.particlesSystem?.update(0, this.camera, this.currentStepIndex, this.activeClipName, true);
+      this.marineLife?.update(0, true);
+    }
+    this.renderOnce();
+  }
+
+  private syncModelRootPoseTransform(snap: boolean, dt = 0) {
+    if (!this.modelRoot) return;
+    if (this.isFinalHold) {
+      const ropeEntry = this.actions.get("RopeHoldEntry");
+      if (!snap && this.activeClipName === "RopeHoldEntry" && ropeEntry) {
+        const norm = THREE.MathUtils.clamp(ropeEntry.time / Math.max(0.01, ropeEntry.getClip().duration), 0, 1);
+        this.ropeAnchorBlend = THREE.MathUtils.smoothstep(norm, 0.10, 0.58);
+      } else {
+        this.ropeAnchorBlend = 1;
+      }
+    } else if (snap) {
+      this.ropeAnchorBlend = 0;
+    } else {
+      const releaseAlpha = 1 - Math.exp(-3.2 * Math.min(dt, 0.05));
+      this.ropeAnchorBlend += (0 - this.ropeAnchorBlend) * releaseAlpha;
+    }
+
+    this.diveBuoyRig?.setHoldBlend(this.ropeAnchorBlend);
+    if (this.ropeAnchorBlend > 0.001 && this.diveBuoyRig) {
+      this.diveBuoyRig.getRopeAnchorAtWorldY(-this.currentDepth + 0.36, this.ropeAnchorXZ);
+      const targetX = this.ropeAnchorXZ.x - ROPE_GRIP_LOCAL_Z * Math.sin(ROPE_HOLD_YAW_RAD);
+      const targetZ = this.ropeAnchorXZ.y - ROPE_GRIP_LOCAL_Z * Math.cos(ROPE_HOLD_YAW_RAD);
+      this.modelRoot.position.set(
+        targetX * this.ropeAnchorBlend,
+        -this.currentDepth,
+        targetZ * this.ropeAnchorBlend
+      );
+      this.modelRoot.rotation.y = ROPE_HOLD_YAW_RAD * this.ropeAnchorBlend;
+    } else {
+      this.modelRoot.position.set(0, -this.currentDepth, 0);
+      this.modelRoot.rotation.y = 0;
     }
   }
 
@@ -683,14 +817,15 @@ export class FreediverSceneController {
         this.currentDepth = this.targetDepth;
       }
 
-      if (this.modelRoot) {
-        this.modelRoot.position.y = -this.currentDepth;
+      // Advance buoy/rope first so rope anchor XZ is exact before locking diver hands onto it
+      if (this.camera) {
+        this.diveBuoyRig?.update(dt, this.camera.position.x, this.camera.position.z, this.reducedMotion);
       }
+      this.syncModelRootPoseTransform(this.reducedMotion, dt);
 
       this.updateCamera(dt, false);
       if (this.camera) {
         this.oceanEnv?.update(dt, this.camera, this.currentDepth, this.reducedMotion);
-        this.diveBuoyRig?.update(dt, this.camera.position.x, this.camera.position.z, this.reducedMotion);
         this.particlesSystem?.update(
           dt,
           this.camera,
