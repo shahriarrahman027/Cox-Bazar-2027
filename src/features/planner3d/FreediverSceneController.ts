@@ -27,6 +27,16 @@ export interface FreediverSceneStatus {
   triangleCount: number;
 }
 
+export interface FreediverTelemetry {
+  depthMeters: number;
+  targetDepthMeters: number;
+  visibilityMeters: number | null;
+  activeClip: DiverClipName | null;
+  stepIndex: number;
+  direction: 1 | -1;
+  isFinalHold: boolean;
+}
+
 export interface FreediverSceneOptions {
   container: HTMLElement;
   modelUrl?: string;
@@ -36,6 +46,7 @@ export interface FreediverSceneOptions {
   initialDarkMode?: boolean;
   reducedMotion: boolean;
   onStatusChange?: (status: FreediverSceneStatus) => void;
+  onTelemetry?: (telemetry: FreediverTelemetry) => void;
   onFinalHoldSettled?: () => void;
 }
 
@@ -190,6 +201,7 @@ function isWebGLAvailable(): boolean {
 export class FreediverSceneController {
   private readonly container: HTMLElement;
   private readonly onStatusChange?: (status: FreediverSceneStatus) => void;
+  private readonly onTelemetry?: (telemetry: FreediverTelemetry) => void;
   private readonly onFinalHoldSettled?: () => void;
   private renderer: THREE.WebGLRenderer | null = null;
   private scene: THREE.Scene | null = null;
@@ -223,6 +235,7 @@ export class FreediverSceneController {
   private ropeAnchorBlend = 0;
   private currentDepth = 0;
   private targetDepth = 0;
+  private lastTelemetry: FreediverTelemetry | null = null;
 
   // Reusable scratch math objects (zero allocations inside rAF)
   private readonly smoothedBonePos = new THREE.Vector3();
@@ -330,6 +343,7 @@ export class FreediverSceneController {
     this.targetDepth = this.currentDepth;
     this.reducedMotion = options.reducedMotion;
     this.onStatusChange = options.onStatusChange;
+    this.onTelemetry = options.onTelemetry;
     this.onFinalHoldSettled = options.onFinalHoldSettled;
 
     if (!isWebGLAvailable()) {
@@ -355,6 +369,47 @@ export class FreediverSceneController {
   private emitStatus(patch: Partial<FreediverSceneStatus>) {
     this.status = { ...this.status, ...patch };
     this.onStatusChange?.(this.status);
+    this.maybeEmitTelemetry(true);
+  }
+
+  private maybeEmitTelemetry(force = false) {
+    if (!this.onTelemetry || this.isDisposed) return;
+
+    const depthMeters = Math.round(Math.max(0, this.currentDepth) * 10) / 10;
+    const isAboveSurface =
+      (!this.camera || this.camera.position.y > WATER_SURFACE_Y - 0.02) && depthMeters < 0.25;
+    const visibilityMeters = isAboveSurface
+      ? null
+      : Math.round(
+          THREE.MathUtils.clamp(0.88 / Math.max(0.015, this.oceanEnv?.getFogDensity() ?? 0.03), 8, 45)
+        );
+
+    const prev = this.lastTelemetry;
+    if (
+      !force &&
+      prev &&
+      Math.abs(depthMeters - prev.depthMeters) < 0.1 &&
+      prev.targetDepthMeters === this.targetDepth &&
+      prev.visibilityMeters === visibilityMeters &&
+      prev.activeClip === this.activeClipName &&
+      prev.stepIndex === this.currentStepIndex &&
+      prev.direction === this.currentDirection &&
+      prev.isFinalHold === this.isFinalHold
+    ) {
+      return;
+    }
+
+    const next: FreediverTelemetry = {
+      depthMeters,
+      targetDepthMeters: this.targetDepth,
+      visibilityMeters,
+      activeClip: this.activeClipName,
+      stepIndex: this.currentStepIndex,
+      direction: this.currentDirection,
+      isFinalHold: this.isFinalHold,
+    };
+    this.lastTelemetry = next;
+    this.onTelemetry(next);
   }
 
   private initThree(modelUrl: string, dracoPath: string) {
@@ -550,6 +605,7 @@ export class FreediverSceneController {
       triangleCount: totalTris,
       activeClip: this.activeClipName,
     });
+    this.maybeEmitTelemetry(true);
 
     this.lastTimestamp = performance.now();
     this.startLoop();
@@ -584,6 +640,7 @@ export class FreediverSceneController {
         this.pendingFinalSettle = false;
         this.onFinalHoldSettled?.();
       }
+      this.maybeEmitTelemetry(true);
       return;
     }
 
@@ -591,6 +648,7 @@ export class FreediverSceneController {
     this.pendingFinalSettle = false;
     if (!this.mixer || this.actions.size === 0) return;
     this.applyStepPoseOrClip(this.currentStepIndex, -1, false);
+    this.maybeEmitTelemetry(true);
   }
 
   public setStep(stepIndex: number, direction: 1 | -1) {
@@ -611,6 +669,7 @@ export class FreediverSceneController {
     if (!this.mixer || this.actions.size === 0) return;
 
     this.applyStepPoseOrClip(stepIndex, direction, false);
+    this.maybeEmitTelemetry(true);
   }
 
   public setDarkMode(isDark: boolean) {
@@ -961,6 +1020,7 @@ export class FreediverSceneController {
       this.particlesSystem?.update(0, this.camera, this.currentStepIndex, this.activeClipName, true);
       this.marineLife?.update(0, true, this.camera.position.y);
     }
+    this.maybeEmitTelemetry(true);
     this.renderOnce();
   }
 
@@ -1039,6 +1099,7 @@ export class FreediverSceneController {
         );
         this.marineLife?.update(dt, this.reducedMotion, this.camera.position.y);
       }
+      this.maybeEmitTelemetry(false);
       this.renderOnce();
     };
 

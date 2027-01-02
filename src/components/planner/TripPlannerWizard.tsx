@@ -28,6 +28,10 @@ import {
   Waves,
 } from "lucide-react";
 import { Step1DestinationDates } from "@/components/planner/Step1DestinationDates";
+import {
+  createTelemetryStore,
+  UnderwaterHud,
+} from "@/components/planner/UnderwaterHud";
 import dynamic from "next/dynamic";
 import { useTheme } from "next-themes";
 import { useLocale } from "@/hooks/useLocale";
@@ -182,6 +186,7 @@ export function TripPlannerWizard() {
   const [accountNoticeVisible, setAccountNoticeVisible] = useState<boolean>(false);
   const [formData, setFormData] = useState<PlannerFormState>(INITIAL_PLANNER_STATE);
   const [errors, setErrors] = useState<StepErrors>({});
+  const [telemetryStore] = useState(createTelemetryStore);
   const touchStartRef = useRef<{ x: number; y: number; ignore: boolean } | null>(null);
   const cardScrollRef = useRef<HTMLDivElement | null>(null);
   const settleTimerRef = useRef<number | null>(null);
@@ -526,7 +531,21 @@ export function TripPlannerWizard() {
         direction={direction}
         isFinalHold={isFinalHold}
         onFinalHoldSettled={handleFinalHoldSettled}
+        onTelemetry={telemetryStore.update}
         isDark={isDarkTheme}
+        reducedMotion={prefersReducedMotion}
+      />
+
+      {/* Compact Underwater Instrument HUD (synchronized with real scene depth & status) */}
+      <UnderwaterHud
+        store={telemetryStore}
+        stepIndex={stepIndex}
+        direction={direction}
+        isFinalHold={isFinalHold}
+        isSettlingRopeHold={isSettlingRopeHold}
+        showReview={showReview}
+        locale={locale}
+        copy={p.hud}
         reducedMotion={prefersReducedMotion}
       />
 

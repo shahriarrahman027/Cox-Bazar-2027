@@ -5,7 +5,9 @@ import {
   FreediverSceneController,
   type DiverClipName,
   type FreediverSceneStatus,
+  type FreediverTelemetry,
 } from "@/features/planner3d/FreediverSceneController";
+import { STEP_TARGET_DEPTHS } from "@/features/planner3d/OceanEnvironment";
 
 interface FreediverSceneCanvasProps {
   /** Active depth step: 0 (SurfaceFloat) -> 1 (DuckDive -> UnderwaterSwim) -> 2 (UnderwaterSwim) -> 3 (DeepDescent) */
@@ -16,6 +18,8 @@ interface FreediverSceneCanvasProps {
   isFinalHold?: boolean;
   /** Called once the RopeHoldEntry transition finishes and settles into RopeHoldIdle. */
   onFinalHoldSettled?: () => void;
+  /** Real-time telemetry updates synchronized to the Three.js scene loop (depth, clip, visibility). */
+  onTelemetry?: (telemetry: FreediverTelemetry) => void;
   /** Current UI theme mode (true = dark/night, false = light/day). */
   isDark?: boolean;
   reducedMotion: boolean;
@@ -32,6 +36,7 @@ export function FreediverSceneCanvas({
   direction,
   isFinalHold = false,
   onFinalHoldSettled,
+  onTelemetry,
   isDark = false,
   reducedMotion,
 }: FreediverSceneCanvasProps) {
@@ -44,9 +49,13 @@ export function FreediverSceneCanvas({
     reducedMotion,
   });
   const onFinalHoldSettledRef = useRef(onFinalHoldSettled);
+  const onTelemetryRef = useRef(onTelemetry);
   useEffect(() => {
     onFinalHoldSettledRef.current = onFinalHoldSettled;
   }, [onFinalHoldSettled]);
+  useEffect(() => {
+    onTelemetryRef.current = onTelemetry;
+  }, [onTelemetry]);
 
   const [status, setStatus] = useState<FreediverSceneStatus>({
     ready: false,
@@ -76,6 +85,7 @@ export function FreediverSceneCanvas({
       initialDarkMode: initialDark,
       reducedMotion: initialPropsRef.current.reducedMotion,
       onStatusChange: (next) => setStatus(next),
+      onTelemetry: (next) => onTelemetryRef.current?.(next),
       onFinalHoldSettled: () => onFinalHoldSettledRef.current?.(),
     });
 
@@ -103,12 +113,31 @@ export function FreediverSceneCanvas({
     controllerRef.current?.setFinalHold(isFinalHold);
   }, [isFinalHold]);
 
-  // If WebGL falls back while entering final hold, immediately reveal summary
+  // If WebGL falls back while entering final hold or stepping without WebGL, keep summary & HUD synced
   useEffect(() => {
-    if (isFinalHold && (!status.webglSupported || Boolean(status.error))) {
-      onFinalHoldSettledRef.current?.();
+    if (!status.webglSupported || Boolean(status.error)) {
+      const targetD = STEP_TARGET_DEPTHS[Math.max(0, Math.min(3, stepIndex))] ?? 0;
+      const fallbackClip: DiverClipName = isFinalHold
+        ? "RopeHoldIdle"
+        : stepIndex === 0
+          ? "SurfaceFloat"
+          : stepIndex === 3
+            ? "DeepDescent"
+            : "UnderwaterSwim";
+      onTelemetryRef.current?.({
+        depthMeters: targetD,
+        targetDepthMeters: targetD,
+        visibilityMeters: stepIndex === 0 ? null : Math.round(24 - targetD * 0.6),
+        activeClip: fallbackClip,
+        stepIndex,
+        direction,
+        isFinalHold,
+      });
+      if (isFinalHold) {
+        onFinalHoldSettledRef.current?.();
+      }
     }
-  }, [isFinalHold, status.webglSupported, status.error]);
+  }, [isFinalHold, stepIndex, direction, status.webglSupported, status.error]);
 
   // Sync reduced motion changes
   useEffect(() => {
@@ -146,4 +175,4 @@ export function FreediverSceneCanvas({
   );
 }
 
-export type { DiverClipName };
+export type { DiverClipName, FreediverTelemetry };
