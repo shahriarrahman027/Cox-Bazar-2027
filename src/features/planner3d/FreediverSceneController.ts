@@ -12,7 +12,10 @@ export type DiverClipName =
   | "UnderwaterSwim"
   | "DeepDescent"
   | "RopeHoldEntry"
-  | "RopeHoldIdle";
+  | "RopeHoldIdle"
+  | "UnderwaterAscent"
+  | "AscentTurn"
+  | "SurfaceReturn";
 
 export interface FreediverSceneStatus {
   ready: boolean;
@@ -65,6 +68,18 @@ const CAMERA_GOALS: Record<DiverClipName, CameraGoal> = {
     offset: new THREE.Vector3(4.65, -0.18, 0.86),
     lookShift: new THREE.Vector3(0, -0.34, 0.08),
   },
+  UnderwaterAscent: {
+    offset: new THREE.Vector3(3.85, 0.28, 0.80),
+    lookShift: new THREE.Vector3(0, 0.06, 0.04),
+  },
+  AscentTurn: {
+    offset: new THREE.Vector3(3.85, 0.12, 0.78),
+    lookShift: new THREE.Vector3(0, 0.10, 0.02),
+  },
+  SurfaceReturn: {
+    offset: new THREE.Vector3(3.35, 0.62, 0.88),
+    lookShift: new THREE.Vector3(0, 0.04, 0.10),
+  },
 };
 
 const ROPE_GRIP_LOCAL_Z = 0.44;
@@ -77,6 +92,9 @@ const REDUCED_MOTION_NORM_TIME: Record<DiverClipName, number> = {
   DeepDescent: 0.15,
   RopeHoldEntry: 0.58,
   RopeHoldIdle: 0.0,
+  UnderwaterAscent: 0.35,
+  AscentTurn: 0.55,
+  SurfaceReturn: 0.45,
 };
 
 function createCoastalEnvironment(renderer: THREE.WebGLRenderer): THREE.Texture {
@@ -164,7 +182,7 @@ export class FreediverSceneController {
   private currentStepIndex: number;
   private currentDirection: 1 | -1 = 1;
   private reducedMotion: boolean;
-  private pendingDuckFollowUp: "toSwim" | "toFloat" | null = null;
+  private pendingFollowUp: "toSwim" | "toFloat" | "toAscent" | null = null;
   private isFinalHold = false;
   private pendingFinalSettle = false;
   private ropeAnchorBlend = 0;
@@ -219,6 +237,8 @@ export class FreediverSceneController {
 
   private readonly handleMixerFinished = (event: { action: THREE.AnimationAction }) => {
     if (this.isDisposed || this.reducedMotion) return;
+    // Ignore stale completion events from faded-out one-shot clips during rapid navigation
+    if (event.action !== this.activeAction) return;
 
     const ropeEntryAction = this.actions.get("RopeHoldEntry");
     if (ropeEntryAction && event.action === ropeEntryAction && this.isFinalHold) {
@@ -230,15 +250,30 @@ export class FreediverSceneController {
       return;
     }
 
+    const ascentTurnAction = this.actions.get("AscentTurn");
+    if (ascentTurnAction && event.action === ascentTurnAction) {
+      if (this.pendingFollowUp === "toAscent" && (this.currentStepIndex === 1 || this.currentStepIndex === 2)) {
+        this.pendingFollowUp = null;
+        this.crossfadeTo("UnderwaterAscent", 0.38, THREE.LoopRepeat, 1.0);
+      }
+      return;
+    }
+
+    const surfaceReturnAction = this.actions.get("SurfaceReturn");
+    if (surfaceReturnAction && event.action === surfaceReturnAction) {
+      if (this.pendingFollowUp === "toFloat" && this.currentStepIndex === 0) {
+        this.pendingFollowUp = null;
+        this.crossfadeTo("SurfaceFloat", 0.40, THREE.LoopRepeat, 1.0);
+      }
+      return;
+    }
+
     const duckAction = this.actions.get("DuckDive");
     if (!duckAction || event.action !== duckAction) return;
 
-    if (this.pendingDuckFollowUp === "toSwim" && this.currentStepIndex === 1) {
-      this.pendingDuckFollowUp = null;
+    if (this.pendingFollowUp === "toSwim" && this.currentStepIndex === 1) {
+      this.pendingFollowUp = null;
       this.crossfadeTo("UnderwaterSwim", 0.48, THREE.LoopRepeat, 1.0);
-    } else if (this.pendingDuckFollowUp === "toFloat" && this.currentStepIndex === 0) {
-      this.pendingDuckFollowUp = null;
-      this.crossfadeTo("SurfaceFloat", 0.40, THREE.LoopRepeat, 1.0);
     }
   };
 
@@ -436,6 +471,9 @@ export class FreediverSceneController {
       "DeepDescent",
       "RopeHoldEntry",
       "RopeHoldIdle",
+      "UnderwaterAscent",
+      "AscentTurn",
+      "SurfaceReturn",
     ];
     const loadedClips: DiverClipName[] = [];
 
@@ -479,7 +517,7 @@ export class FreediverSceneController {
 
     this.isFinalHold = active;
     if (active) {
-      this.pendingDuckFollowUp = null;
+      this.pendingFollowUp = null;
       this.currentStepIndex = 3;
       this.targetDepth = STEP_TARGET_DEPTHS[3];
 
@@ -557,8 +595,13 @@ export class FreediverSceneController {
   /** Direct clip preview utility for verification & future transitions */
   public playClip(clipName: DiverClipName) {
     if (this.isDisposed || !this.mixer) return;
-    this.pendingDuckFollowUp = null;
-    if (clipName === "DuckDive" || clipName === "RopeHoldEntry") {
+    this.pendingFollowUp = null;
+    if (
+      clipName === "DuckDive" ||
+      clipName === "RopeHoldEntry" ||
+      clipName === "AscentTurn" ||
+      clipName === "SurfaceReturn"
+    ) {
       this.crossfadeTo(clipName, 0.35, THREE.LoopOnce, 1.0, 0);
     } else {
       this.crossfadeTo(clipName, 0.45, THREE.LoopRepeat, 1.0, 0);
@@ -566,83 +609,104 @@ export class FreediverSceneController {
   }
 
   private applyStepPoseOrClip(stepIndex: number, direction: 1 | -1, immediate: boolean) {
-    const targetClip: DiverClipName =
-      stepIndex === 0
-        ? "SurfaceFloat"
-        : stepIndex === 1
-          ? immediate
-            ? "UnderwaterSwim"
-            : "DuckDive"
-          : stepIndex === 2
-            ? "UnderwaterSwim"
-            : "DeepDescent";
-
     if (this.reducedMotion) {
-      this.pendingDuckFollowUp = null;
+      this.pendingFollowUp = null;
       const staticClip: DiverClipName = this.isFinalHold
         ? "RopeHoldIdle"
         : stepIndex === 0
           ? "SurfaceFloat"
-          : stepIndex === 1
-            ? "DuckDive"
-            : stepIndex === 2
-              ? "UnderwaterSwim"
-              : "DeepDescent";
+          : direction === -1 && (stepIndex === 1 || stepIndex === 2)
+            ? "UnderwaterAscent"
+            : stepIndex === 1
+              ? "DuckDive"
+              : stepIndex === 2
+                ? "UnderwaterSwim"
+                : "DeepDescent";
       this.applyReducedMotionPose(staticClip);
       return;
     }
 
-    const fade = immediate ? 0.05 : 0.42;
+    const fade = immediate ? 0.05 : 0.46;
 
+    // 1. Step 1 (Surface)
     if (stepIndex === 0) {
-      if (!immediate && this.activeClipName === "DuckDive") {
-        // Reverse DuckDive cleanly from current progress back to SurfaceFloat
-        const duckAction = this.actions.get("DuckDive");
-        if (duckAction) {
-          this.pendingDuckFollowUp = "toFloat";
-          duckAction.paused = false;
-          duckAction.enabled = true;
-          duckAction.setLoop(THREE.LoopOnce, 1);
-          duckAction.clampWhenFinished = true;
-          duckAction.timeScale = -1.2;
-          duckAction.play();
+      if (!immediate && direction === -1) {
+        if (this.activeClipName === "SurfaceFloat" || this.activeClipName === "SurfaceReturn") {
+          return;
+        }
+        // Always ascend forward onto the surface via SurfaceReturn -> SurfaceFloat (never reverse DuckDive)
+        if (this.actions.has("SurfaceReturn")) {
+          this.pendingFollowUp = "toFloat";
+          this.crossfadeTo("SurfaceReturn", 0.46, THREE.LoopOnce, 1.05, 0);
           return;
         }
       }
-      if (!immediate && this.activeClipName === "UnderwaterSwim" && direction === -1) {
-        const duckAction = this.actions.get("DuckDive");
-        if (duckAction) {
-          this.pendingDuckFollowUp = "toFloat";
-          const dur = duckAction.getClip().duration;
-          this.crossfadeTo("DuckDive", 0.35, THREE.LoopOnce, -1.25, dur);
-          return;
-        }
-      }
-      this.pendingDuckFollowUp = null;
+      this.pendingFollowUp = null;
       this.crossfadeTo("SurfaceFloat", fade, THREE.LoopRepeat, 1.0);
       return;
     }
 
+    // 2. Step 2 (Shallow water: ~4.2m)
     if (stepIndex === 1) {
       if (direction === 1 && !immediate) {
-        // Forward entry: SurfaceFloat -> DuckDive (one-shot) -> auto-crossfades to UnderwaterSwim
-        this.pendingDuckFollowUp = "toSwim";
+        this.pendingFollowUp = "toSwim";
         this.crossfadeTo("DuckDive", 0.35, THREE.LoopOnce, 1.15, 0);
-      } else {
-        this.pendingDuckFollowUp = null;
-        this.crossfadeTo("UnderwaterSwim", fade, THREE.LoopRepeat, 1.0);
+        return;
       }
-      return;
-    }
 
-    if (stepIndex === 2) {
-      this.pendingDuckFollowUp = null;
+      if (direction === -1 && !immediate) {
+        // Continue climbing smoothly if already in active ascent
+        if (this.activeClipName === "UnderwaterAscent" || this.activeClipName === "AscentTurn") {
+          return;
+        }
+        // If releasing directly from upright RopeHold, crossfade cleanly straight into UnderwaterAscent
+        if (this.activeClipName === "RopeHoldIdle" || this.activeClipName === "RopeHoldEntry") {
+          this.pendingFollowUp = null;
+          this.crossfadeTo("UnderwaterAscent", 0.54, THREE.LoopRepeat, 1.0);
+          return;
+        }
+        // From head-down swim/descent -> smooth U-turn upward into UnderwaterAscent
+        if (this.actions.has("AscentTurn") && this.actions.has("UnderwaterAscent")) {
+          this.pendingFollowUp = "toAscent";
+          this.crossfadeTo("AscentTurn", 0.42, THREE.LoopOnce, 1.12, 0);
+          return;
+        }
+      }
+
+      this.pendingFollowUp = null;
       this.crossfadeTo("UnderwaterSwim", fade, THREE.LoopRepeat, 1.0);
       return;
     }
 
-    this.pendingDuckFollowUp = null;
-    this.crossfadeTo(targetClip, 0.52, THREE.LoopRepeat, 1.0);
+    // 3. Step 3 (Mid ocean: ~9.2m)
+    if (stepIndex === 2) {
+      if (direction === -1 && !immediate) {
+        if (this.activeClipName === "UnderwaterAscent" || this.activeClipName === "AscentTurn") {
+          return;
+        }
+        if (this.activeClipName === "RopeHoldIdle" || this.activeClipName === "RopeHoldEntry") {
+          this.pendingFollowUp = null;
+          this.crossfadeTo("UnderwaterAscent", 0.54, THREE.LoopRepeat, 1.0);
+          return;
+        }
+        if (this.actions.has("AscentTurn") && this.actions.has("UnderwaterAscent")) {
+          this.pendingFollowUp = "toAscent";
+          this.crossfadeTo("AscentTurn", 0.42, THREE.LoopOnce, 1.12, 0);
+          return;
+        }
+        this.pendingFollowUp = null;
+        this.crossfadeTo("UnderwaterAscent", 0.54, THREE.LoopRepeat, 1.0);
+        return;
+      }
+
+      this.pendingFollowUp = null;
+      this.crossfadeTo("UnderwaterSwim", fade, THREE.LoopRepeat, 1.0);
+      return;
+    }
+
+    // 4. Step 4 (Deep water: ~15.5m)
+    this.pendingFollowUp = null;
+    this.crossfadeTo("DeepDescent", 0.54, THREE.LoopRepeat, 1.0);
   }
 
   private crossfadeTo(

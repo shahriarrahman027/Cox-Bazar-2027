@@ -408,9 +408,12 @@ export class OceanParticlesSystem {
     const isSurface = stepIndex === 0;
     const count = isSurface
       ? 3
-      : clipName === "UnderwaterSwim" || clipName === "DuckDive"
+      : clipName === "UnderwaterSwim" ||
+          clipName === "DuckDive" ||
+          clipName === "UnderwaterAscent" ||
+          clipName === "AscentTurn"
         ? 14
-        : clipName === "RopeHoldEntry"
+        : clipName === "RopeHoldEntry" || clipName === "SurfaceReturn"
           ? 9
           : 5;
 
@@ -482,10 +485,14 @@ export class OceanParticlesSystem {
           const isEntering = this.currChest.y < WATER_SURFACE_Y - 0.02 && this.currChest.y > WATER_SURFACE_Y - 3.6;
           finRate = 5.5 + avgKick * 2.2;
           entryRate = isEntering ? 12.0 : 2.5;
-        } else if (activeClip === "UnderwaterSwim") {
+        } else if (activeClip === "UnderwaterSwim" || activeClip === "UnderwaterAscent") {
           // Rhythmic fin-kick turbulence bursts proportional to stroke speed
           finRate = 2.8 + avgKick * 3.4;
           entryRate = 0.9;
+        } else if (activeClip === "AscentTurn" || activeClip === "SurfaceReturn") {
+          // Smooth U-turn / surfacing bubble trail from fin sweep & upper chest
+          finRate = 3.2 + avgKick * 2.2;
+          entryRate = 1.4;
         } else if (activeClip === "DeepDescent") {
           // Calm streamlined descent
           finRate = 1.6 + avgKick * 1.1;
