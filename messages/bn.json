@@ -161,12 +161,26 @@
       }
     },
     "step1": {
-      "destinationLabel": "গন্তব্য",
+      "destinationLabel": "গন্তব্য নির্বাচন",
       "destinationName": "কক্সবাজার",
       "destinationRegion": "চট্টগ্রাম বিভাগ • বাংলাদেশ",
-      "destinationOnlyNote": "বর্তমানে একমাত্র নির্বাচিত গন্তব্য • শীঘ্রই সাজেক, সুন্দরবন ও সিলেট যুক্ত হবে",
+      "destinationBadge": "নির্বাচিত গন্তব্য",
+      "destinationCoastTag": "বঙ্গোপসাগর",
+      "destinationDesc": "পৃথিবীর দীর্ঘতম অবিচ্ছিন্ন বালুকাময় সমুদ্রসৈকত — পাহাড়, মেরিন ড্রাইভ ও সোনালি সূর্যাস্ত।",
+      "destinationOnlyNote": "বর্তমানে একমাত্র খোলা গন্তব্য",
+      "comingSoonLabel": "শীঘ্রই আসছে",
+      "comingSoonPlaces": ["সাজেক ভ্যালি", "সুন্দরবন", "সিলেট"],
+      "datesSectionLabel": "সফরের তারিখ নির্ধারণ",
       "departureDateLabel": "যাত্রার তারিখ",
       "returnDateLabel": "ফেরার তারিখ",
+      "selectDatePlaceholder": "তারিখ বাছুন",
+      "pickDepartureHint": "ক্যালেন্ডার থেকে যাত্রার দিন বেছে নিন",
+      "pickReturnHint": "এবার ফেরার দিন বেছে নিন",
+      "rangeReadyHint": "সফরের তারিখ নিশ্চিত হয়েছে",
+      "clearDates": "তারিখ মুছুন",
+      "prevMonth": "আগের মাস",
+      "nextMonth": "পরের মাস",
+      "unavailableLabel": "অনুপলব্ধ",
       "durationPreview": "মোট সফরকাল: {days} দিন • {nights} রাত"
     },
     "step2": {

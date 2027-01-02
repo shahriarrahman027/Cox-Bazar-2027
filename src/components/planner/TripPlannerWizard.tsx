@@ -8,13 +8,11 @@ import {
   ArrowRight,
   Building2,
   Bus,
-  Calendar,
   Check,
   CheckCircle2,
   Compass,
   Crown,
   Lock,
-  MapPin,
   Minus,
   Monitor,
   Moon,
@@ -29,6 +27,7 @@ import {
   Wallet,
   Waves,
 } from "lucide-react";
+import { Step1DestinationDates } from "@/components/planner/Step1DestinationDates";
 import dynamic from "next/dynamic";
 import { useTheme } from "next-themes";
 import { useLocale } from "@/hooks/useLocale";
@@ -644,123 +643,24 @@ export function TripPlannerWizard() {
 
                 {/* STEP 1: Destination & Dates */}
                 {stepIndex === 0 && (
-                  <div className="space-y-5">
-                    <div>
-                      <span className={cn("block text-xs font-semibold", labelTextClass)}>
-                        {p.step1.destinationLabel}
-                      </span>
-                      <div className="mt-2 flex items-center justify-between gap-3 rounded-2xl border border-white/25 bg-[#031422]/42 px-4 py-3.5 text-white backdrop-blur-md">
-                        <div className="flex items-center gap-3">
-                          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#9BD2E0]/20 text-[#D9EEF4]">
-                            <MapPin className="h-5 w-5" />
-                          </span>
-                          <div>
-                            <p className="text-base font-bold">
-                              {p.step1.destinationName}
-                            </p>
-                            <p className="text-xs text-[#C4D7E5]">
-                              {p.step1.destinationRegion}
-                            </p>
-                          </div>
-                        </div>
-                        <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#9BD2E0]/25 text-[#D9EEF4]">
-                          <Check className="h-3.5 w-3.5" />
-                        </span>
-                      </div>
-                      <p className="mt-1.5 text-xs text-[#D4E6F1] drop-shadow-[0_1px_4px_rgba(0,0,0,0.45)]">
-                        {p.step1.destinationOnlyNote}
-                      </p>
-                    </div>
-
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      <div>
-                        <label
-                          htmlFor="departureDate"
-                          className={cn("block text-xs font-semibold", labelTextClass)}
-                        >
-                          {p.step1.departureDateLabel}{" "}
-                          <span className="text-[#F28C52]">*</span>
-                        </label>
-                        <div className="relative mt-1.5">
-                          <Calendar className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#B8DFE8]" />
-                          <input
-                            id="departureDate"
-                            type="date"
-                            required
-                            value={formData.departureDate}
-                            onChange={(e) => {
-                              const nextDeparture = e.target.value;
-                              clearFieldError("departureDate");
-                              clearFieldError("returnDate");
-                              setFormData((prev) => ({
-                                ...prev,
-                                departureDate: nextDeparture,
-                              }));
-                            }}
-                            style={{ colorScheme: "dark" }}
-                            className={cn(
-                              "w-full rounded-xl border py-2.5 pl-10 pr-3.5 text-sm font-medium outline-none focus:ring-2",
-                              inputBaseClass
-                            )}
-                          />
-                        </div>
-                        {errors.departureDate ? (
-                          <p role="alert" className={cn("mt-1.5 text-xs font-medium", errorTextClass)}>
-                            {errors.departureDate}
-                          </p>
-                        ) : null}
-                      </div>
-
-                      <div>
-                        <label
-                          htmlFor="returnDate"
-                          className={cn("block text-xs font-semibold", labelTextClass)}
-                        >
-                          {p.step1.returnDateLabel}{" "}
-                          <span className="text-[#F28C52]">*</span>
-                        </label>
-                        <div className="relative mt-1.5">
-                          <Calendar className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#B8DFE8]" />
-                          <input
-                            id="returnDate"
-                            type="date"
-                            required
-                            min={formData.departureDate || undefined}
-                            value={formData.returnDate}
-                            onChange={(e) => {
-                              const nextReturn = e.target.value;
-                              clearFieldError("returnDate");
-                              setFormData((prev) => ({
-                                ...prev,
-                                returnDate: nextReturn,
-                              }));
-                            }}
-                            style={{ colorScheme: "dark" }}
-                            className={cn(
-                              "w-full rounded-xl border py-2.5 pl-10 pr-3.5 text-sm font-medium outline-none focus:ring-2",
-                              inputBaseClass
-                            )}
-                          />
-                        </div>
-                        {errors.returnDate ? (
-                          <p role="alert" className={cn("mt-1.5 text-xs font-medium", errorTextClass)}>
-                            {errors.returnDate}
-                          </p>
-                        ) : null}
-                      </div>
-                    </div>
-
-                    {durationDays !== null ? (
-                      <div className="rounded-xl border border-white/22 bg-[#031422]/40 px-4 py-2.5 text-xs font-semibold text-[#D9EEF4] backdrop-blur-md">
-                        {p.step1.durationPreview
-                          .replace("{days}", toLocaleDigits(durationDays, locale))
-                          .replace(
-                            "{nights}",
-                            toLocaleDigits(Math.max(0, durationDays - 1), locale)
-                          )}
-                      </div>
-                    ) : null}
-                  </div>
+                  <Step1DestinationDates
+                    locale={locale}
+                    copy={p.step1}
+                    departureDate={formData.departureDate}
+                    returnDate={formData.returnDate}
+                    durationDays={durationDays}
+                    departureError={errors.departureDate}
+                    returnError={errors.returnDate}
+                    onDatesChange={(nextDeparture, nextReturn) => {
+                      clearFieldError("departureDate");
+                      clearFieldError("returnDate");
+                      setFormData((prev) => ({
+                        ...prev,
+                        departureDate: nextDeparture,
+                        returnDate: nextReturn,
+                      }));
+                    }}
+                  />
                 )}
 
                 {/* STEP 2: Travelers */}

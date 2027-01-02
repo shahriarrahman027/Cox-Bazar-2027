@@ -337,38 +337,38 @@ export class OceanEnvironment {
     uCameraDepth: { value: 0.0 },
   };
 
-  // Scratch colors to keep update loop allocation-free
-  private readonly cSkyHoriz = new THREE.Color(0xbcd6df);
-  private readonly cSkyZenith = new THREE.Color(0x5e8fa8);
-  private readonly cShallowWater = new THREE.Color(0x16808c);
-  private readonly cDeepWater = new THREE.Color(0x07344a);
+  // Scratch colors calibrated for coastal daylight -> turquoise shallow -> cool pelagic -> deep sapphire-indigo
+  private readonly cSkyHoriz = new THREE.Color(0xc2dce4);
+  private readonly cSkyZenith = new THREE.Color(0x5c96b2);
+  private readonly cShallowWater = new THREE.Color(0x188c96);
+  private readonly cDeepWater = new THREE.Color(0x093c54);
 
-  private readonly cAboveFog = new THREE.Color(0x9ec0cc);
-  private readonly cShallowFog = new THREE.Color(0x115f6f);
-  private readonly cMidFog = new THREE.Color(0x093a53);
-  private readonly cAbyssFog = new THREE.Color(0x041a2b);
+  private readonly cAboveFog = new THREE.Color(0xb8d4dd);
+  private readonly cShallowFog = new THREE.Color(0x146d7a);
+  private readonly cMidFog = new THREE.Color(0x0b4764);
+  private readonly cAbyssFog = new THREE.Color(0x07263d);
   private readonly workFog = new THREE.Color();
 
-  private readonly cTopShallow = new THREE.Color(0x2899a4);
-  private readonly cTopDeep = new THREE.Color(0x0a3958);
-  private readonly cMidShallow = new THREE.Color(0x0f5d6e);
-  private readonly cMidDeep = new THREE.Color(0x06253c);
-  private readonly cBotShallow = new THREE.Color(0x072c3c);
-  private readonly cBotDeep = new THREE.Color(0x020d17);
+  private readonly cTopShallow = new THREE.Color(0x2ca2ac);
+  private readonly cTopDeep = new THREE.Color(0x114f74);
+  private readonly cMidShallow = new THREE.Color(0x116676);
+  private readonly cMidDeep = new THREE.Color(0x09314d);
+  private readonly cBotShallow = new THREE.Color(0x083447);
+  private readonly cBotDeep = new THREE.Color(0x041828);
 
   private readonly cSunSurface = new THREE.Color(0xfff5e4);
-  private readonly cSunShallow = new THREE.Color(0x9ce2ea);
-  private readonly cSunDeep = new THREE.Color(0x3f84ad);
+  private readonly cSunShallow = new THREE.Color(0xa6e6eb);
+  private readonly cSunDeep = new THREE.Color(0x4b93bf);
 
-  private readonly cHemiSkySurface = new THREE.Color(0xdcf0f7);
-  private readonly cHemiGroundSurface = new THREE.Color(0x155261);
-  private readonly cHemiSkyShallow = new THREE.Color(0x63c2cf);
-  private readonly cHemiGroundShallow = new THREE.Color(0x072434);
-  private readonly cHemiSkyDeep = new THREE.Color(0x21597c);
-  private readonly cHemiGroundDeep = new THREE.Color(0x020c15);
+  private readonly cHemiSkySurface = new THREE.Color(0xe0f2f8);
+  private readonly cHemiGroundSurface = new THREE.Color(0x165a69);
+  private readonly cHemiSkyShallow = new THREE.Color(0x6ecad6);
+  private readonly cHemiGroundShallow = new THREE.Color(0x092c3e);
+  private readonly cHemiSkyDeep = new THREE.Color(0x2b6b91);
+  private readonly cHemiGroundDeep = new THREE.Color(0x041522);
 
-  private readonly cRimShallow = new THREE.Color(0x88d4e6);
-  private readonly cRimDeep = new THREE.Color(0x4792ba);
+  private readonly cRimShallow = new THREE.Color(0x8ed8ea);
+  private readonly cRimDeep = new THREE.Color(0x5aa6d0);
 
   private elapsedTime = 0;
 
@@ -376,7 +376,7 @@ export class OceanEnvironment {
     this.scene = scene;
 
     // 1. Coastal atmospheric fog (updated continuously with depth & waterline crossing)
-    this.fog = new THREE.FogExp2(0x9ec0cc, 0.014);
+    this.fog = new THREE.FogExp2(0xb8d4dd, 0.013);
     this.scene.fog = this.fog;
     this.scene.background = this.cShallowFog.clone();
 
@@ -446,7 +446,7 @@ export class OceanEnvironment {
         uTime: { value: 0 },
         uWaterY: { value: WATER_SURFACE_Y },
         uOpacityScale: { value: 0.0 },
-        uShaftColor: { value: new THREE.Color(0x9ce2e8) },
+        uShaftColor: { value: new THREE.Color(0xa6e6eb) },
       },
     });
 
@@ -570,13 +570,12 @@ export class OceanEnvironment {
 
            // Soft analytical cellular-wave caustic filament pattern (zero texture fetches)
            float sampleCausticField(vec2 p, float t) {
-             vec2 a = p * 2.15 + vec2(t * 0.42, -t * 0.31);
-             vec2 b = p * 3.05 + vec2(-t * 0.37, t * 0.48);
-             float w1 = sin(a.x + sin(a.y * 1.3 + t * 0.7)) * cos(a.y - cos(a.x * 1.15 - t * 0.6));
-             float w2 = sin(b.x * 0.9 - cos(b.y * 1.25 + t * 0.8)) * cos(b.y * 1.1 + sin(b.x * 1.2 - t * 0.5));
-             float ridge1 = 1.0 - abs(w1);
-             float ridge2 = 1.0 - abs(w2);
-             return pow(clamp(ridge1 * 0.55 + ridge2 * 0.45, 0.0, 1.0), 4.0);
+             vec2 a = p * 2.05 + vec2(t * 0.40, -t * 0.29);
+             vec2 b = p * 3.15 + vec2(-t * 0.35, t * 0.46);
+             float w1 = sin(a.x + sin(a.y * 1.28 + t * 0.68)) * cos(a.y - cos(a.x * 1.12 - t * 0.58));
+             float w2 = sin(b.x * 0.92 - cos(b.y * 1.22 + t * 0.76)) * cos(b.y * 1.08 + sin(b.x * 1.18 - t * 0.48));
+             float ridge = clamp((1.0 - abs(w1)) * 0.55 + (1.0 - abs(w2)) * 0.45, 0.0, 1.0);
+             return pow(ridge, 3.2) * 0.65 + pow(ridge, 6.0) * 0.35;
            }`
         )
         .replace(
@@ -630,11 +629,11 @@ export class OceanEnvironment {
     // Depth factor 0..1 across [0m surface .. 15.5m deep descent]
     const camSubDepth = Math.max(0.0, WATER_SURFACE_Y - camera.position.y);
     const depthNorm = THREE.MathUtils.clamp(diverDepthMeters / 15.5, 0.0, 1.0);
-    const shallowToDeep = THREE.MathUtils.smoothstep(depthNorm, 0.15, 1.0);
+    const shallowToDeep = THREE.MathUtils.smoothstep(depthNorm, 0.14, 1.0);
     const aboveBlend = THREE.MathUtils.clamp((camera.position.y - (WATER_SURFACE_Y - 0.16)) / 0.30, 0.0, 1.0);
 
     this.causticsUniforms.uCameraDepth.value = camSubDepth;
-    this.causticsUniforms.uCausticStrength.value = THREE.MathUtils.lerp(0.32, 0.05, shallowToDeep);
+    this.causticsUniforms.uCausticStrength.value = THREE.MathUtils.lerp(0.34, 0.06, shallowToDeep);
 
     // Backdrop water column palette
     (this.skyMat.uniforms.uColTop.value as THREE.Color).copy(this.cTopShallow).lerp(this.cTopDeep, shallowToDeep);
@@ -642,47 +641,50 @@ export class OceanEnvironment {
     (this.skyMat.uniforms.uColAbyss.value as THREE.Color).copy(this.cBotShallow).lerp(this.cBotDeep, shallowToDeep);
     this.skyMat.uniforms.uAboveWaterBlend.value = aboveBlend;
 
-    // Smoothly transition FogExp2 between clear coastal horizon haze (above surface) and turquoise -> deep blue water
-    if (depthNorm < 0.55) {
-      const k = THREE.MathUtils.clamp(depthNorm / 0.55, 0.0, 1.0);
+    // Smoothly transition FogExp2 between clear coastal horizon haze (above surface) and turquoise -> cool blue -> deep sapphire
+    if (depthNorm < 0.56) {
+      const k = THREE.MathUtils.clamp(depthNorm / 0.56, 0.0, 1.0);
       this.workFog.copy(this.cShallowFog).lerp(this.cMidFog, k);
     } else {
-      const k = THREE.MathUtils.clamp((depthNorm - 0.55) / 0.45, 0.0, 1.0);
+      const k = THREE.MathUtils.clamp((depthNorm - 0.56) / 0.44, 0.0, 1.0);
       this.workFog.copy(this.cMidFog).lerp(this.cAbyssFog, k);
     }
 
     this.fog.color.copy(this.workFog).lerp(this.cAboveFog, aboveBlend);
-    const underFogDensity = THREE.MathUtils.lerp(0.032, 0.068, shallowToDeep);
-    this.fog.density = THREE.MathUtils.lerp(underFogDensity, 0.013, aboveBlend);
+    const underFogDensity = THREE.MathUtils.lerp(0.028, 0.056, shallowToDeep);
+    this.fog.density = THREE.MathUtils.lerp(underFogDensity, 0.012, aboveBlend);
     this.waterMat.uniforms.uFogDensity.value = this.fog.density;
     (this.scene.background as THREE.Color).copy(this.fog.color);
 
     // Underwater sunlight curtains visible only after entering water, softening cleanly in deeper ocean
     const underVisibility = 1.0 - aboveBlend;
-    const shaftDepthFade = 1.0 - THREE.MathUtils.smoothstep(diverDepthMeters, 3.5, 14.0);
-    this.shaftMat.uniforms.uOpacityScale.value = underVisibility * (0.35 + 0.65 * shaftDepthFade) * (reducedMotion ? 0.0 : 0.75);
+    const shaftDepthFade = 1.0 - THREE.MathUtils.smoothstep(diverDepthMeters, 3.2, 13.8);
+    this.shaftMat.uniforms.uOpacityScale.value = underVisibility * (0.30 + 0.70 * shaftDepthFade) * (reducedMotion ? 0.0 : 0.72);
     this.shaftGroup.visible = this.shaftMat.uniforms.uOpacityScale.value > 0.005;
-    this.shaftGroup.position.set(camera.position.x * 0.35, 0, camera.position.z * 0.35);
+    this.shaftGroup.position.set(camera.position.x * 0.52, 0, camera.position.z * 0.42);
 
-    // Depth-attenuated 3-point sunlight & ambient seawater fill (keeps freediver crisp & legible at every depth)
+    // Synchronize IBL reflection intensity + 3-point coastal sunlight so diver, buoy, rope & sea life stay crisp at every depth
+    const underEnv = THREE.MathUtils.lerp(0.62, 0.36, shallowToDeep);
+    this.scene.environmentIntensity = THREE.MathUtils.lerp(underEnv, 0.86, aboveBlend);
+
     const isSurface = aboveBlend > 0.5;
     if (isSurface) {
       this.sunLight.color.copy(this.cSunShallow).lerp(this.cSunSurface, aboveBlend);
-      this.sunLight.intensity = THREE.MathUtils.lerp(1.75, 2.30, aboveBlend);
+      this.sunLight.intensity = THREE.MathUtils.lerp(1.78, 2.22, aboveBlend);
       this.hemiLight.color.copy(this.cHemiSkyShallow).lerp(this.cHemiSkySurface, aboveBlend);
       this.hemiLight.groundColor.copy(this.cHemiGroundShallow).lerp(this.cHemiGroundSurface, aboveBlend);
-      this.hemiLight.intensity = THREE.MathUtils.lerp(0.82, 0.90, aboveBlend);
+      this.hemiLight.intensity = THREE.MathUtils.lerp(0.84, 0.90, aboveBlend);
     } else {
       this.sunLight.color.copy(this.cSunShallow).lerp(this.cSunDeep, shallowToDeep);
-      this.sunLight.intensity = THREE.MathUtils.lerp(1.75, 0.88, shallowToDeep);
+      this.sunLight.intensity = THREE.MathUtils.lerp(1.78, 1.14, shallowToDeep);
       this.hemiLight.color.copy(this.cHemiSkyShallow).lerp(this.cHemiSkyDeep, shallowToDeep);
       this.hemiLight.groundColor.copy(this.cHemiGroundShallow).lerp(this.cHemiGroundDeep, shallowToDeep);
-      this.hemiLight.intensity = THREE.MathUtils.lerp(0.82, 0.56, shallowToDeep);
+      this.hemiLight.intensity = THREE.MathUtils.lerp(0.84, 0.62, shallowToDeep);
     }
 
-    this.fillLight.intensity = THREE.MathUtils.lerp(0.75, 0.42, shallowToDeep);
+    this.fillLight.intensity = THREE.MathUtils.lerp(0.76, 0.54, shallowToDeep);
     this.rimLight.color.copy(this.cRimShallow).lerp(this.cRimDeep, shallowToDeep);
-    this.rimLight.intensity = THREE.MathUtils.lerp(1.10, 0.95, shallowToDeep);
+    this.rimLight.intensity = THREE.MathUtils.lerp(1.12, 1.18, shallowToDeep);
   }
 
   public getFogColor(): THREE.Color {

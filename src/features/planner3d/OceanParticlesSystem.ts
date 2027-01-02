@@ -86,14 +86,14 @@ const PARTICLES_FRAGMENT_SHADER = /* glsl */ `
     vec3 deepColor = mix(vec3(0.24, 0.49, 0.62), vec3(0.32, 0.56, 0.66), vTone);
     vec3 col = mix(shallowColor, deepColor, smoothstep(0.08, 0.95, depthT));
 
-    // Faint shallow sunlight illumination boost
-    float sunBoost = (0.28 + 0.72 * exp(-vSubDepth * 0.10)) * (0.85 + uCausticStrength * 0.55);
+    // Faint shallow sunlight illumination boost calibrated with natural underwater absorption
+    float sunBoost = (0.34 + 0.66 * exp(-vSubDepth * 0.09)) * (0.85 + uCausticStrength * 0.50);
     col *= sunBoost * vShimmer;
 
     float fogFactor = exp(-pow(vViewDist * uFogDensity, 2.0));
     col = mix(uFogColor, col, clamp(fogFactor, 0.0, 1.0));
 
-    float baseAlpha = mix(0.34, 0.16, depthT);
+    float baseAlpha = mix(0.32, 0.17, depthT);
     float alpha = disc * vWaterClip * baseAlpha * clamp(fogFactor, 0.0, 1.0);
     if (alpha < 0.003) discard;
 
