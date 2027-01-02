@@ -9,6 +9,7 @@ import {
   CloudMoon,
   CloudRain,
   CloudSun,
+  MapPin,
   Moon,
   Sun,
   Sunrise,
@@ -19,6 +20,7 @@ import type { Locale } from "@/types/trip";
 import { cn, toLocaleDigits } from "@/lib/utils";
 
 export interface CoastalInfoCopy {
+  destinationName: string;
   timezoneNote: string;
   timePeriods: {
     morning: string;
@@ -134,6 +136,35 @@ function TimePeriodIcon({
   }
 }
 
+function getPeriodTone(period: TimePeriodKey): {
+  iconClass: string;
+  dotClass: string;
+} {
+  switch (period) {
+    case "morning":
+      return {
+        iconClass: "text-[#FDE68A]",
+        dotClass: "bg-[#FBBF24]",
+      };
+    case "noon":
+    case "afternoon":
+      return {
+        iconClass: "text-[#FCD34D]",
+        dotClass: "bg-[#F59E0B]",
+      };
+    case "evening":
+      return {
+        iconClass: "text-[#FDBA74]",
+        dotClass: "bg-[#FB923C]",
+      };
+    case "night":
+      return {
+        iconClass: "text-[#BAE6FD]",
+        dotClass: "bg-[#7DD3FC]",
+      };
+  }
+}
+
 function resolveWeatherConditionKey(code: number | null): WeatherConditionKey {
   if (code === 0) return "clear";
   if (code === 1 || code === 2) return "partlyCloudy";
@@ -144,6 +175,24 @@ function resolveWeatherConditionKey(code: number | null): WeatherConditionKey {
   if (code !== null && code >= 80 && code <= 82) return "showers";
   if (code !== null && code >= 95) return "storm";
   return "partlyCloudy";
+}
+
+function getWeatherAccentClass(condition: WeatherConditionKey, isDay: boolean): string {
+  switch (condition) {
+    case "clear":
+      return isDay ? "text-[#FDE047]" : "text-[#BAE6FD]";
+    case "partlyCloudy":
+      return isDay ? "text-[#FDE68A]" : "text-[#CBD5E1]";
+    case "cloudy":
+    case "fog":
+      return "text-[#CBD5E1]";
+    case "drizzle":
+    case "rain":
+    case "showers":
+      return "text-[#7DD3FC]";
+    case "storm":
+      return "text-[#93C5FD]";
+  }
 }
 
 function WeatherConditionIcon({
@@ -285,7 +334,6 @@ export function CoastalStatusBar({
       } catch (err) {
         if (controller.signal.aborted || isDisposed) return;
         setWeatherState((prev) => {
-          // Keep existing cached weather if a background refresh fails intermittently
           if (prev && prev.destination === destination && prev.status === "ready") {
             return prev;
           }
@@ -332,69 +380,94 @@ export function CoastalStatusBar({
   const now = new Date();
   const dhaka = formatDhakaDateTime(now, locale);
   const periodLabel = copy.timePeriods[dhaka.period];
+  const periodTone = getPeriodTone(dhaka.period);
 
   const isLoading = !weatherState || weatherState.destination !== destination;
   const isError = !isLoading && weatherState.status === "error";
   const weatherConditionKey = resolveWeatherConditionKey(weatherState?.weatherCode ?? null);
   const weatherIsDay = weatherState?.isDay ?? true;
+  const weatherAccentClass = getWeatherAccentClass(weatherConditionKey, weatherIsDay);
 
   return (
     <aside
-      aria-label={`${dhaka.dayDate} · ${copy.todayWeather}`}
+      aria-label={`${dhaka.dayDate} · ${copy.destinationName} · ${copy.todayWeather}`}
       className={cn(
-        "pointer-events-none fixed inset-x-3 bottom-2 z-20 flex items-center justify-between gap-3 select-none md:inset-x-auto md:top-13 md:right-5 md:bottom-auto md:flex-col md:items-end md:gap-1 lg:right-7 xl:right-8",
-        "[text-shadow:0_1px_10px_rgba(3,16,30,0.78),0_1px_3px_rgba(3,16,30,0.62)]",
+        "pointer-events-none fixed inset-x-3 bottom-2 z-20 select-none md:inset-x-auto md:top-13 md:right-5 md:bottom-auto lg:right-7 xl:right-8",
+        "flex items-center justify-between gap-3 rounded-2xl border border-white/14 bg-[#041826]/36 px-3 py-2 text-white shadow-[0_8px_24px_rgba(2,10,20,0.24)] backdrop-blur-md",
+        "md:min-w-[218px] md:flex-col md:items-end md:gap-2 md:px-3.5 md:py-2.5",
         className
       )}
     >
-      {/* Extreme Top-Right Date, Time & Bangladesh Time-of-Day */}
-      <div className="flex flex-col items-start md:items-end">
-        <div className="flex items-center gap-1.5 text-[11px] font-medium tracking-wide text-white/95 sm:text-xs">
+      {/* Bangladesh Local Date, Time & Time-of-Day Context */}
+      <div className="flex flex-col items-start md:w-full md:items-end">
+        <div className="flex items-center gap-1.5 text-[11px] font-medium tracking-wide text-white/90">
+          <span
+            aria-hidden="true"
+            className={cn("h-1.5 w-1.5 rounded-full", periodTone.dotClass)}
+          />
           <TimePeriodIcon
             period={dhaka.period}
-            className="h-3.5 w-3.5 shrink-0 text-[#FDE68A] dark:text-[#BAE6FD]"
+            className={cn("h-3.5 w-3.5 shrink-0", periodTone.iconClass)}
           />
           <span>{periodLabel}</span>
-          <span aria-hidden="true" className="text-white/45">
+          <span aria-hidden="true" className="text-white/35">
             ·
           </span>
-          <span className="text-white/90">{dhaka.dayDate}</span>
+          <span className="text-white/80">{dhaka.dayDate}</span>
         </div>
-        <div className="mt-0.5 flex items-baseline gap-1.5">
-          <time className="text-sm font-semibold tabular-nums tracking-tight text-white sm:text-[15px]">
+
+        <div className="mt-0.5 flex items-baseline gap-1.5 md:justify-end">
+          <time className="text-[15px] leading-tight font-semibold tabular-nums tracking-tight text-white sm:text-[17px]">
             {dhaka.time}
           </time>
-          <span className="text-[10px] font-semibold tracking-wider text-[#BAE6FD]/90 uppercase">
+          <span className="text-[9.5px] font-semibold tracking-[0.12em] text-[#BAE6FD]/85 uppercase">
             {copy.timezoneNote}
           </span>
         </div>
       </div>
 
-      {/* Compact Today's Coastal Weather */}
-      <div className="flex flex-col items-end text-right">
-        <span className="text-[10px] font-medium tracking-wide text-[#BAE6FD]/90">
-          {copy.todayWeather}
-        </span>
+      {/* Hairline Separator */}
+      <div
+        aria-hidden="true"
+        className="h-7 w-px shrink-0 bg-white/14 md:h-px md:w-full"
+      />
+
+      {/* Integrated Live Weather for Selected Destination */}
+      <div className="flex flex-col items-end text-right md:w-full">
+        <div className="flex items-center justify-end gap-1.5 text-[10px] tracking-wide">
+          <span className="inline-flex items-center gap-1 font-semibold text-white/90">
+            <MapPin className="h-2.5 w-2.5 text-[#7DD3FC]" />
+            {copy.destinationName}
+          </span>
+          <span aria-hidden="true" className="text-white/30">
+            ·
+          </span>
+          <span className="text-[#BAE6FD]/85">{copy.todayWeather}</span>
+        </div>
 
         {isLoading ? (
-          <span className="mt-0.5 text-[11px] text-white/75">{copy.loadingWeather}</span>
+          <span className="mt-1 text-[11px] text-white/70">{copy.loadingWeather}</span>
         ) : isError || weatherState.temperatureC === null ? (
-          <span className="mt-0.5 text-[11px] text-white/75">{copy.weatherUnavailable}</span>
+          <span className="mt-1 text-[11px] text-white/70">{copy.weatherUnavailable}</span>
         ) : (
-          <div className="mt-0.5 flex items-center justify-end gap-1.5 text-xs text-white/95">
-            <WeatherConditionIcon
-              condition={weatherConditionKey}
-              isDay={weatherIsDay}
-              className="h-3.5 w-3.5 shrink-0 text-[#E0F2FE]"
-            />
-            <span className="font-semibold tabular-nums">
-              {toLocaleDigits(String(weatherState.temperatureC), locale)}°C
-            </span>
-            <span className="text-white/85">{copy.weatherConditions[weatherConditionKey]}</span>
+          <div className="mt-1 flex flex-wrap items-center justify-end gap-x-2 gap-y-0.5">
+            <div className="flex items-center gap-1.5">
+              <WeatherConditionIcon
+                condition={weatherConditionKey}
+                isDay={weatherIsDay}
+                className={cn("h-4 w-4 shrink-0", weatherAccentClass)}
+              />
+              <span className="text-sm leading-none font-semibold tabular-nums text-white sm:text-[15px]">
+                {toLocaleDigits(String(weatherState.temperatureC), locale)}°C
+              </span>
+              <span className="text-[11.5px] font-medium text-white/88">
+                {copy.weatherConditions[weatherConditionKey]}
+              </span>
+            </div>
+
             {weatherState.feelsLikeC !== null && (
-              <span className="hidden items-center gap-0.5 text-[10.5px] text-white/70 lg:inline-flex">
-                <span aria-hidden="true">·</span>
-                <Thermometer className="h-2.5 w-2.5 text-[#BAE6FD]/80" />
+              <span className="hidden items-center gap-0.5 text-[10.5px] text-white/68 sm:inline-flex">
+                <Thermometer className="h-2.5 w-2.5 text-[#BAE6FD]/75" />
                 {copy.feelsLike.replace(
                   "{temp}",
                   toLocaleDigits(String(weatherState.feelsLikeC), locale)

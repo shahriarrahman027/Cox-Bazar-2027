@@ -16,6 +16,18 @@ const ROCK_COUNT = 14;
 
 export const SEABED_BASE_Y = -18.55;
 
+export type NearbySpeciesKey =
+  | "sardines"
+  | "seaTurtle"
+  | "coastalFish"
+  | "mackerel"
+  | "jellyfish"
+  | "dolphins"
+  | "mantaRay"
+  | "barracuda"
+  | "stingray"
+  | "seabedLife";
+
 interface FishOrbit {
   cx: number;
   cy: number;
@@ -1341,6 +1353,95 @@ export class MarineLifeSystem {
       }
       this.shrimpGroup.instanceMatrix.needsUpdate = true;
     }
+  }
+
+  public getNearbySpecies(diverWorldY: number, diverDepth: number): NearbySpeciesKey | null {
+    if (!this.isLoaded || this.isDisposed || diverDepth < 1.25) {
+      return null;
+    }
+
+    const t = this.elapsedTime + 2.4;
+    let bestSpecies: NearbySpeciesKey | null = null;
+    let bestScore = Infinity;
+
+    const consider = (key: NearbySpeciesKey, score: number) => {
+      if (score < bestScore) {
+        bestScore = score;
+        bestSpecies = key;
+      }
+    };
+
+    // Sea turtles (upper sunlit to shallow transition)
+    if (this.turtleMesh) {
+      const distY = Math.abs(this.turtleMesh.position.y - diverWorldY);
+      const nearBias = this.turtleMesh.position.x > -4.0 ? -0.35 : 0.25;
+      if (distY < 2.6) consider("seaTurtle", distY + nearBias);
+    }
+    if (this.youngTurtleMesh) {
+      const distY = Math.abs(this.youngTurtleMesh.position.y - diverWorldY);
+      if (distY < 2.4) consider("seaTurtle", distY + 0.1);
+    }
+
+    // Coordinated sardine schools (-1.6m .. -5.8m)
+    if (this.sardineSchool) {
+      const yTop = -2.35 + Math.sin(t * 0.34 + 0.4) * 0.25;
+      const yLow = -5.05 + Math.sin(t * 0.29 + 2.9) * 0.35;
+      const distY = Math.min(Math.abs(yTop - diverWorldY), Math.abs(yLow - diverWorldY));
+      if (distY < 2.4) consider("sardines", distY + 0.25);
+    }
+
+    // Coastal fish orbits (-2.8m .. -6.7m)
+    if (this.fishSchool) {
+      const distY = Math.abs(-4.35 - diverWorldY);
+      if (distY < 2.4) consider("coastalFish", distY + 0.45);
+    }
+
+    // Indian mackerel pods (-5.4m .. -10.8m)
+    if (this.mackerelPod) {
+      const distY = Math.min(Math.abs(-6.35 - diverWorldY), Math.abs(-9.85 - diverWorldY));
+      if (distY < 2.5) consider("mackerel", distY + 0.30);
+    }
+
+    // Moon jellyfish (-4.75m .. -12.95m)
+    if (this.jellyfishGroup) {
+      const jellyY = [-4.75, -6.55, -8.35, -9.95, -11.35, -12.95];
+      let minJelly = Infinity;
+      for (const y of jellyY) {
+        minJelly = Math.min(minJelly, Math.abs(y - diverWorldY));
+      }
+      if (minJelly < 2.2) consider("jellyfish", minJelly + 0.40);
+    }
+
+    // Distant coastal dolphins (-7.5m .. -9.8m)
+    if (this.dolphinPair) {
+      const y = -8.45 + Math.sin((t * 0.145 + 0.5) * 2.0) * 0.85;
+      const xBias = Math.cos(t * 0.145 + 0.5) > 0 ? -0.25 : 0.45;
+      const distY = Math.abs(y - diverWorldY);
+      if (distY < 2.6) consider("dolphins", distY + xBias);
+    }
+
+    // Deep-water manta ray (~ -12.6m)
+    if (this.mantaMesh) {
+      const distY = Math.abs(this.mantaMesh.position.y - diverWorldY);
+      const nearBias = this.mantaMesh.position.x > -9.0 ? -0.3 : 0.3;
+      if (distY < 3.4) consider("mantaRay", distY + nearBias);
+    }
+
+    // Solitary barracudas (-11.9m .. -15.2m)
+    if (this.barracudaPair) {
+      const distY = Math.min(Math.abs(-11.9 - diverWorldY), Math.abs(-15.2 - diverWorldY));
+      if (distY < 2.5) consider("barracuda", distY + 0.35);
+    }
+
+    // Benthic sandy seabed species visible below during deep water & rope hold
+    if (diverDepth >= 13.0 && this.seabedGroup.visible) {
+      if (this.stingrayPair) {
+        consider("stingray", Math.abs(-18.2 - diverWorldY) - 1.2);
+      }
+      consider("seabedLife", Math.abs(-18.4 - diverWorldY) - 0.85);
+    }
+
+    return bestSpecies;
   }
 
   public dispose() {

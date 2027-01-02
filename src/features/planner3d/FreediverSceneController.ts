@@ -4,7 +4,7 @@ import { GLTFLoader, type GLTF } from "three/examples/jsm/loaders/GLTFLoader.js"
 import { OceanEnvironment, STEP_TARGET_DEPTHS, WATER_SURFACE_Y } from "./OceanEnvironment";
 import { DiveBuoyRig } from "./DiveBuoyRig";
 import { OceanParticlesSystem } from "./OceanParticlesSystem";
-import { MarineLifeSystem } from "./MarineLifeSystem";
+import { MarineLifeSystem, type NearbySpeciesKey } from "./MarineLifeSystem";
 
 export type DiverClipName =
   | "SurfaceFloat"
@@ -32,9 +32,20 @@ export interface FreediverTelemetry {
   targetDepthMeters: number;
   visibilityMeters: number | null;
   activeClip: DiverClipName | null;
+  nearbySpecies: NearbySpeciesKey | null;
   stepIndex: number;
   direction: 1 | -1;
   isFinalHold: boolean;
+}
+
+export interface DiverScreenAnchor {
+  x: number;
+  y: number;
+  minX: number;
+  maxX: number;
+  minY: number;
+  maxY: number;
+  visible: boolean;
 }
 
 export interface FreediverSceneOptions {
@@ -47,7 +58,7 @@ export interface FreediverSceneOptions {
   reducedMotion: boolean;
   onStatusChange?: (status: FreediverSceneStatus) => void;
   onTelemetry?: (telemetry: FreediverTelemetry) => void;
-  onScreenAnchor?: (x: number, y: number, visible: boolean) => void;
+  onScreenAnchor?: (anchor: DiverScreenAnchor) => void;
   onFinalHoldSettled?: () => void;
 }
 
@@ -203,7 +214,7 @@ export class FreediverSceneController {
   private readonly container: HTMLElement;
   private readonly onStatusChange?: (status: FreediverSceneStatus) => void;
   private readonly onTelemetry?: (telemetry: FreediverTelemetry) => void;
-  private readonly onScreenAnchor?: (x: number, y: number, visible: boolean) => void;
+  private readonly onScreenAnchor?: (anchor: DiverScreenAnchor) => void;
   private readonly onFinalHoldSettled?: () => void;
   private renderer: THREE.WebGLRenderer | null = null;
   private scene: THREE.Scene | null = null;
@@ -215,6 +226,7 @@ export class FreediverSceneController {
   private marineLife: MarineLifeSystem | null = null;
   private modelRoot: THREE.Group | null = null;
   private trackedBone: THREE.Object3D | null = null;
+  private diverBoundBones: THREE.Object3D[] = [];
   private mixer: THREE.AnimationMixer | null = null;
   private actions = new Map<DiverClipName, THREE.AnimationAction>();
   private activeAction: THREE.AnimationAction | null = null;
@@ -243,8 +255,14 @@ export class FreediverSceneController {
   private readonly smoothedBonePos = new THREE.Vector3();
   private readonly rawBonePos = new THREE.Vector3();
   private readonly projectedAnchor = new THREE.Vector3();
+  private readonly projectedBone = new THREE.Vector3();
+  private readonly boneWorldScratch = new THREE.Vector3();
   private lastAnchorX = -9999;
   private lastAnchorY = -9999;
+  private lastAnchorMinX = -9999;
+  private lastAnchorMaxX = -9999;
+  private lastAnchorMinY = -9999;
+  private lastAnchorMaxY = -9999;
   private lastAnchorVisible = false;
   private readonly smoothedOffset = new THREE.Vector3(3.52, 0.82, 0.86);
   private readonly smoothedLookShift = new THREE.Vector3(0, 0.02, 0.02);
@@ -390,6 +408,10 @@ export class FreediverSceneController {
       : Math.round(
           THREE.MathUtils.clamp(0.88 / Math.max(0.015, this.oceanEnv?.getFogDensity() ?? 0.03), 8, 45)
         );
+    const nearbySpecies =
+      depthMeters >= 1.25
+        ? (this.marineLife?.getNearbySpecies(this.smoothedBonePos.y, depthMeters) ?? null)
+        : null;
 
     const prev = this.lastTelemetry;
     if (
@@ -399,6 +421,7 @@ export class FreediverSceneController {
       prev.targetDepthMeters === this.targetDepth &&
       prev.visibilityMeters === visibilityMeters &&
       prev.activeClip === this.activeClipName &&
+      prev.nearbySpecies === nearbySpecies &&
       prev.stepIndex === this.currentStepIndex &&
       prev.direction === this.currentDirection &&
       prev.isFinalHold === this.isFinalHold
@@ -411,6 +434,7 @@ export class FreediverSceneController {
       targetDepthMeters: this.targetDepth,
       visibilityMeters,
       activeClip: this.activeClipName,
+      nearbySpecies,
       stepIndex: this.currentStepIndex,
       direction: this.currentDirection,
       isFinalHold: this.isFinalHold,
@@ -425,7 +449,15 @@ export class FreediverSceneController {
     if (!this.camera || !this.renderer || !this.modelRoot || !this.status.ready) {
       if (this.lastAnchorVisible || force) {
         this.lastAnchorVisible = false;
-        this.onScreenAnchor(0, 0, false);
+        this.onScreenAnchor({
+          x: 0,
+          y: 0,
+          minX: 0,
+          maxX: 0,
+          minY: 0,
+          maxY: 0,
+          visible: false,
+        });
       }
       return;
     }
@@ -441,21 +473,62 @@ export class FreediverSceneController {
     if (!visible) {
       if (this.lastAnchorVisible || force) {
         this.lastAnchorVisible = false;
-        this.onScreenAnchor(px, py, false);
+        this.onScreenAnchor({
+          x: px,
+          y: py,
+          minX: px,
+          maxX: px,
+          minY: py,
+          maxY: py,
+          visible: false,
+        });
       }
       return;
     }
+
+    let minX = px;
+    let maxX = px;
+    let minY = py;
+    let maxY = py;
+    for (let i = 0; i < this.diverBoundBones.length; i++) {
+      this.diverBoundBones[i].getWorldPosition(this.boneWorldScratch);
+      this.projectedBone.copy(this.boneWorldScratch).project(this.camera);
+      if (this.projectedBone.z >= -1 && this.projectedBone.z <= 1) {
+        const bx = (this.projectedBone.x * 0.5 + 0.5) * width;
+        const by = (-this.projectedBone.y * 0.5 + 0.5) * height;
+        if (bx < minX) minX = bx;
+        if (bx > maxX) maxX = bx;
+        if (by < minY) minY = by;
+        if (by > maxY) maxY = by;
+      }
+    }
+
+    // Pad anatomical joint centers slightly for wetsuit, shoulders & fin width
+    const padX = width >= 768 ? 32 : 20;
+    const padY = width >= 768 ? 28 : 18;
+    minX -= padX;
+    maxX += padX;
+    minY -= padY;
+    maxY += padY;
 
     if (
       force ||
       !this.lastAnchorVisible ||
       Math.abs(px - this.lastAnchorX) >= 0.25 ||
-      Math.abs(py - this.lastAnchorY) >= 0.25
+      Math.abs(py - this.lastAnchorY) >= 0.25 ||
+      Math.abs(minX - this.lastAnchorMinX) >= 0.5 ||
+      Math.abs(maxX - this.lastAnchorMaxX) >= 0.5 ||
+      Math.abs(minY - this.lastAnchorMinY) >= 0.5 ||
+      Math.abs(maxY - this.lastAnchorMaxY) >= 0.5
     ) {
       this.lastAnchorX = px;
       this.lastAnchorY = py;
+      this.lastAnchorMinX = minX;
+      this.lastAnchorMaxX = maxX;
+      this.lastAnchorMinY = minY;
+      this.lastAnchorMaxY = maxY;
       this.lastAnchorVisible = true;
-      this.onScreenAnchor(px, py, true);
+      this.onScreenAnchor({ x: px, y: py, minX, maxX, minY, maxY, visible: true });
     }
   }
 
@@ -600,6 +673,27 @@ export class FreediverSceneController {
       root.getObjectByName("spine_02") ??
       root.getObjectByName("pelvis") ??
       root;
+
+    const boundBoneNames = [
+      "head",
+      "spine_02",
+      "pelvis",
+      "upperarm_l",
+      "upperarm_r",
+      "hand_l",
+      "hand_r",
+      "thigh_l",
+      "thigh_r",
+      "foot_l",
+      "foot_r",
+      "fin_blade_03_l",
+      "fin_blade_03_r",
+    ];
+    this.diverBoundBones = [];
+    for (const name of boundBoneNames) {
+      const bone = root.getObjectByName(name);
+      if (bone) this.diverBoundBones.push(bone);
+    }
 
     this.particlesSystem?.setDiverBones(
       root.getObjectByName("fin_blade_03_l") ?? root.getObjectByName("foot_l") ?? null,

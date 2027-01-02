@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from "react";
 import {
   FreediverSceneController,
   type DiverClipName,
+  type DiverScreenAnchor,
   type FreediverSceneStatus,
   type FreediverTelemetry,
 } from "@/features/planner3d/FreediverSceneController";
@@ -20,8 +21,8 @@ interface FreediverSceneCanvasProps {
   onFinalHoldSettled?: () => void;
   /** Real-time telemetry updates synchronized to the Three.js scene loop (depth, clip, visibility). */
   onTelemetry?: (telemetry: FreediverTelemetry) => void;
-  /** High-frequency screen-space projection of the freediver anchor (direct DOM update, zero React rerenders). */
-  onScreenAnchor?: (x: number, y: number, visible: boolean) => void;
+  /** High-frequency screen-space projection + bounding silhouette of the freediver (direct DOM update). */
+  onScreenAnchor?: (anchor: DiverScreenAnchor) => void;
   /** Current UI theme mode (true = dark/night, false = light/day). */
   isDark?: boolean;
   reducedMotion: boolean;
@@ -93,7 +94,7 @@ export function FreediverSceneCanvas({
       reducedMotion: initialPropsRef.current.reducedMotion,
       onStatusChange: (next) => setStatus(next),
       onTelemetry: (next) => onTelemetryRef.current?.(next),
-      onScreenAnchor: (x, y, visible) => onScreenAnchorRef.current?.(x, y, visible),
+      onScreenAnchor: (anchor) => onScreenAnchorRef.current?.(anchor),
       onFinalHoldSettled: () => onFinalHoldSettledRef.current?.(),
     });
 
@@ -137,15 +138,22 @@ export function FreediverSceneCanvas({
         targetDepthMeters: targetD,
         visibilityMeters: stepIndex === 0 ? null : Math.round(24 - targetD * 0.6),
         activeClip: fallbackClip,
+        nearbySpecies: null,
         stepIndex,
         direction,
         isFinalHold,
       });
-      onScreenAnchorRef.current?.(
-        Math.round(window.innerWidth * 0.72),
-        Math.round(window.innerHeight * 0.46),
-        true
-      );
+      const fx = Math.round(window.innerWidth * 0.72);
+      const fy = Math.round(window.innerHeight * 0.46);
+      onScreenAnchorRef.current?.({
+        x: fx,
+        y: fy,
+        minX: fx - 90,
+        maxX: fx + 90,
+        minY: fy - 110,
+        maxY: fy + 110,
+        visible: true,
+      });
       if (isFinalHold) {
         onFinalHoldSettledRef.current?.();
       }
@@ -188,4 +196,4 @@ export function FreediverSceneCanvas({
   );
 }
 
-export type { DiverClipName, FreediverTelemetry };
+export type { DiverClipName, DiverScreenAnchor, FreediverTelemetry };
