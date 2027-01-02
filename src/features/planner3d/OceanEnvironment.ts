@@ -4,6 +4,51 @@ export const WATER_SURFACE_Y = 0.095;
 
 export const STEP_TARGET_DEPTHS = [0.0, 4.2, 9.2, 15.5] as const;
 
+export interface WaveSample {
+  y: number;
+  normalX: number;
+  normalZ: number;
+}
+
+const SWELL_COMPONENTS = [
+  { dx: 0.86 / Math.hypot(0.86, 0.51), dz: 0.51 / Math.hypot(0.86, 0.51), k: 0.78, w: 0.92, p: 0.0, a: 0.022 },
+  { dx: -0.54 / Math.hypot(-0.54, 0.84), dz: 0.84 / Math.hypot(-0.54, 0.84), k: 1.38, w: 1.24, p: 1.4, a: 0.013 },
+  { dx: 0.28 / Math.hypot(0.28, -0.96), dz: -0.96 / Math.hypot(0.28, -0.96), k: 2.45, w: 1.58, p: 2.7, a: 0.006 },
+  { dx: -0.92 / Math.hypot(-0.92, -0.39), dz: -0.39 / Math.hypot(-0.92, -0.39), k: 4.10, w: 1.95, p: 0.8, a: 0.003 },
+] as const;
+
+/** Evaluate the exact ocean swell height and surface normal slope at world (x, z) for wave-synced floating objects. */
+export function evaluateOceanSwell(
+  x: number,
+  z: number,
+  time: number,
+  patchCenterX: number,
+  patchCenterZ: number,
+  out: WaveSample
+): WaveSample {
+  const dist = Math.hypot(x - patchCenterX, z - patchCenterZ);
+  const tFade = Math.min(1, Math.max(0, (dist - 26.0) / 36.0));
+  const farFade = 1.0 - tFade * tFade * (3.0 - 2.0 * tFade);
+
+  let y = WATER_SURFACE_Y;
+  let dhdx = 0;
+  let dhdz = 0;
+
+  for (const s of SWELL_COMPONENTS) {
+    const ph = (x * s.dx + z * s.dz) * s.k - time * s.w + s.p;
+    const amp = s.a * farFade;
+    y += amp * Math.sin(ph);
+    const dAmp = amp * s.k * Math.cos(ph);
+    dhdx += s.dx * dAmp;
+    dhdz += s.dz * dAmp;
+  }
+
+  out.y = y;
+  out.normalX = -dhdx;
+  out.normalZ = -dhdz;
+  return out;
+}
+
 export interface OceanCausticsUniforms {
   uTime: { value: number };
   uWaterY: { value: number };
@@ -439,16 +484,25 @@ export class OceanEnvironment {
   }
 
   /**
-   * Inject subtle sunlight caustics + physical Beer-Lambert underwater attenuation onto the diver's PBR materials.
+   * Inject subtle sunlight caustics + physical Beer-Lambert underwater attenuation onto PBR materials.
+   * Optional customVertexHook allows child props (e.g. vertical dive rope current sway) to modify `transformed` cleanly before world-pos projection.
    */
-  public applyUnderwaterShaderToMaterial(material: THREE.Material) {
+  public applyUnderwaterShaderToMaterial(
+    material: THREE.Material,
+    options?: {
+      cacheKeySuffix?: string;
+      vertexBeforeBegin?: string;
+      vertexUniforms?: Record<string, THREE.IUniform>;
+    }
+  ) {
     if (material.userData.__oceanShaderApplied) return;
     material.userData.__oceanShaderApplied = true;
 
     const uniforms = this.causticsUniforms;
     const prevCacheKey = material.customProgramCacheKey?.bind(material);
+    const suffix = options?.cacheKeySuffix ?? "base";
     material.customProgramCacheKey = () =>
-      `${prevCacheKey ? prevCacheKey() : ""}_ocean_caustics_v1`;
+      `${prevCacheKey ? prevCacheKey() : ""}_ocean_caustics_v1_${suffix}`;
 
     material.onBeforeCompile = (shader) => {
       shader.uniforms.uOceanTime = uniforms.uTime;
@@ -456,29 +510,48 @@ export class OceanEnvironment {
       shader.uniforms.uOceanSunDir = uniforms.uSunDir;
       shader.uniforms.uOceanCausticStrength = uniforms.uCausticStrength;
       shader.uniforms.uOceanCamDepth = uniforms.uCameraDepth;
+      if (options?.vertexUniforms) {
+        for (const [k, u] of Object.entries(options.vertexUniforms)) {
+          shader.uniforms[k] = u;
+        }
+      }
 
-      shader.vertexShader = shader.vertexShader
-        .replace(
-          "#include <common>",
-          `#include <common>
+      const extraPars = options?.vertexBeforeBegin
+        ? `uniform float uOceanTime;
            varying vec3 vOceanWorldPos;
            varying vec3 vOceanWorldNormal;`
-        )
-        .replace(
-          "#include <worldpos_vertex>",
-          `#include <worldpos_vertex>
-           vec4 oceanWp = vec4(transformed, 1.0);
-           #ifdef USE_INSTANCING
-             oceanWp = instanceMatrix * oceanWp;
-           #endif
-           oceanWp = modelMatrix * oceanWp;
-           vOceanWorldPos = oceanWp.xyz;
-           vec3 oceanWn = objectNormal;
-           #ifdef USE_INSTANCING
-             oceanWn = mat3(instanceMatrix) * oceanWn;
-           #endif
-           vOceanWorldNormal = normalize(mat3(modelMatrix) * oceanWn);`
+        : `varying vec3 vOceanWorldPos;
+           varying vec3 vOceanWorldNormal;`;
+
+      let vert = shader.vertexShader.replace(
+        "#include <common>",
+        `#include <common>
+         ${extraPars}`
+      );
+
+      if (options?.vertexBeforeBegin) {
+        vert = vert.replace(
+          "#include <begin_vertex>",
+          `#include <begin_vertex>
+           ${options.vertexBeforeBegin}`
         );
+      }
+
+      shader.vertexShader = vert.replace(
+        "#include <worldpos_vertex>",
+        `#include <worldpos_vertex>
+         vec4 oceanWp = vec4(transformed, 1.0);
+         #ifdef USE_INSTANCING
+           oceanWp = instanceMatrix * oceanWp;
+         #endif
+         oceanWp = modelMatrix * oceanWp;
+         vOceanWorldPos = oceanWp.xyz;
+         vec3 oceanWn = objectNormal;
+         #ifdef USE_INSTANCING
+           oceanWn = mat3(instanceMatrix) * oceanWn;
+         #endif
+         vOceanWorldNormal = normalize(mat3(modelMatrix) * oceanWn);`
+      );
 
       shader.fragmentShader = shader.fragmentShader
         .replace(

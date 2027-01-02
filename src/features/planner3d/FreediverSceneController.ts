@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { DRACOLoader } from "three/examples/jsm/loaders/DRACOLoader.js";
 import { GLTFLoader, type GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { OceanEnvironment, STEP_TARGET_DEPTHS } from "./OceanEnvironment";
+import { DiveBuoyRig } from "./DiveBuoyRig";
 
 export type DiverClipName =
   | "SurfaceFloat"
@@ -123,6 +124,7 @@ export class FreediverSceneController {
   private camera: THREE.PerspectiveCamera | null = null;
   private envTexture: THREE.Texture | null = null;
   private oceanEnv: OceanEnvironment | null = null;
+  private diveBuoyRig: DiveBuoyRig | null = null;
   private modelRoot: THREE.Group | null = null;
   private trackedBone: THREE.Object3D | null = null;
   private mixer: THREE.AnimationMixer | null = null;
@@ -276,6 +278,9 @@ export class FreediverSceneController {
 
     this.oceanEnv = new OceanEnvironment(scene);
     this.oceanEnv.update(0, camera, this.currentDepth, this.reducedMotion);
+
+    this.diveBuoyRig = new DiveBuoyRig(scene, this.oceanEnv);
+    this.diveBuoyRig.update(0, camera.position.x, camera.position.z, this.reducedMotion);
 
     // Resize & visibility listeners
     this.resizeObserver = new ResizeObserver((entries) => {
@@ -485,6 +490,7 @@ export class FreediverSceneController {
       this.updateCamera(1.0, true);
       if (this.camera) {
         this.oceanEnv?.update(0, this.camera, this.currentDepth, true);
+        this.diveBuoyRig?.update(0, this.camera.position.x, this.camera.position.z, true);
       }
       this.renderOnce();
       return;
@@ -665,6 +671,7 @@ export class FreediverSceneController {
       this.updateCamera(dt, false);
       if (this.camera) {
         this.oceanEnv?.update(dt, this.camera, this.currentDepth, this.reducedMotion);
+        this.diveBuoyRig?.update(dt, this.camera.position.x, this.camera.position.z, this.reducedMotion);
       }
       this.renderOnce();
     };
@@ -720,6 +727,11 @@ export class FreediverSceneController {
     if (this.envTexture) {
       this.envTexture.dispose();
       this.envTexture = null;
+    }
+
+    if (this.diveBuoyRig) {
+      this.diveBuoyRig.dispose();
+      this.diveBuoyRig = null;
     }
 
     if (this.oceanEnv) {
