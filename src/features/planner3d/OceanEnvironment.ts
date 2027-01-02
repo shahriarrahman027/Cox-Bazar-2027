@@ -491,6 +491,7 @@ export class OceanEnvironment {
     material: THREE.Material,
     options?: {
       cacheKeySuffix?: string;
+      vertexCommon?: string;
       vertexBeforeBegin?: string;
       vertexUniforms?: Record<string, THREE.IUniform>;
     }
@@ -516,12 +517,14 @@ export class OceanEnvironment {
         }
       }
 
-      const extraPars = options?.vertexBeforeBegin
-        ? `uniform float uOceanTime;
-           varying vec3 vOceanWorldPos;
-           varying vec3 vOceanWorldNormal;`
-        : `varying vec3 vOceanWorldPos;
-           varying vec3 vOceanWorldNormal;`;
+      const extraPars = [
+        options?.vertexBeforeBegin ? "uniform float uOceanTime;" : "",
+        options?.vertexCommon ?? "",
+        "varying vec3 vOceanWorldPos;",
+        "varying vec3 vOceanWorldNormal;",
+      ]
+        .filter(Boolean)
+        .join("\n");
 
       let vert = shader.vertexShader.replace(
         "#include <common>",
@@ -680,6 +683,14 @@ export class OceanEnvironment {
     this.fillLight.intensity = THREE.MathUtils.lerp(0.75, 0.42, shallowToDeep);
     this.rimLight.color.copy(this.cRimShallow).lerp(this.cRimDeep, shallowToDeep);
     this.rimLight.intensity = THREE.MathUtils.lerp(1.10, 0.95, shallowToDeep);
+  }
+
+  public getFogColor(): THREE.Color {
+    return this.fog.color;
+  }
+
+  public getFogDensity(): number {
+    return this.fog.density;
   }
 
   public dispose() {
